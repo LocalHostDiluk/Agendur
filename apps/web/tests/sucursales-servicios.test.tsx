@@ -3,6 +3,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import SucursalesPage from "@/app/(negocio)/sucursales/page";
+import { SucursalesHeader } from "@/components/negocio/sucursales/SucursalesHeader";
+import { SucursalesServiceCatalog } from "@/components/negocio/sucursales/SucursalesServiceCatalog";
+import { ROLE_CAPABILITIES } from "@/lib/auth/negocio-access";
 
 const mockSucursales = [
   {
@@ -193,6 +196,104 @@ describe("Página de Sucursales y Servicios (apps/web/app/(negocio)/sucursales/p
     // PendingBadge visible
     expect(html).toContain("Pendiente");
     expect(html).toContain("Sincronización automática de sucursales con Google Business");
+  });
+
+  it("oculta controles de escritura de sucursales cuando el rol carece de branches:write (URG-30.2)", () => {
+    for (const role of ["receptionist", "professional"] as const) {
+      const html = renderComponent(<SucursalesPage />, {
+        auth: {
+          negocio: { id: "neg-1", nombre_comercial: "Barbería Agendur", slug: "barberia-agendur" },
+          access: { role, capabilities: ROLE_CAPABILITIES[role] },
+        },
+      });
+      expect(html).toContain("Sucursal Central Polanco");
+      expect(html).toContain("Portal público");
+      expect(html).not.toContain("Agregar Sucursal");
+      expect(html).not.toContain("Eliminar");
+
+      const emptyHtml = renderComponent(<SucursalesPage />, {
+        sucursales: [],
+        auth: {
+          negocio: { id: "neg-1", nombre_comercial: "Barbería Agendur", slug: "barberia-agendur" },
+          access: { role, capabilities: ROLE_CAPABILITIES[role] },
+        },
+      });
+      expect(emptyHtml).not.toContain("Crear primera sucursal");
+    }
+
+    const managerHtml = renderComponent(<SucursalesPage />, {
+      auth: {
+        negocio: { id: "neg-1", nombre_comercial: "Barbería Agendur", slug: "barberia-agendur" },
+        access: { role: "manager", capabilities: ROLE_CAPABILITIES.manager },
+      },
+    });
+    expect(managerHtml).toContain("Agregar Sucursal");
+    expect(managerHtml).toContain("Eliminar");
+  });
+
+  it("oculta controles de escritura de servicios cuando falta services:write (URG-30.2)", () => {
+    const readOnlyHeader = renderToStaticMarkup(
+      <SucursalesHeader
+        activeTab="servicios"
+        canWriteBranches={false}
+        canWriteServices={false}
+        onOpenModalSucursal={() => {}}
+        onOpenModalServicio={() => {}}
+      />,
+    );
+    expect(readOnlyHeader).not.toContain("Agregar Servicio");
+
+    const readOnlyCatalog = renderToStaticMarkup(
+      <SucursalesServiceCatalog
+        servicios={mockServicios}
+        isLoading={false}
+        isError={false}
+        updatingServiceId={null}
+        canWriteServices={false}
+        onRetry={() => {}}
+        onCreateFirst={() => {}}
+        onToggleActivo={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+    expect(readOnlyCatalog).toContain("Corte de Cabello Clásico");
+    expect(readOnlyCatalog).toContain("ACTIVA");
+    expect(readOnlyCatalog).toContain("PAUSADA");
+    expect(readOnlyCatalog).not.toContain("Pausar");
+    expect(readOnlyCatalog).not.toContain("Activar");
+    expect(readOnlyCatalog).not.toContain("Eliminar");
+
+    const emptyReadOnlyCatalog = renderToStaticMarkup(
+      <SucursalesServiceCatalog
+        servicios={[]}
+        isLoading={false}
+        isError={false}
+        updatingServiceId={null}
+        canWriteServices={false}
+        onRetry={() => {}}
+        onCreateFirst={() => {}}
+        onToggleActivo={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+    expect(emptyReadOnlyCatalog).not.toContain("Crear primer servicio");
+
+    const writableCatalog = renderToStaticMarkup(
+      <SucursalesServiceCatalog
+        servicios={mockServicios}
+        isLoading={false}
+        isError={false}
+        updatingServiceId={null}
+        canWriteServices={true}
+        onRetry={() => {}}
+        onCreateFirst={() => {}}
+        onToggleActivo={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+    expect(writableCatalog).toContain("Pausar");
+    expect(writableCatalog).toContain("Activar");
+    expect(writableCatalog).toContain("Eliminar");
   });
 });
 

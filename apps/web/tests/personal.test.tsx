@@ -3,6 +3,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PersonalPage from "@/app/(negocio)/personal/PersonalView";
+import ConfiguracionView from "@/app/(negocio)/configuracion/ConfiguracionView";
+import { SidebarNav } from "@/components/negocio/shell/SidebarNav";
+import { filterNavModules, navModules } from "@/lib/utils/shell-navigation";
 import { ROLE_CAPABILITIES, type NegocioRole } from "@/lib/auth/negocio-access";
 
 const mockSucursales = [
@@ -257,5 +260,83 @@ describe("Directorio real de personal", () => {
 
     expect(html).toContain('aria-label="Eliminar a Alejandro"');
     expect(html).toContain('aria-label="Eliminar a Beatriz"');
+  });
+
+  it("muestra tarjeta de acceso denegado estructurada con enlace al dashboard en PersonalView y ConfiguracionView (URG-30.1, URG-30.5)", () => {
+    const personalHtml = render("professional");
+    expect(personalHtml).toContain('role="alert"');
+    expect(personalHtml).toContain("No tienes permiso para consultar el directorio del personal.");
+    expect(personalHtml).toContain('href="/dashboard"');
+    expect(personalHtml).toContain("Volver al dashboard");
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["auth", "me"], {
+      negocio: { id: "business", slug: "business" },
+      access: { role: "manager", capabilities: ROLE_CAPABILITIES.manager },
+    });
+    const configHtml = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <ConfiguracionView />
+      </QueryClientProvider>,
+    );
+    client.clear();
+
+    expect(configHtml).toContain('role="alert"');
+    expect(configHtml).toContain("No tienes permiso para administrar la configuración.");
+    expect(configHtml).toContain('href="/dashboard"');
+    expect(configHtml).toContain("Volver al dashboard");
+  });
+
+  it("pasa canWriteStaff a PersonalHorarios para restringir edición de horarios especiales a roles con staff:write", () => {
+    const ownerHtml = render("owner", "horarios");
+    expect(ownerHtml).toContain("Guardar horario");
+
+    const managerHtml = render("manager", "horarios");
+    expect(managerHtml).not.toContain("Guardar horario");
+
+    const receptionistHtml = render("receptionist", "horarios");
+    expect(receptionistHtml).not.toContain("Guardar horario");
+  });
+});
+
+describe("RBAC en SidebarNav y shell-navigation (URG-30.3)", () => {
+  it("mantiene visibles los 7 módulos cuando capabilities no está definido", () => {
+    expect(filterNavModules(navModules)).toHaveLength(7);
+    const html = renderToStaticMarkup(<SidebarNav pathname="/dashboard" isCollapsed={false} />);
+    expect(html).toContain('href="/personal"');
+    expect(html).toContain('href="/pagos"');
+    expect(html).toContain('href="/configuracion"');
+  });
+
+  it("filtra módulos según capabilities por prop y vía useAuthMe", () => {
+    const profHtml = renderToStaticMarkup(
+      <SidebarNav
+        pathname="/dashboard"
+        isCollapsed={false}
+        capabilities={[...ROLE_CAPABILITIES.professional]}
+      />,
+    );
+    expect(profHtml).toContain('href="/dashboard"');
+    expect(profHtml).toContain('href="/agendas"');
+    expect(profHtml).toContain('href="/sucursales"');
+    expect(profHtml).toContain('href="/reportes"');
+    expect(profHtml).not.toContain('href="/personal"');
+    expect(profHtml).not.toContain('href="/pagos"');
+    expect(profHtml).not.toContain('href="/configuracion"');
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["auth", "me"], {
+      access: { role: "manager", capabilities: ROLE_CAPABILITIES.manager },
+    });
+    const managerHtml = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <SidebarNav pathname="/personal" isCollapsed={false} />
+      </QueryClientProvider>,
+    );
+    client.clear();
+
+    expect(managerHtml).toContain('href="/personal"');
+    expect(managerHtml).not.toContain('href="/pagos"');
+    expect(managerHtml).not.toContain('href="/configuracion"');
   });
 });

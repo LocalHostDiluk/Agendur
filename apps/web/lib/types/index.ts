@@ -246,3 +246,72 @@ export interface NegocioConfig {
   notasClienteHabilitadas?: boolean;
   politicaCancelacion?: string | null;
 }
+
+export interface UnifiedColaborador extends Profesional {
+  serviciosIds: string[];
+  rol?: string;
+  hora_inicio?: string;
+  hora_fin?: string;
+  dias_laborables?: number[];
+  horarios?: Array<{
+    dia_semana: number;
+    hora_inicio: string;
+    hora_fin: string;
+  }>;
+}
+
+export interface AuthMeResponse {
+  user: {
+    id: string;
+    email: string;
+    createdAt: string;
+  } | null;
+  negocio: Negocio | null;
+  suscripcion: Suscripcion | null;
+  perfil?: PerfilUsuario | null;
+  sucursalesCount?: number;
+  sucursalesActivasCount?: number;
+  onboardingStatus?: "required" | "complete";
+  access?: {
+    role: "owner" | "manager" | "receptionist" | "professional";
+    sucursalId: string | null;
+    profesionalId: string | null;
+    capabilities: string[];
+  };
+  availableBusinesses?: { id: string; nombre: string; role: string }[];
+}
+
+export type ConfirmActionType =
+  | "logout"
+  | "cancelar_cita"
+  | "descartar_cambios"
+  | "eliminar_sucursal"
+  | "eliminar_servicio"
+  | "eliminar_personal"
+  | "eliminar_cuenta"
+  | "cancelar_suscripcion"
+  | "custom";
+
+export interface ConfirmDialogOptions {
+  type: ConfirmActionType;
+  level?: 1 | 2;
+  targetName?: string;
+  verificationText?: string;
+  title?: string;
+  description?: string;
+  consequences?: string[];
+  confirmText?: string;
+  cancelText?: string;
+  inputLabel?: string;
+  inputPlaceholder?: string;
+  useTicketButton?: boolean;
+  locale?: "es" | "en";
+  isLoading?: boolean;
+}
+
+export interface ConfirmDialogProps extends ConfirmDialogOptions {
+  isOpen: boolean;
+  onConfirm: () => void | Promise<void>;
+  onCancel: () => void;
+  className?: string;
+}

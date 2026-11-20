@@ -8,6 +8,7 @@ export interface BookingStepFechaProps {
   currentStepTitle: string;
   fecha: string;
   handleSelectFecha: (date: string) => void;
+  timeZone?: string | null;
   accentColor?: string;
   isMultiBranch: boolean;
   handlePrevStep: () => void;
@@ -20,6 +21,7 @@ export function BookingStepFecha({
   currentStepTitle,
   fecha,
   handleSelectFecha,
+  timeZone,
   accentColor = "var(--grape)",
   isMultiBranch,
   handlePrevStep,
@@ -45,6 +47,7 @@ export function BookingStepFecha({
         <BookingCalendar
           selectedDate={fecha}
           onSelectDate={handleSelectFecha}
+          timeZone={timeZone}
           accentColor={accentColor}
         />
       </div>
@@ -54,9 +57,9 @@ export function BookingStepFecha({
           <button
             type="button"
             onClick={handlePrevStep}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-border text-text-secondary hover:text-text-primary text-sm font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-border text-text-secondary hover:text-text-primary text-sm font-medium transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Atrás</span>
           </button>
         ) : (
@@ -67,10 +70,10 @@ export function BookingStepFecha({
           type="button"
           disabled={!isFechaValid}
           onClick={handleNextStep}
-          className="min-h-[44px] px-6 py-2.5 rounded-xl bg-grape text-white font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:bg-grape/90 cursor-pointer flex items-center gap-2"
+          className="min-h-[44px] px-6 py-2.5 rounded-xl bg-grape text-white font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:bg-grape/90 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
         >
           <span>Continuar</span>
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
     </div>

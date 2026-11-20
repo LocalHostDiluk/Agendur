@@ -1,6 +1,5 @@
 import { Calendar } from "lucide-react";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { Sucursal } from "@/lib/types";
+import type { Sucursal, UnifiedColaborador } from "@/lib/types";
 import { HorariosEspecialesPanel } from "../modales/HorariosEspecialesPanel";
 import { PersonalHorarioRow } from "./PersonalHorarioRow";
 interface PersonalHorariosProps {

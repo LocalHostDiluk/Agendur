@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Sucursal, Servicio } from "@/lib/types";
 import { notify } from "@/lib/utils/toast";
-import { useCreateProfesional } from "@/lib/hooks";
+import { useCreateProfesional } from "./use-negocio-mutations";
 import { buildUniformProfessionalSchedule } from "@/lib/schedules/professional";
 import type { ColaboradorCreadoPayload } from "@/lib/utils/modal-colaborador-constants";
 

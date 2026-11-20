@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Sidebar,
   Header,
@@ -8,33 +9,49 @@ import {
   ModalNuevaCitaManual,
 } from "@/components/negocio";
 import { QueryProvider } from "@/components/providers/QueryProvider";
-import { useSucursales, useServicios } from "@/lib/hooks";
+import { useAuthMe, useSucursales, useServicios } from "@/lib/hooks";
 import { useSidebarCollapsed } from "@/lib/hooks/use-sidebar-collapse";
+import { ApiClientError } from "@/lib/query/api-client";
+
+function NegocioAppointmentModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { data: sucursalesData } = useSucursales();
+  const { data: serviciosData } = useServicios();
+  return (
+    <ModalNuevaCitaManual
+      isOpen={isOpen}
+      onClose={onClose}
+      sucursales={sucursalesData?.sucursales ?? []}
+      servicios={serviciosData?.servicios ?? []}
+    />
+  );
+}
 
 function NegocioShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname() ?? "";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
 
   const { isCollapsed, toggleCollapse } = useSidebarCollapsed();
-
-  const { data: sucursalesData } = useSucursales();
-  const { data: serviciosData } = useServicios();
-  const sucursales = sucursalesData?.sucursales ?? [];
-  const servicios = serviciosData?.servicios ?? [];
+  const { data: authData, error: authError } = useAuthMe();
+  const isOnboarding =
+    pathname === "/onboarding" || pathname.startsWith("/onboarding/");
+  const canLoadCatalog = Boolean(authData?.user) && !isOnboarding;
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   const toggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), []);
 
-  // Manejar el evento personalizado agendur:open-new-appointment desde el FAB o cualquier origen
   useEffect(() => {
-    const handleOpenAppointment = () => {
-      setIsAppointmentModalOpen(true);
-    };
+    if (authError instanceof ApiClientError && authError.status === 401) {
+      if (typeof router.replace === "function") router.replace("/login");
+      else router.push("/login");
+    }
+  }, [authError, router]);
 
+  useEffect(() => {
+    const handleOpenAppointment = () => setIsAppointmentModalOpen(true);
     window.addEventListener("agendur:open-new-appointment", handleOpenAppointment);
-    return () => {
-      window.removeEventListener("agendur:open-new-appointment", handleOpenAppointment);
-    };
+    return () => window.removeEventListener("agendur:open-new-appointment", handleOpenAppointment);
   }, []);
 
   return (
@@ -53,20 +70,16 @@ function NegocioShell({ children }: { children: React.ReactNode }) {
         />
         <main className="p-4 sm:p-6 lg:p-8 flex-1 pb-24 sm:pb-6">{children}</main>
       </div>
-
-      {/* Navegación móvil inferior fija con los 5 accesos y FAB flotante */}
       <MobileNavigation
         onMenuToggle={toggleSidebar}
         onNewAppointment={() => setIsAppointmentModalOpen(true)}
       />
-
-      {/* Modal de nueva cita manual activable desde el FAB o el evento global */}
-      <ModalNuevaCitaManual
-        isOpen={isAppointmentModalOpen}
-        onClose={() => setIsAppointmentModalOpen(false)}
-        sucursales={sucursales}
-        servicios={servicios}
-      />
+      {canLoadCatalog && (
+        <NegocioAppointmentModal
+          isOpen={isAppointmentModalOpen}
+          onClose={() => setIsAppointmentModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

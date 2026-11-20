@@ -48,9 +48,13 @@ function queryInput(request: NextRequest): {
   const tipo = request.nextUrl.searchParams.get("tipo");
   const recursoId = request.nextUrl.searchParams.get("recursoId");
   const fecha = request.nextUrl.searchParams.get("fecha");
-  return (tipo === "sucursal" || tipo === "profesional") && recursoId && UUID.test(recursoId)
-    ? { tipo, recursoId, fecha: fecha && validDate(fecha) ? fecha : null }
-    : null;
+  if ((tipo !== "sucursal" && tipo !== "profesional") || !recursoId || !UUID.test(recursoId)) {
+    return null;
+  }
+  if (fecha !== null && !validDate(fecha)) {
+    return null;
+  }
+  return { tipo, recursoId, fecha };
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {

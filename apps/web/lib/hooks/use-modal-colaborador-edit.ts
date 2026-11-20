@@ -1,8 +1,7 @@
 import { useState } from "react";
-import type { Sucursal, Servicio } from "@/lib/types";
+import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
 import { notify } from "@/lib/utils/toast";
-import { useUpdateProfesional } from "@/lib/hooks";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
+import { useUpdateProfesional } from "./use-negocio-mutations";
 
 interface UseModalColaboradorEditParams {
   colaborador: UnifiedColaborador;

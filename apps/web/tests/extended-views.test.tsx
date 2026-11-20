@@ -5,8 +5,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // Mock next/navigation
 mock.module("next/navigation", () => ({
-  useRouter: () => ({ push: mock(), replace: mock(), refresh: mock() }),
   usePathname: () => "/configuracion",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({
+    push: mock(),
+    replace: mock(),
+    prefetch: mock(),
+    back: mock(),
+    forward: mock(),
+    refresh: mock(),
+  }),
 }));
 
 import ConfiguracionPage from "@/app/(negocio)/configuracion/ConfiguracionView";

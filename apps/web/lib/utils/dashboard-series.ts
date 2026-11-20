@@ -1,20 +1,25 @@
 import type { Cita } from "@/lib/types";
+import { parseReferenceDate } from "./dashboard-metrics";
 
-export function getDashboardDailySeries(citas: Cita[], rangoCitas: "30d" | "mes") {
+export function getDashboardDailySeries(
+  citas: Cita[],
+  rangoCitas: "30d" | "mes",
+  hoy?: string | null,
+) {
   const series = [];
-  const now = new Date();
-  const days = rangoCitas === "30d" ? 30 : now.getDate();
+  const { year, month, day } = parseReferenceDate(hoy);
+  const days = rangoCitas === "30d" ? 30 : day;
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
+    const d = new Date(Date.UTC(year, month - 1, day - i, 12, 0, 0));
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(d.getUTCDate()).padStart(2, "0");
     const dateStr = `${yyyy}-${mm}-${dd}`;
     const count = citas.filter((c) => c.fecha === dateStr).length;
     const label = d.toLocaleDateString("es-MX", {
       day: "numeric",
       month: "short",
+      timeZone: "UTC",
     });
     series.push({
       date: dateStr,
@@ -25,15 +30,18 @@ export function getDashboardDailySeries(citas: Cita[], rangoCitas: "30d" | "mes"
   return series;
 }
 
-export function getDashboardMonthlySeries(citas: Cita[]) {
+export function getDashboardMonthlySeries(citas: Cita[], hoy?: string | null) {
   const series = [];
-  const now = new Date();
+  const { year, month } = parseReferenceDate(hoy);
   for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const d = new Date(Date.UTC(year, month - 1 - i, 1, 12, 0, 0));
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
     const prefix = `${yyyy}-${mm}`;
-    const monthLabel = d.toLocaleDateString("es-MX", { month: "short" });
+    const monthLabel = d.toLocaleDateString("es-MX", {
+      month: "short",
+      timeZone: "UTC",
+    });
     const total = citas
       .filter(
         (c) =>

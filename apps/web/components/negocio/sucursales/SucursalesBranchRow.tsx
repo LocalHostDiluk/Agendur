@@ -20,12 +20,14 @@ import {
 interface SucursalesBranchRowProps {
   sucursal: SucursalWithPersonal;
   negocioSlug?: string;
+  canWrite?: boolean;
   onDelete: (sucursal: SucursalWithPersonal) => void;
 }
 
 export function SucursalesBranchRow({
   sucursal: suc,
   negocioSlug,
+  canWrite = true,
   onDelete,
 }: SucursalesBranchRowProps) {
   return (
@@ -89,16 +91,18 @@ export function SucursalesBranchRow({
               <ExternalLink className="w-3 h-3" />
             </Link>
           )}
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => onDelete(suc)}
-            aria-label={`Eliminar sucursal ${suc.nombre}`}
-            className="h-8 px-2.5 text-xs"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Eliminar</span>
-          </Button>
+          {canWrite && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => onDelete(suc)}
+              aria-label={`Eliminar sucursal ${suc.nombre}`}
+              className="h-8 px-2.5 text-xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Eliminar</span>
+            </Button>
+          )}
         </div>
       </td>
     </tr>

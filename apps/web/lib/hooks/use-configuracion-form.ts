@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { notify } from "@/lib/utils/toast";
-import { useUpdateConfiguracion } from "@/lib/hooks";
+import { useUpdateConfiguracion } from "./use-negocio-mutations";
 import type { ActiveConfigTab, ConfigTab, ConfigType } from "@/lib/utils/configuracion-constants";
 import {
   DEFAULT_PLANTILLA_SMS,
@@ -10,20 +10,31 @@ import {
   normalizeConfigTab,
 } from "@/lib/utils/configuracion-helpers";
 
-export function useConfiguracionForm(
-  configuracion: ConfigType,
-  initialTab: ConfigTab = "perfil",
-) {
+type CanalPlantilla = "whatsapp" | "sms";
+type TipoPlantilla = "recordatorio" | "confirmacion" | "cancelacion";
+type PlantillasPorTipo = Record<TipoPlantilla, Record<CanalPlantilla, string>>;
+
+const INITIAL_PLANTILLAS: PlantillasPorTipo = {
+  recordatorio: { whatsapp: DEFAULT_PLANTILLA_WHATSAPP, sms: DEFAULT_PLANTILLA_SMS },
+  confirmacion: {
+    whatsapp: "Hola {cliente}, tu cita de {servicio} quedó confirmada para el {fecha} a las {hora} en {sucursal}. Gestiona tu turno aquí: {enlace_gestion}. ¡Te esperamos en {negocio}!",
+    sms: "Confirmación Agendur: Hola {cliente}, tu cita de {servicio} es el {fecha} {hora} en {sucursal}. Cambios: {enlace_gestion}",
+  },
+  cancelacion: {
+    whatsapp: "Hola {cliente}, tu cita de {servicio} del {fecha} a las {hora} en {sucursal} fue cancelada o reagendada. Consulta opciones aquí: {enlace_gestion}.",
+    sms: "Aviso Agendur: Hola {cliente}, tu cita de {servicio} del {fecha} {hora} en {sucursal} fue actualizada. Info: {enlace_gestion}",
+  },
+};
+
+export function useConfiguracionForm(configuracion: ConfigType, initialTab: ConfigTab = "perfil") {
   const [activeTab, setActiveTab] = useState<ActiveConfigTab>(normalizeConfigTab(initialTab));
   const updateConfiguracion = useUpdateConfiguracion();
-
   const [nombreNegocio, setNombreNegocio] = useState(configuracion.nombreNegocio || "");
   const [giroComercial, setGiroComercial] = useState(configuracion.giroComercial || "");
   const [logoUrl, setLogoUrl] = useState(configuracion.logoUrl || "");
   const [pais, setPais] = useState(configuracion.pais || "MX");
   const [zonaHoraria, setZonaHoraria] = useState(configuracion.zonaHoraria || "America/Mexico_City");
   const [monedaPrincipal, setMonedaPrincipal] = useState(configuracion.monedaPrincipal || "MXN");
-
   const [cobroAnticipo, setCobroAnticipo] = useState(
     Boolean(configuracion.cobroAnticipoObligatorio || configuracion.porcentajeAnticipo > 0),
   );
@@ -36,47 +47,37 @@ export function useConfiguracionForm(
   const [emailRequerido, setEmailRequerido] = useState(configuracion.emailClienteRequerido ?? true);
   const [notasHabilitadas, setNotasHabilitadas] = useState(configuracion.notasClienteHabilitadas ?? true);
   const [politicaCancelacion, setPoliticaCancelacion] = useState(configuracion.politicaCancelacion || "");
+  const [canalPlantilla, setCanalPlantilla] = useState<CanalPlantilla>("whatsapp");
+  const [tipoPlantilla, setTipoPlantilla] = useState<TipoPlantilla>("recordatorio");
+  const [plantillasPorTipo, setPlantillasPorTipo] = useState<PlantillasPorTipo>(INITIAL_PLANTILLAS);
 
-  const [canalPlantilla, setCanalPlantilla] = useState<"whatsapp" | "sms">("whatsapp");
-  const [tipoPlantilla, setTipoPlantilla] = useState<"recordatorio" | "confirmacion" | "cancelacion">("recordatorio");
-  const [plantillaWhatsApp, setPlantillaWhatsApp] = useState(DEFAULT_PLANTILLA_WHATSAPP);
-  const [plantillaSMS, setPlantillaSMS] = useState(DEFAULT_PLANTILLA_SMS);
-
+  const plantillaWhatsApp = plantillasPorTipo[tipoPlantilla].whatsapp;
+  const plantillaSMS = plantillasPorTipo[tipoPlantilla].sms;
   const hasContactMethod = telefonoRequerido || emailRequerido;
   const isFormValid = nombreNegocio.trim().length > 0 && hasContactMethod;
 
-  const insertVariable = (varName: string) => {
-    if (canalPlantilla === "whatsapp") {
-      setPlantillaWhatsApp((prev) => `${prev} ${varName}`);
-    } else {
-      setPlantillaSMS((prev) => `${prev} ${varName}`);
-    }
+  const updatePlantilla = (canal: CanalPlantilla, next: string | ((prev: string) => string)) => {
+    setPlantillasPorTipo((prev) => {
+      const value = typeof next === "function" ? next(prev[tipoPlantilla][canal]) : next;
+      return { ...prev, [tipoPlantilla]: { ...prev[tipoPlantilla], [canal]: value } };
+    });
   };
+  const setPlantillaWhatsApp = (value: string) => updatePlantilla("whatsapp", value);
+  const setPlantillaSMS = (value: string) => updatePlantilla("sms", value);
+  const insertVariable = (varName: string) => updatePlantilla(canalPlantilla, (prev) => `${prev} ${varName}`);
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!isFormValid) {
-      notify.error(
-        !hasContactMethod
-          ? "Debes mantener al menos un medio de contacto (teléfono o correo)."
-          : "El nombre del negocio no puede estar vacío.",
-      );
+      notify.error(!hasContactMethod ? "Debes mantener al menos un medio de contacto (teléfono o correo)." : "El nombre del negocio no puede estar vacío.");
       return;
     }
-
     try {
       await updateConfiguracion.mutateAsync({
-        nombreNegocio: nombreNegocio.trim(),
-        giroComercial: giroComercial.trim(),
-        logoUrl: logoUrl.trim() || null,
-        pais,
-        zonaHoraria,
-        monedaPrincipal,
-        porcentajeAnticipo: cobroAnticipo ? porcentajeAnticipo : 0,
-        telefonoClienteRequerido: telefonoRequerido,
-        emailClienteRequerido: emailRequerido,
-        notasClienteHabilitadas: notasHabilitadas,
-        politicaCancelacion: politicaCancelacion.trim() || null,
+        nombreNegocio: nombreNegocio.trim(), giroComercial: giroComercial.trim(), logoUrl: logoUrl.trim() || null,
+        pais, zonaHoraria, monedaPrincipal, porcentajeAnticipo: cobroAnticipo ? porcentajeAnticipo : 0,
+        telefonoClienteRequerido: telefonoRequerido, emailClienteRequerido: emailRequerido,
+        notasClienteHabilitadas: notasHabilitadas, politicaCancelacion: politicaCancelacion.trim() || null,
       });
       notify.success("Configuración guardada", "Los cambios han sido aplicados con éxito.");
     } catch (err: unknown) {
@@ -85,16 +86,14 @@ export function useConfiguracionForm(
   };
 
   return {
-    activeTab, setActiveTab,
-    nombreNegocio, setNombreNegocio, giroComercial, setGiroComercial,
-    logoUrl, setLogoUrl, pais, setPais, zonaHoraria, setZonaHoraria,
-    monedaPrincipal, setMonedaPrincipal, cobroAnticipo, setCobroAnticipo,
-    porcentajeAnticipo, setPorcentajeAnticipo, anticipacionMinima, setAnticipacionMinima,
-    anticipacionMaxima, setAnticipacionMaxima, telefonoRequerido, setTelefonoRequerido,
-    emailRequerido, setEmailRequerido, notasHabilitadas, setNotasHabilitadas,
-    politicaCancelacion, setPoliticaCancelacion, canalPlantilla, setCanalPlantilla,
-    tipoPlantilla, setTipoPlantilla, plantillaWhatsApp, setPlantillaWhatsApp,
-    plantillaSMS, setPlantillaSMS, hasContactMethod, isFormValid,
-    insertVariable, handleSave, isSaving: updateConfiguracion.isPending,
+    activeTab, setActiveTab, nombreNegocio, setNombreNegocio, giroComercial, setGiroComercial,
+    logoUrl, setLogoUrl, pais, setPais, zonaHoraria, setZonaHoraria, monedaPrincipal, setMonedaPrincipal,
+    cobroAnticipo, setCobroAnticipo, porcentajeAnticipo, setPorcentajeAnticipo,
+    anticipacionMinima, setAnticipacionMinima, anticipacionMaxima, setAnticipacionMaxima,
+    telefonoRequerido, setTelefonoRequerido, emailRequerido, setEmailRequerido,
+    notasHabilitadas, setNotasHabilitadas, politicaCancelacion, setPoliticaCancelacion,
+    canalPlantilla, setCanalPlantilla, tipoPlantilla, setTipoPlantilla, plantillasPorTipo,
+    plantillaWhatsApp, setPlantillaWhatsApp, plantillaSMS, setPlantillaSMS,
+    hasContactMethod, isFormValid, insertVariable, handleSave, isSaving: updateConfiguracion.isPending,
   };
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiError } from "@/lib/utils/api-error";
+import { apiError, apiSuccess } from "@/lib/utils/api-error";
 import { adminClient } from "@/lib/supabase/admin";
 import { StripeGatewayAdapter } from "@/lib/payments/stripe-adapter";
 import { NegocioAccessError, requireNegocioAccess } from "@/lib/auth/negocio-access";
@@ -14,15 +14,28 @@ export async function POST(req: NextRequest) {
     const access = await requireNegocioAccess("billing:write");
 
     // Consultar el customer_external_id en suscripciones
-    const { data: suscripcion } = await adminClient
+    const { data: suscripcion, error: subError } = await adminClient
       .from("suscripciones")
       .select("customer_external_id, pasarela")
       .eq("negocio_id", access.negocioId)
       .maybeSingle();
 
+    if (subError) {
+      const err: unknown = subError;
+      if (err instanceof Error) throw err;
+      const msg =
+        typeof err === "object" && err !== null && "message" in err
+          ? String((err as { message?: unknown }).message)
+          : "Error desconocido";
+      throw new Error(`No se pudo consultar la suscripción del negocio: ${msg}`, {
+        cause: err,
+      });
+    }
+
     if (!suscripcion?.customer_external_id) {
       return NextResponse.json(
         {
+          success: false,
           ok: false,
           error:
             "Este negocio aún no tiene un cliente de Stripe asociado. Realiza primero una suscripción con tarjeta.",
@@ -53,10 +66,7 @@ export async function POST(req: NextRequest) {
       returnUrl,
     });
 
-    return NextResponse.json({
-      ok: true,
-      portalUrl: portalSession.url,
-    });
+    return apiSuccess({ portalUrl: portalSession.url });
   } catch (error: unknown) {
     if (error instanceof NegocioAccessError) {
       return apiError(error.message, undefined, { status: error.status, code: error.code });

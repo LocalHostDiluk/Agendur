@@ -1,11 +1,9 @@
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { useProfesionales, useCatalogo } from "@/lib/hooks";
-import type { Sucursal, Servicio, Cita } from "@/lib/types";
+import type { Cita, Profesional, Servicio, Sucursal, UnifiedColaborador } from "@/lib/types";
 
 export function mergePersonalColaboradores(
-  profesionalesData: ReturnType<typeof useProfesionales>["data"],
-  catalogoData: ReturnType<typeof useCatalogo>["data"],
-  colaboradoresLocales: UnifiedColaborador[],
+  profesionalesData?: { profesionales?: Profesional[] },
+  catalogoData?: { data?: { profesionales?: Profesional[] } },
+  colaboradoresLocales: UnifiedColaborador[] = [],
 ): UnifiedColaborador[] {
     let remotos: UnifiedColaborador[] = [];
 
@@ -19,8 +17,7 @@ export function mergePersonalColaboradores(
     } else if (catalogoData?.data?.profesionales) {
       remotos = (catalogoData.data.profesionales ?? []).map((p) => ({
         ...p,
-        serviciosIds:
-          (p as unknown as { serviciosIds?: string[] }).serviciosIds || [],
+        serviciosIds: p.serviciosIds || [],
         rol: p.cargo || "Especialista",
         horarios: p.horarios || [],
       }));

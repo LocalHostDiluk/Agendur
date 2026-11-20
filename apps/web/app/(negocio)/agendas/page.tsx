@@ -5,11 +5,7 @@ import {
   useAgendaUi, useAgendaRange, useAgendaDerived,
 } from "@/lib/hooks";
 import {
-  AgendaHeader,
-  AgendaControls,
-  AgendaViews,
-  CitaDetailDrawer,
-  ModalNuevaCitaManual,
+  AgendaHeader, AgendaControls, AgendaViews, CitaDetailDrawer, ModalNuevaCitaManual,
 } from "@/components/negocio";
 
 export default function AgendasPage() {
@@ -85,7 +81,10 @@ export default function AgendasPage() {
         sucursales={sucursales}
         servicios={servicios}
         profesionales={profesionales}
-        onCitaUpdated={() => refetchCitas()}
+        onCitaUpdated={(updatedCita) => {
+          ui.setSelectedCita((prev) => (prev?.id === updatedCita.id ? updatedCita : prev));
+          void refetchCitas();
+        }}
       />
       <ModalNuevaCitaManual
         isOpen={ui.isManualModalOpen}

@@ -1,7 +1,12 @@
 import Stripe from "stripe";
 import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
-import { getPlanConfig } from "./plans";
+import {
+  EnterpriseQuoteRequiredError,
+  getPlanConfig,
+  getPlanPriceMxn,
+  getPlanStripePriceId,
+} from "./plans";
 import type { EstadoSuscripcion, IntervaloPlan } from "@/lib/types";
 
 let stripeClientInstance: Stripe | null = null;
@@ -105,30 +110,30 @@ export function buildSubscriptionCheckoutLineItem(
   planConfig: ReturnType<typeof getPlanConfig>,
   intervalo: IntervaloPlan,
 ): Stripe.Checkout.SessionCreateParams.LineItem {
-  const priceId =
-    intervalo === "anual"
-      ? planConfig.stripe_price_id_anual
-      : planConfig.stripe_price_id_mensual;
+  const priceId = getPlanStripePriceId(planConfig, intervalo);
+  if (priceId) {
+    return { price: priceId, quantity: 1 };
+  }
 
-  return priceId
-    ? { price: priceId, quantity: 1 }
-    : {
-        price_data: {
-          currency: "mxn",
-          product_data: {
-            name: `Agendur - Plan ${planConfig.titulo}`,
-            description: `${planConfig.descripcion} (Facturación ${intervalo})`,
-          },
-          unit_amount:
-            (intervalo === "anual"
-              ? planConfig.precio_anual_mxn
-              : planConfig.precio_mensual_mxn) * 100, // En centavos
-          recurring: {
-            interval: intervalo === "anual" ? "year" : "month",
-          },
-        },
-        quantity: 1,
-      };
+  const amountMxn = getPlanPriceMxn(planConfig, intervalo);
+  if (!Number.isFinite(amountMxn) || amountMxn <= 0) {
+    throw new EnterpriseQuoteRequiredError();
+  }
+
+  return {
+    price_data: {
+      currency: "mxn",
+      product_data: {
+        name: `Agendur - Plan ${planConfig.titulo}`,
+        description: `${planConfig.descripcion} (Facturación ${intervalo})`,
+      },
+      unit_amount: amountMxn * 100, // En centavos
+      recurring: {
+        interval: intervalo === "anual" ? "year" : "month",
+      },
+    },
+    quantity: 1,
+  };
 }
 
 export function extractSubscriptionPeriodDates(sub: Stripe.Subscription): {

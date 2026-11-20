@@ -1,6 +1,6 @@
 import { MapPin, Phone, Mail, Clock } from "lucide-react";
 import type { ReactNode } from "react";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
+import type { UnifiedColaborador } from "@/lib/types";
 import type { getPersonalColaboradorDetails } from "@/lib/utils/personal-colaboradores";
 import { PersonalAvatar } from "./PersonalAvatar";
 import { PersonalRolBadge } from "./PersonalRolBadge";

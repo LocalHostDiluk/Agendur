@@ -13,20 +13,30 @@ interface TurnstileVerifyResponse {
   cdata?: string;
 }
 
-// Claves oficiales de prueba de Cloudflare (Siempre pasan en local/desarrollo)
-export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+// Clave oficial de prueba de Cloudflare (solo para development/test)
 export const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
+
+function resolveTurnstileSecretKey(): string | undefined {
+  const configuredSecret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY?.trim();
+  if (configuredSecret) return configuredSecret;
+  const isDevOrTest =
+    process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+  return isDevOrTest ? TURNSTILE_TEST_SECRET_KEY : undefined;
+}
 
 export async function verifyTurnstileToken(
   token: string | undefined | null,
   clientIp?: string,
 ): Promise<{ success: boolean; error?: string }> {
-  // En desarrollo, si no se envió token y no hay secreto configurado, permitir si está en desarrollo
-  const secretKey =
-    process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY || TURNSTILE_TEST_SECRET_KEY;
+  const secretKey = resolveTurnstileSecretKey();
+  if (!secretKey) {
+    return {
+      success: false,
+      error: "Servicio de verificación anti-spam no disponible temporalmente.",
+    };
+  }
 
   if (!token || typeof token !== "string" || token.trim().length === 0) {
-    // Si estamos usando la clave de prueba y no hay token, requerir el widget
     return {
       success: false,
       error: "Por favor completa la verificación de seguridad anti-spam.",
@@ -49,6 +59,7 @@ export async function verifyTurnstileToken(
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: formData.toString(),
+        signal: AbortSignal.timeout(5000),
       },
     );
 

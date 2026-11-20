@@ -1,4 +1,5 @@
 import { adminClient } from "@/lib/supabase/admin";
+import { isSubscriptionActive } from "./guards";
 import { getPlanConfig } from "./plans";
 import type {
   PaymentGatewayAdapter,
@@ -7,6 +8,19 @@ import type {
   ManualPaymentParams,
 } from "./types";
 import type { Suscripcion, PasarelaPago } from "@/lib/types";
+
+function calcularPeriodo(params: ManualPaymentParams, ahora: Date) {
+  const meses =
+    params.mesesDuracion && params.mesesDuracion > 0
+      ? params.mesesDuracion
+      : params.intervalo === "anual"
+      ? 12
+      : 1;
+
+  const finPeriodo = new Date(ahora);
+  finPeriodo.setMonth(finPeriodo.getMonth() + meses);
+  return { meses, finPeriodo };
+}
 
 export class ManualGatewayAdapter implements PaymentGatewayAdapter {
   readonly name: PasarelaPago;
@@ -39,54 +53,96 @@ export class ManualGatewayAdapter implements PaymentGatewayAdapter {
     };
   }
 
+  private async registrarNotaEnVigente(
+    actual: Suscripcion,
+    params: ManualPaymentParams,
+    meses: number,
+    ahora: Date,
+  ): Promise<Suscripcion> {
+    const notaSolicitud = [
+      `Solicitud pendiente para plan ${params.planNombre} (${params.intervalo}) vía ${params.metodo} (${meses} mes(es)) el ${ahora.toISOString()}.`,
+      params.notasAdmin,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const notasActualizadas = actual.notas_admin
+      ? `${actual.notas_admin}\n${notaSolicitud}`.slice(-2000)
+      : notaSolicitud;
+
+    const { data, error } = await adminClient
+      .from("suscripciones")
+      .update({ notas_admin: notasActualizadas })
+      .eq("negocio_id", params.negocioId)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new Error(
+        `Error al registrar solicitud de pago manual en Supabase: ${error?.message ?? "Sin datos"}`,
+      );
+    }
+
+    return data as Suscripcion;
+  }
+
   /**
    * Registra una solicitud de pago pendiente en la base de datos.
-   * El plan queda en estado "paused" hasta que un admin confirme el pago.
+   * Preserva cualquier suscripción vigente ("active" o "trialing") sin degradarla
+   * a "paused"; solo marca "paused" cuando no existe suscripción previa o ya venció.
    */
   async registrarSolicitudPago(params: ManualPaymentParams): Promise<Suscripcion> {
-    const planConfig = getPlanConfig(params.planNombre);
     const ahora = new Date();
+    const { meses, finPeriodo } = calcularPeriodo(params, ahora);
 
-    const meses =
-      params.mesesDuracion && params.mesesDuracion > 0
-        ? params.mesesDuracion
-        : params.intervalo === "anual"
-        ? 12
-        : 1;
+    const { data: suscripcionActual, error: consultaError } = await adminClient
+      .from("suscripciones")
+      .select("*")
+      .eq("negocio_id", params.negocioId)
+      .maybeSingle();
 
-    const finPeriodo = new Date(ahora);
-    finPeriodo.setMonth(finPeriodo.getMonth() + meses);
+    if (consultaError) {
+      throw new Error(
+        `Error al consultar la suscripción actual en Supabase: ${consultaError.message}`,
+      );
+    }
 
-    const updatePayload = {
-      plan_nombre: params.planNombre,
-      intervalo: params.intervalo,
-      limite_sucursales: planConfig.limite_sucursales,
-      limite_profesionales: planConfig.limite_profesionales,
-      estado: "paused" as const, // Pendiente de confirmación admin
-      pasarela: params.metodo,
-      current_period_start: ahora.toISOString(),
-      current_period_end: finPeriodo.toISOString(),
-      cancel_at_period_end: false,
-      notas_admin:
-        params.notasAdmin ??
-        `Solicitud de pago vía ${params.metodo}. Periodo solicitado: ${meses} mes(es). Pendiente de confirmación admin. Registrado el ${ahora.toISOString()}`,
-    };
+    const actual = suscripcionActual as Suscripcion | null;
+    const estaVigente =
+      actual !== null &&
+      (actual.estado === "active" || actual.estado === "trialing") &&
+      isSubscriptionActive(actual);
 
+    if (estaVigente && actual) {
+      return this.registrarNotaEnVigente(actual, params, meses, ahora);
+    }
+
+    const planConfig = getPlanConfig(params.planNombre);
     const { data, error } = await adminClient
       .from("suscripciones")
       .upsert(
         {
           negocio_id: params.negocioId,
-          ...updatePayload,
+          plan_nombre: params.planNombre,
+          intervalo: params.intervalo,
+          limite_sucursales: planConfig.limite_sucursales,
+          limite_profesionales: planConfig.limite_profesionales,
+          estado: "paused" as const,
+          pasarela: params.metodo,
+          current_period_start: ahora.toISOString(),
+          current_period_end: finPeriodo.toISOString(),
+          cancel_at_period_end: false,
+          notas_admin:
+            params.notasAdmin ??
+            `Solicitud de pago vía ${params.metodo}. Periodo solicitado: ${meses} mes(es). Pendiente de confirmación admin. Registrado el ${ahora.toISOString()}`,
         },
-        { onConflict: "negocio_id" }
+        { onConflict: "negocio_id" },
       )
       .select("*")
       .single();
 
     if (error || !data) {
       throw new Error(
-        `Error al registrar solicitud de pago manual en Supabase: ${error?.message ?? "Sin datos"}`
+        `Error al registrar solicitud de pago manual en Supabase: ${error?.message ?? "Sin datos"}`,
       );
     }
 
@@ -101,16 +157,7 @@ export class ManualGatewayAdapter implements PaymentGatewayAdapter {
   async activarPlanManual(params: ManualPaymentParams): Promise<Suscripcion> {
     const planConfig = getPlanConfig(params.planNombre);
     const ahora = new Date();
-
-    const meses =
-      params.mesesDuracion && params.mesesDuracion > 0
-        ? params.mesesDuracion
-        : params.intervalo === "anual"
-        ? 12
-        : 1;
-
-    const finPeriodo = new Date(ahora);
-    finPeriodo.setMonth(finPeriodo.getMonth() + meses);
+    const { meses, finPeriodo } = calcularPeriodo(params, ahora);
 
     const updatePayload = {
       plan_nombre: params.planNombre,

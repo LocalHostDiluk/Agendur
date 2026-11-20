@@ -1,26 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { SileoToaster } from "@/components/theme/SileoToaster";
 import { PrelineScript } from "@/components/theme/PrelineScript";
 import "sileo/styles.css";
 import "./globals.css";
-
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const spaceMono = Space_Mono({
-  variable: "--font-space-mono",
-  weight: ["400", "700"],
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title:
@@ -39,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${bricolage.variable} ${inter.variable} ${spaceMono.variable} h-full antialiased scroll-smooth`}
+      className="h-full antialiased scroll-smooth"
     >
       <body className="min-h-full flex flex-col bg-background text-text-primary font-sans transition-colors duration-200">
         <ThemeProvider>

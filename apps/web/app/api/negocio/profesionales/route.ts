@@ -35,7 +35,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await getAuthenticatedNegocio("branches:write");
+    const auth = await getAuthenticatedNegocio("staff:write");
 
     if (!auth.ok) return auth.error;
 
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
 export async function PATCH(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await getAuthenticatedNegocio("branches:write");
+    const auth = await getAuthenticatedNegocio("staff:write");
 
     if (!auth.ok) return auth.error;
 
@@ -69,7 +69,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
 
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await getAuthenticatedNegocio("branches:write");
+    const auth = await getAuthenticatedNegocio("staff:write");
 
     if (!auth.ok) return auth.error;
 
@@ -80,7 +80,8 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     if (!id) {
       const body = await request.json().catch(() => null);
       if (body && typeof body === "object" && "id" in body) {
-        id = String((body as Record<string, unknown>).id);
+        const rawId = (body as Record<string, unknown>).id;
+        id = typeof rawId === "string" ? rawId : null;
       }
     }
     const result = await eliminarProfesional(auth.access, id);

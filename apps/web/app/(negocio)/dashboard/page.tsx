@@ -5,7 +5,7 @@ import {
   DashboardBanners, DashboardAtajos, DashboardKpis, DashboardGraficas, DashboardCitas,
 } from "@/components/negocio";
 import {
-  useAuthMe, useSuscripcion, useSucursales, useConfiguracion, useCitasNegocio, useDashboardActions,
+  useAuthMe, useSuscripcion, useSucursales, useServicios, useConfiguracion, useCitasNegocio, useDashboardActions,
 } from "@/lib/hooks";
 import { getDashboardIncomeMetrics, getDashboardOccupancy, getDashboardAbsences } from "@/lib/utils/dashboard-metrics";
 import { getDashboardDailySeries, getDashboardMonthlySeries } from "@/lib/utils/dashboard-series";
@@ -25,11 +25,13 @@ export default function DashboardPage() {
   const { data: suscripcionResponse, refetch: refetchSuscripcion } =
     useSuscripcion(Boolean(auth?.access?.capabilities.includes("billing:read")));
   const { data: sucursalesResponse, refetch: refetchSucursales } = useSucursales();
+  const { data: serviciosResponse } = useServicios();
   const { data: configResponse, refetch: refetchConfiguracion } =
     useConfiguracion(Boolean(auth?.access?.capabilities.includes("config:read")));
   const { data: citasResponse, isLoading: citasLoading, isError: citasError, refetch: refetchCitas } = useCitasNegocio();
 
   const sucursalesList = useMemo(() => sucursalesResponse?.sucursales ?? [], [sucursalesResponse?.sucursales]);
+  const serviciosList = useMemo(() => serviciosResponse?.servicios ?? [], [serviciosResponse?.servicios]);
   const negocio = auth?.negocio;
   const suscripcion = suscripcionResponse?.data.suscripcion ?? auth?.suscripcion;
   const citas = useMemo(() => citasResponse?.citas ?? [], [citasResponse?.citas]);
@@ -43,14 +45,12 @@ export default function DashboardPage() {
     sucursalesLimite: suscripcionResponse?.data.sucursales_limite,
   });
   const { ingresosMesActual, tendenciaIngresos } = useMemo(
-    () => getDashboardIncomeMetrics(citas, ingresosConfirmados), [citas, ingresosConfirmados],
+    () => getDashboardIncomeMetrics(citas, ingresosConfirmados, hoy), [citas, ingresosConfirmados, hoy],
   );
   const tasaOcupacion = useMemo(() => getDashboardOccupancy(citas), [citas]);
-  const { tasaInasistencias, totalCanceladas, inasistenciasElevadas } = useMemo(
-    () => getDashboardAbsences(citas), [citas],
-  );
-  const citasPorDia = useMemo(() => getDashboardDailySeries(citas, rangoCitas), [citas, rangoCitas]);
-  const ingresosPorMes = useMemo(() => getDashboardMonthlySeries(citas), [citas]);
+  const { tasaInasistencias, totalCanceladas, inasistenciasElevadas } = useMemo(() => getDashboardAbsences(citas), [citas]);
+  const citasPorDia = useMemo(() => getDashboardDailySeries(citas, rangoCitas, hoy), [citas, rangoCitas, hoy]);
+  const ingresosPorMes = useMemo(() => getDashboardMonthlySeries(citas, hoy), [citas, hoy]);
   const totalCitasMostradas = useMemo(() => citasPorDia.reduce((acc, curr) => acc + curr.citas, 0), [citasPorDia]);
   const totalIngresos6Meses = useMemo(() => ingresosPorMes.reduce((acc, curr) => acc + curr.ingresos, 0), [ingresosPorMes]);
   const { handleRetryAll, copyBookingUrl } = useDashboardActions({
@@ -69,9 +69,7 @@ export default function DashboardPage() {
         negocioSlug={negocioSlug} copied={copied} copyBookingUrl={copyBookingUrl}
         handleRetryAll={handleRetryAll} isRetrying={isRetrying}
       />
-      {(isSyncError || isOnboardingRequired) && (
-        <DashboardAtajos sucursalesCount={sucursalesList.length} />
-      )}
+      {(isSyncError || isOnboardingRequired) && <DashboardAtajos sucursalesCount={sucursalesList.length} />}
       <DashboardKpis
         isSyncError={isSyncError} citasError={citasError} citasCount={citas.length}
         citasHoyCount={citasHoy.length} citasPendientesCount={citasPendientes.length}
@@ -89,6 +87,7 @@ export default function DashboardPage() {
       />
       <DashboardCitas
         citasLoading={citasLoading} citasError={citasError} citas={citas}
+        sucursales={sucursalesList} servicios={serviciosList}
         handleRetryAll={handleRetryAll} isRetrying={isRetrying}
         copyBookingUrl={copyBookingUrl} negocioSlug={negocioSlug} copied={copied}
       />

@@ -5,12 +5,14 @@ export interface ConfiguracionHeaderProps {
   onSave: () => void;
   isSaving: boolean;
   isFormValid: boolean;
+  showSave?: boolean;
 }
 
 export function ConfiguracionHeader({
   onSave,
   isSaving,
   isFormValid,
+  showSave = true,
 }: ConfiguracionHeaderProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
@@ -24,17 +26,18 @@ export function ConfiguracionHeader({
         </p>
       </div>
 
-      {/* Global Save Button */}
-      <Button
-        variant="primary"
-        onClick={onSave}
-        isLoading={isSaving}
-        disabled={!isFormValid}
-        className="shrink-0"
-      >
-        <Save className="w-4 h-4" />
-        <span>Guardar cambios</span>
-      </Button>
+      {showSave && (
+        <Button
+          variant="primary"
+          onClick={onSave}
+          isLoading={isSaving}
+          disabled={!isFormValid}
+          className="shrink-0"
+        >
+          <Save className="w-4 h-4" />
+          <span>Guardar cambios</span>
+        </Button>
+      )}
     </div>
   );
 }

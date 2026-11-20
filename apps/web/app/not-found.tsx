@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import { ErrorShell } from "@/components/errors/ErrorShell";
 import { NotFoundVisual } from "@/components/errors/NotFoundVisual";
 import { DotGridBackground } from "@/components/errors/DotGridBackground";
-import { createClient } from "@/lib/supabase/client";
 
 /**
  * Página 404 — Página no encontrada (REGLA A.3).
@@ -16,22 +15,28 @@ export default function NotFound() {
 
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
 
-    try {
-      const supabase = createClient();
-      supabase.auth.getSession().then(({ data }) => {
-        if (isMounted && data?.session?.user) {
+    fetch("/api/auth/me", {
+      credentials: "same-origin",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => null)) as
+          | { user?: { id?: string } | null }
+          | null;
+        if (isMounted && data?.user?.id) {
           setHasSession(true);
         }
-      }).catch(() => {
-        // Fallback seguro: sin sesión
+      })
+      .catch(() => {
+        // Fallback seguro: sin sesión o petición cancelada
       });
-    } catch {
-      // Si faltan variables de entorno o falla inicialización de supabase
-    }
 
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, []);
 

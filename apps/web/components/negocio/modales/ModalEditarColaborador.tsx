@@ -2,8 +2,7 @@
 
 import React from "react";
 import { X, UserCheck, Loader2 } from "lucide-react";
-import type { Sucursal, Servicio } from "@/lib/types";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
+import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
 import { useModalEscapeAndScrollLock } from "@/lib/hooks/use-modal-colaborador-escape";
 import { useModalColaboradorEdit } from "@/lib/hooks/use-modal-colaborador-edit";
 import { ColaboradorModalBasicFields } from "./ColaboradorModalBasicFields";

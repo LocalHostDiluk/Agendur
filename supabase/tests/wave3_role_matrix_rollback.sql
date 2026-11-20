@@ -95,7 +95,10 @@ begin
        or has_function_privilege('authenticated', v_function.oid, 'EXECUTE')
        or not has_function_privilege('service_role', v_function.oid, 'EXECUTE')
        or not coalesce(v_function.proconfig @> array['search_path=""'], false)
-       or v_function.prosecdef <> (v_function.proname = 'delete_anonymized_owner') then
+       or v_function.prosecdef <> (v_function.proname = 'delete_anonymized_owner')
+       or (v_function.proname in (
+             'replace_special_schedule', 'replace_professional_schedule', 'replace_branch_schedule'
+           ) and pg_get_functiondef(v_function.oid) not ilike '%for update%') then
       raise exception 'Unsafe server RPC: %', v_function.proname;
     end if;
   end loop;
@@ -105,6 +108,47 @@ begin
         'replace_professional_schedule', 'replace_branch_schedule', 'delete_anonymized_owner'
       )) <> 5 then
     raise exception 'Missing or overloaded server RPC';
+  end if;
+
+  if to_regprocedure('private.enforce_subscription_and_quota()') is null
+     or not (select prosecdef from pg_proc where oid = to_regprocedure('private.enforce_subscription_and_quota()'))
+     or has_function_privilege('public', 'private.enforce_subscription_and_quota()', 'EXECUTE')
+     or has_function_privilege('anon', 'private.enforce_subscription_and_quota()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'private.enforce_subscription_and_quota()', 'EXECUTE')
+     or has_function_privilege('service_role', 'private.enforce_subscription_and_quota()', 'EXECUTE')
+     or not exists (
+       select 1 from pg_trigger
+       where tgrelid = 'public.sucursales'::regclass
+         and tgname = 'tr_sucursales_enforce_subscription_and_quota'
+         and tgenabled = 'O' and not tgisinternal
+     ) or not exists (
+       select 1 from pg_trigger
+       where tgrelid = 'public.profesionales'::regclass
+         and tgname = 'tr_profesionales_enforce_subscription_and_quota'
+         and tgenabled = 'O' and not tgisinternal
+     ) then
+    raise exception 'Wave 4 subscription enforcement function or triggers are missing or unsafe';
+  end if;
+
+  if not has_column_privilege('authenticated', 'public.citas', 'estado', 'UPDATE')
+     or not has_column_privilege('authenticated', 'public.citas', 'notas_cliente', 'UPDATE')
+     or not has_column_privilege('authenticated', 'public.citas', 'notas_internas', 'UPDATE')
+     or not has_table_privilege('service_role', 'public.stripe_webhook_events', 'DELETE') then
+    raise exception 'Wave 4 required grants are incomplete';
+  end if;
+
+  if has_column_privilege('authenticated', 'public.citas', 'negocio_id', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.citas', 'precio_servicio_snapshot', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.citas', 'monto_anticipo_pagado', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.stripe_webhook_events', 'DELETE')
+     or (
+       select count(*) from storage.buckets
+       where id in ('logos-negocios', 'avatars-profesionales')
+         and public = true
+         and file_size_limit = 5242880
+         and allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp']::text[]
+     ) <> 2 then
+    raise exception 'Wave 4 restricted grants or storage bucket limits are unsafe';
   end if;
 
   foreach v_role in array array['owner_a', 'owner_b', 'manager', 'receptionist', 'professional', 'lifecycle_user'] loop
@@ -307,8 +351,19 @@ insert into public.citas (
     date '2099-01-05', time '10:00', 'confirmada'
   );
 
-insert into public.suscripciones (negocio_id, estado)
-values (current_setting('wave3_test.negocio_a')::uuid, 'trialing');
+insert into public.suscripciones (
+  negocio_id, plan_nombre, limite_sucursales, limite_profesionales,
+  estado, trial_ends_at, current_period_end
+)
+values (
+  current_setting('wave3_test.negocio_a')::uuid,
+  'pro',
+  2,
+  3,
+  'trialing',
+  now() + interval '14 days',
+  now() + interval '14 days'
+);
 
 do $$
 begin
@@ -382,6 +437,46 @@ begin
   where id = current_setting('wave3_test.cita_a2')::uuid;
   get diagnostics v_rows = row_count;
   if v_rows <> 1 then raise exception 'Owner appointment update denied'; end if;
+  update public.citas set notas_internas = 'Owner internal note'
+  where id = current_setting('wave3_test.cita_a2')::uuid;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then raise exception 'Owner appointment internal notes update denied'; end if;
+
+  begin
+    update public.citas
+    set monto_anticipo_pagado = 999
+    where id = current_setting('wave3_test.cita_a2')::uuid;
+    raise exception 'Owner updated protected appointment payment column';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    insert into public.sucursales (
+      negocio_id, nombre, direccion, ciudad, estado_provincia, codigo_postal, telefono, activa
+    ) values (
+      current_setting('wave3_test.negocio_a')::uuid,
+      'A3 Quota Test', 'Test 3', 'Monterrey', 'NL', '64000', '+528100000099', true
+    );
+    raise exception 'Owner bypassed branch subscription quota via PostgREST';
+  exception when raise_exception then
+    if sqlerrm <> 'LIMIT_EXCEEDED' then
+      raise;
+    end if;
+  end;
+
+  begin
+    insert into public.profesionales (
+      sucursal_id, nombre, apellido, activo
+    ) values (
+      current_setting('wave3_test.sucursal_a1')::uuid,
+      'Profesional', 'Quota Test', true
+    );
+    raise exception 'Owner bypassed professional subscription quota via PostgREST';
+  exception when raise_exception then
+    if sqlerrm <> 'LIMIT_EXCEEDED' then
+      raise;
+    end if;
+  end;
   update public.servicios set nombre = 'Denied'
   where id = current_setting('wave3_test.servicio_b')::uuid;
   get diagnostics v_rows = row_count;
@@ -585,7 +680,8 @@ begin
   end;
 
   update public.citas
-  set notas_cliente = 'Recepción verificada'
+  set notas_cliente = 'Recepción verificada',
+      notas_internas = 'Nota interna recepción'
   where id = current_setting('wave3_test.cita_a1')::uuid;
   get diagnostics v_rows = row_count;
   if v_rows <> 1 then
@@ -593,7 +689,8 @@ begin
   end if;
 
   update public.citas
-  set notas_cliente = 'No autorizado'
+  set notas_cliente = 'No autorizado',
+      notas_internas = 'No autorizado'
   where id = current_setting('wave3_test.cita_a2')::uuid;
   get diagnostics v_rows = row_count;
   if v_rows <> 0 then
@@ -653,7 +750,8 @@ begin
   if v_rows <> 0 then raise exception 'Professional avatar update allowed'; end if;
 
   update public.citas
-  set notas_cliente = 'No autorizado'
+  set notas_cliente = 'No autorizado',
+      notas_internas = 'No autorizado'
   where id = current_setting('wave3_test.cita_a1')::uuid;
   get diagnostics v_rows = row_count;
   if v_rows <> 0 then
@@ -723,6 +821,129 @@ begin
     values ('logos-negocios', current_setting('wave3_test.negocio_a') || '/wave3-sql-anon-denied.png');
     raise exception 'Anon uploaded a logo';
   exception when insufficient_privilege then null;
+  end;
+end
+$$;
+
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claim.sub',
+  current_setting('wave3_test.owner_b'),
+  true
+);
+
+do $$
+begin
+  begin
+    insert into public.sucursales (
+      negocio_id, nombre, direccion, ciudad, estado_provincia, codigo_postal, telefono, activa
+    ) values (
+      current_setting('wave3_test.negocio_b')::uuid,
+      'B2 No Sub', 'Test', 'Monterrey', 'NL', '64000', '+528100000098', true
+    );
+    raise exception 'Authenticated without subscription inserted branch';
+  exception when raise_exception then
+    if sqlerrm <> 'SUBSCRIPTION_EXPIRED' then
+      raise;
+    end if;
+  end;
+end
+$$;
+
+reset role;
+update public.suscripciones
+set limite_profesionales = 2
+where negocio_id = current_setting('wave3_test.negocio_a')::uuid;
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claim.sub',
+  current_setting('wave3_test.owner_a'),
+  true
+);
+
+do $$
+begin
+  begin
+    update public.profesionales
+    set activo = true
+    where id = current_setting('wave3_test.profesional_a1')::uuid;
+    raise exception 'Owner reactivated professional beyond quota via PostgREST';
+  exception when raise_exception then
+    if sqlerrm <> 'LIMIT_EXCEEDED' then
+      raise;
+    end if;
+  end;
+end
+$$;
+
+reset role;
+update public.suscripciones
+set trial_ends_at = now() - interval '1 hour'
+where negocio_id = current_setting('wave3_test.negocio_a')::uuid;
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claim.sub',
+  current_setting('wave3_test.owner_a'),
+  true
+);
+
+do $$
+begin
+  begin
+    insert into public.sucursales (
+      negocio_id, nombre, direccion, ciudad, estado_provincia, codigo_postal, telefono, activa
+    ) values (
+      current_setting('wave3_test.negocio_a')::uuid,
+      'A3 Expired Sub', 'Test', 'Monterrey', 'NL', '64000', '+528100000097', false
+    );
+    raise exception 'Owner inserted branch on expired subscription via PostgREST';
+  exception when raise_exception then
+    if sqlerrm <> 'SUBSCRIPTION_EXPIRED' then
+      raise;
+    end if;
+  end;
+end
+$$;
+
+reset role;
+update public.suscripciones
+set trial_ends_at = now() + interval '14 days'
+where negocio_id = current_setting('wave3_test.negocio_a')::uuid;
+
+set local role service_role;
+select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+do $$
+declare
+  v_event_id text := 'evt_wave4_test_' || gen_random_uuid()::text;
+  v_rows integer;
+begin
+  insert into public.stripe_webhook_events (event_id, event_type)
+  values (v_event_id, 'checkout.session.completed');
+
+  delete from public.stripe_webhook_events
+  where event_id = v_event_id;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then
+    raise exception 'service_role failed to delete compensatory stripe_webhook_events claim';
+  end if;
+
+  begin
+    insert into public.sucursales (
+      negocio_id, nombre, direccion, ciudad, estado_provincia, codigo_postal, telefono, activa
+    ) values (
+      current_setting('wave3_test.negocio_a')::uuid,
+      'A3 Service Quota', 'Test', 'Monterrey', 'NL', '64000', '+528100000096', true
+    );
+    raise exception 'service_role bypassed branch subscription quota';
+  exception when raise_exception then
+    if sqlerrm <> 'LIMIT_EXCEEDED' then
+      raise;
+    end if;
   end;
 end
 $$;

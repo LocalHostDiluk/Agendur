@@ -86,7 +86,7 @@ export function BookingStepDatos(props: BookingStepDatosProps) {
           <label htmlFor="reserva-telefono" className={LABEL_CLASS}>Teléfono{negocio.telefono_cliente_requerido ? " *" : " (opcional)"}</label>
           <input
             id="reserva-telefono" name="telefono" type="tel" inputMode="tel" autoComplete="tel"
-            required={Boolean(negocio.telefono_cliente_requerido)} pattern="\+?[1-9][0-9]{7,14}"
+            required={Boolean(negocio.telefono_cliente_requerido)} pattern="\+?[1-9][0-9\s\-]{7,19}"
             value={telefono} onChange={(e) => { setTelefono(e.target.value); syncField("telefono", e.currentTarget, true); }}
             onBlur={(e) => syncField("telefono", e.currentTarget)} onInvalid={(e) => syncField("telefono", e.currentTarget)}
             aria-invalid={Boolean(tErr)} aria-describedby={tErr ? "reserva-telefono-hint reserva-telefono-error" : "reserva-telefono-hint"}

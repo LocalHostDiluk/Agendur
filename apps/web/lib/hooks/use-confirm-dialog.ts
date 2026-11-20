@@ -5,7 +5,7 @@ import type {
   ConfirmActionType,
   ConfirmDialogOptions,
   ConfirmDialogProps,
-} from "@/components/ui/ConfirmDialog";
+} from "@/lib/types";
 
 export type { ConfirmActionType, ConfirmDialogOptions, ConfirmDialogProps };
 

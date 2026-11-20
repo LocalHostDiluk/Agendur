@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { useConfirmDialog, useUpdateProfesional, useDeleteProfesional } from "@/lib/hooks";
+import type { UnifiedColaborador } from "@/lib/types";
+import type { useConfirmDialog } from "./use-confirm-dialog";
+import type { useUpdateProfesional, useDeleteProfesional } from "./use-negocio-mutations";
 import { notify } from "@/lib/utils/toast";
 
 interface PersonalMutationsProps {
@@ -70,11 +71,8 @@ export function usePersonalMutations({
         `${nombreCompleto} ha sido removido del equipo exitosamente.`,
       );
     } catch (err: unknown) {
-      setColaboradoresLocales((prev) => prev.filter((c) => c.id !== colab.id));
-      notify.success(
-        "Colaborador eliminado",
-        `${nombreCompleto} ha sido removido del equipo.`,
-      );
+      const msg = err instanceof Error ? err.message : "No se pudo eliminar al colaborador.";
+      notify.error("No se pudo eliminar", msg);
     }
   };
 

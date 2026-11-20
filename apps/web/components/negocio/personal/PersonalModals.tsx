@@ -1,7 +1,6 @@
 "use client";
 import type { ComponentProps } from "react";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { Sucursal, Servicio } from "@/lib/types";
+import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
 import type { usePersonalActions } from "@/lib/hooks/use-personal-actions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PersonalRolesModal } from "./PersonalRolesModal";

@@ -5,8 +5,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Mock next/navigation for Next.js App Router components in tests
 mock.module("next/navigation", () => ({
   usePathname: () => "/dashboard",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({
     push: mock(),
+    replace: mock(),
+    prefetch: mock(),
+    back: mock(),
+    forward: mock(),
     refresh: mock(),
   }),
 }));

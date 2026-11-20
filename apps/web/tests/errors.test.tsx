@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Mock de Sentry y motion para testing server-side estático
 mock.module("@sentry/nextjs", () => ({
   captureException: mock(),
+  captureMessage: mock(),
+  init: mock(),
 }));
 
 import { ErrorShell } from "@/components/errors/ErrorShell";

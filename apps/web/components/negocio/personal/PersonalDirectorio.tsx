@@ -1,5 +1,4 @@
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { Sucursal, Servicio, Cita } from "@/lib/types";
+import type { Sucursal, Servicio, Cita, UnifiedColaborador } from "@/lib/types";
 import { getPersonalColaboradorDetails } from "@/lib/utils/personal-colaboradores";
 import { PersonalColaboradorCard } from "./PersonalColaboradorCard";
 import { PersonalColaboradorRow } from "./PersonalColaboradorRow";

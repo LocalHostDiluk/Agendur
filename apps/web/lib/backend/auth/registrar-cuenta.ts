@@ -60,7 +60,7 @@ export async function registrarCuenta(
       errorStr.includes("already registered")
     ) {
       errorMessage =
-        "Ya existe una cuenta registrada con este correo electrónico. Por favor inicia sesión.";
+        "No fue posible completar el registro con este correo electrónico. Si ya tienes cuenta, intenta iniciar sesión.";
     }
     return NextResponse.json(
       { success: false, ok: false, error: errorMessage },
@@ -84,7 +84,7 @@ export async function registrarCuenta(
         success: false,
         ok: false,
         error:
-          "Ya existe una cuenta registrada con este correo electrónico. Por favor inicia sesión.",
+          "No fue posible completar el registro con este correo electrónico. Si ya tienes cuenta, intenta iniciar sesión.",
       },
       { status: 400 },
     );

@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useCrearReserva } from "@/lib/hooks/use-reserva";
-import { useAuthMe, useCatalogo } from "@/lib/hooks";
+import { useCrearReserva } from "./use-reserva";
+import { useAuthMe } from "./use-auth-me";
+import { useCatalogo } from "./use-catalogo";
 import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/utils/toast";
 import type { Sucursal, Servicio } from "@/lib/types";
 import {
   getDefaultSucursalId, getDefaultServicioId, getTodayIsoDate, resolveProfesionalId,
 } from "@/lib/utils/cita-manual-helpers";
+
+const normalizePhone = (raw: string) => raw.replace(/[\s\-().]/g, "").trim();
 
 interface UseCitaManualFormArgs {
   isOpen: boolean;
@@ -60,7 +63,8 @@ export function useCitaManualForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sucursalId || !servicioId || !fecha || !hora || !clienteNombre.trim() || !clienteApellido.trim() || !clientePhone.trim()) {
+    const cleanPhone = normalizePhone(clientePhone);
+    if (!sucursalId || !servicioId || !fecha || !hora || !clienteNombre.trim() || !clienteApellido.trim() || !cleanPhone) {
       notify.warning("Campos incompletos", "Por favor completa todos los campos requeridos para agendar.");
       return;
     }
@@ -73,7 +77,7 @@ export function useCitaManualForm({
       await crearReserva.mutateAsync({
         sucursalId, servicioId, profesionalId,
         clienteNombre: clienteNombre.trim(), clienteApellido: clienteApellido.trim(),
-        clientePhone: clientePhone.trim() || undefined, clienteEmail: clienteEmail.trim() || undefined,
+        clientePhone: cleanPhone || undefined, clienteEmail: clienteEmail.trim() || undefined,
         fecha, hora, notasCliente: notasCliente.trim() || undefined, aceptaPrivacidad: true,
       });
       notify.success("Cita agendada", "La cita se ha registrado en la agenda.");

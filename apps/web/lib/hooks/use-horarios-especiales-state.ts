@@ -6,7 +6,7 @@ import {
   useSaveSpecialSchedule,
   useSpecialSchedules,
   type SpecialSchedule,
-} from "@/lib/hooks";
+} from "./use-negocio-horarios";
 import type { Profesional, Sucursal } from "@/lib/types";
 import { notify } from "@/lib/utils/toast";
 

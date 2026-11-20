@@ -1,7 +1,7 @@
 "use client";
 import { CalendarDays, Pencil, UserX, UserCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
+import type { UnifiedColaborador } from "@/lib/types";
 interface PersonalColaboradorActionsProps {
   colab: UnifiedColaborador;
   esActivo: boolean;

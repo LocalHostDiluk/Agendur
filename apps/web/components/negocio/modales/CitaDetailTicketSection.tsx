@@ -9,6 +9,7 @@ export interface CitaDetailTicketSectionProps {
   duracion: number;
   precioFormatted: string;
   montoAnticipoPagado?: number | null;
+  notasCliente?: string | null;
   fechaFormateada: string;
   rangoHora: string;
   nombreProfesional: string;
@@ -21,7 +22,7 @@ export interface CitaDetailTicketSectionProps {
 }
 
 export function CitaDetailTicketSection({
-  nombreServicio, duracion, precioFormatted, montoAnticipoPagado,
+  nombreServicio, duracion, precioFormatted, montoAnticipoPagado, notasCliente,
   fechaFormateada, rangoHora, nombreProfesional, nombreSucursal,
   notas, onChangeNotas, onGuardarNotas, isSavingNotas, isMutating,
 }: CitaDetailTicketSectionProps) {
@@ -83,21 +84,33 @@ export function CitaDetailTicketSection({
               <span className="truncate">{nombreSucursal}</span>
             </div>
           </div>
+
+          {notasCliente && (
+            <div className="pt-3 border-t border-border/60 text-xs space-y-1">
+              <span className="text-text-muted block">Nota del cliente</span>
+              <p className="text-text-primary leading-relaxed">{notasCliente}</p>
+            </div>
+          )}
         </div>
       </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary uppercase tracking-wider">
+          <label
+            htmlFor="cita-notas-internas"
+            className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary uppercase tracking-wider"
+          >
             <FileText className="w-3.5 h-3.5 text-text-muted" strokeWidth={1.75} />
             <span>Notas Internas</span>
-          </div>
+          </label>
         </div>
 
         <div className="space-y-2">
           <textarea
+            id="cita-notas-internas"
             value={notas}
             onChange={(e) => onChangeNotas(e.target.value)}
+            maxLength={2000}
             rows={3}
             placeholder="Escribe notas internas sobre el cliente o la cita..."
             className="field-textarea w-full text-xs sm:text-sm bg-surface border border-border rounded-xl p-3 text-text-primary placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus:border-grape focus:ring-1 focus:ring-grape transition-all shadow-2xs"

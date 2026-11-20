@@ -15,6 +15,7 @@ export interface NavModuleItem {
   icon: LucideIcon;
   disabled: boolean;
   badge?: string;
+  requiredCapability?: string;
 }
 
 export interface ShellSucursal {
@@ -26,29 +27,15 @@ export interface ShellSucursal {
 }
 
 export const navModules: NavModuleItem[] = [
-  {
-    name: "Inicio",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-    disabled: false,
-  },
-  {
-    name: "Calendario",
-    href: "/agendas",
-    icon: Calendar,
-    disabled: false,
-  },
-  {
-    name: "Servicios y sucursales",
-    href: "/sucursales",
-    icon: Store,
-    disabled: false,
-  },
+  { name: "Inicio", href: "/dashboard", icon: LayoutDashboard, disabled: false },
+  { name: "Calendario", href: "/agendas", icon: Calendar, disabled: false },
+  { name: "Servicios y sucursales", href: "/sucursales", icon: Store, disabled: false },
   {
     name: "Personal",
     href: "/personal",
     icon: Users,
     disabled: false,
+    requiredCapability: "staff:read",
   },
   {
     name: "Pagos y facturación",
@@ -56,21 +43,27 @@ export const navModules: NavModuleItem[] = [
     icon: CreditCard,
     disabled: false,
     badge: "Nuevo",
+    requiredCapability: "billing:read",
   },
-  {
-    name: "Reportes",
-    href: "/reportes",
-    icon: BarChart3,
-    disabled: false,
-    badge: "Nuevo",
-  },
+  { name: "Reportes", href: "/reportes", icon: BarChart3, disabled: false, badge: "Nuevo" },
   {
     name: "Configuración",
     href: "/configuracion",
     icon: Settings,
     disabled: false,
+    requiredCapability: "config:read",
   },
 ];
+
+export function filterNavModules(
+  modules: NavModuleItem[],
+  capabilities?: string[],
+): NavModuleItem[] {
+  if (!Array.isArray(capabilities)) return modules;
+  return modules.filter(
+    (item) => !item.requiredCapability || capabilities.includes(item.requiredCapability),
+  );
+}
 
 export const emptySubscribe = () => () => {};
 

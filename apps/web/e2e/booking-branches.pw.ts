@@ -54,7 +54,9 @@ test("exige elegir sucursal cuando el catálogo carga varias sedes", async ({ pa
   await expect(continueButton).toBeEnabled();
   await expect(page.getByText("Actualizamos los horarios disponibles.")).toHaveCount(0);
   await continueButton.click();
+  await expect(page.locator("#paso-fecha")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Elige el día" })).toBeVisible();
+  await expect(progress.locator('[aria-current="step"]')).toContainText("Fecha");
 });
 
 test("omite sucursal cuando el catálogo tiene una sola sede", async ({ page }) => {
@@ -65,6 +67,8 @@ test("omite sucursal cuando el catálogo tiene una sola sede", async ({ page }) 
 
   await page.goto("/reserva/negocio-prueba");
 
+  await expect(page.locator("#paso-sucursal")).toHaveCount(0);
+  await expect(page.locator("#paso-fecha")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Elige el día" })).toBeVisible();
   const progress = page.getByLabel("Progreso de la reserva");
   await expect(progress.locator(":scope > div > div")).toHaveCount(4);

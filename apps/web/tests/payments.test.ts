@@ -1,14 +1,22 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, spyOn } from "bun:test";
 import { NextRequest } from "next/server";
 import {
   getPlanConfig,
   isValidPlan,
   getPaymentAdapter,
+  getSubscriptionUsage,
   ManualGatewayAdapter,
   StripeGatewayAdapter,
   isSubscriptionActive,
   SubscriptionExpiredError,
+  EnterpriseQuoteRequiredError,
 } from "@/lib/payments";
+import {
+  buildSubscriptionCheckoutLineItem,
+  getStripeClient,
+} from "@/lib/payments/stripe-client";
+import * as negocioAccessModule from "@/lib/auth/negocio-access";
+import * as supabaseAdminModule from "@/lib/supabase/admin";
 import { apiError } from "@/lib/utils/api-error";
 import nextConfig from "@/next.config";
 import {
@@ -17,7 +25,7 @@ import {
 } from "@/app/api/negocio/suscripcion/route";
 import { POST as portalHandler } from "@/app/api/negocio/suscripcion/portal/route";
 import { POST as webhookHandler } from "@/app/api/webhooks/stripe/route";
-import type { PlanNombre } from "@/lib/types";
+import type { PlanNombre, Suscripcion } from "@/lib/types";
 
 describe("Motor de Pagos y Suscripciones - Adaptadores y Dominio", () => {
   describe("Configuración de Planes y Límites", () => {
@@ -99,18 +107,62 @@ describe("Motor de Pagos y Suscripciones - Adaptadores y Dominio", () => {
       expect(adapter.mapStripeStatus("incomplete_expired")).toBe("canceled");
     });
 
-    it("debería retornar un resultado controlado si no se ha configurado STRIPE_WEBHOOK_SECRET en desarrollo", async () => {
+    it("debería fallar cerrado si falta STRIPE_WEBHOOK_SECRET por defecto y devolver HTTP 500 en el endpoint", async () => {
       const originalSecret = process.env.STRIPE_WEBHOOK_SECRET;
+      const originalAllow = process.env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS;
       delete process.env.STRIPE_WEBHOOK_SECRET;
+      delete process.env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS;
 
-      const adapter = new StripeGatewayAdapter();
-      const result = await adapter.handleWebhookEvent("{}", "dummy-signature");
+      try {
+        const adapter = new StripeGatewayAdapter();
+        await expect(
+          adapter.handleWebhookEvent("{}", "dummy-signature"),
+        ).rejects.toThrow("STRIPE_WEBHOOK_SECRET no está configurado.");
 
-      expect(result.received).toBe(true);
-      expect(result.handled).toBe(false);
-      expect(result.message).toContain("STRIPE_WEBHOOK_SECRET no configurado");
+        const res = await webhookHandler(
+          new NextRequest("http://localhost:3000/api/webhooks/stripe", {
+            method: "POST",
+            headers: { "stripe-signature": "dummy-signature" },
+            body: "{}",
+          }),
+        );
+        expect(res.status).toBe(500);
+      } finally {
+        if (originalSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+        else process.env.STRIPE_WEBHOOK_SECRET = originalSecret;
+        if (originalAllow === undefined) delete process.env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS;
+        else process.env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS = originalAllow;
+      }
+    });
 
-      process.env.STRIPE_WEBHOOK_SECRET = originalSecret;
+    it("debería omitir verificación sin secret únicamente en test/development con ALLOW_UNVERIFIED_STRIPE_WEBHOOKS=true, nunca en production", async () => {
+      const env = process.env as Record<string, string | undefined>;
+      const originalSecret = env.STRIPE_WEBHOOK_SECRET;
+      const originalAllow = env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS;
+      const originalNodeEnv = env.NODE_ENV;
+      delete env.STRIPE_WEBHOOK_SECRET;
+      env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS = "true";
+
+      try {
+        const adapter = new StripeGatewayAdapter();
+        const result = await adapter.handleWebhookEvent("{}", "dummy-signature");
+        expect(result.received).toBe(true);
+        expect(result.event).toBe("unverified");
+        expect(result.handled).toBe(false);
+        expect(result.message).toContain("STRIPE_WEBHOOK_SECRET no configurado");
+
+        env.NODE_ENV = "production";
+        await expect(
+          adapter.handleWebhookEvent("{}", "dummy-signature"),
+        ).rejects.toThrow("STRIPE_WEBHOOK_SECRET no está configurado.");
+      } finally {
+        if (originalSecret === undefined) delete env.STRIPE_WEBHOOK_SECRET;
+        else env.STRIPE_WEBHOOK_SECRET = originalSecret;
+        if (originalAllow === undefined) delete env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS;
+        else env.ALLOW_UNVERIFIED_STRIPE_WEBHOOKS = originalAllow;
+        if (originalNodeEnv === undefined) delete env.NODE_ENV;
+        else env.NODE_ENV = originalNodeEnv;
+      }
     });
 
     it("debería lanzar un error descriptivo si STRIPE_SECRET_KEY no está configurada", () => {
@@ -267,7 +319,7 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
       expect(isSubscriptionActive(subPastDue)).toBe(false);
     });
 
-    it("debería considerar siempre activa una suscripción con plan free (base Freemium)", () => {
+    it("debería rechazar una suscripción vencida incluso si plan_nombre es free (sin bypass freemium)", () => {
       const subFree = {
         id: "sub-free",
         negocio_id: "neg-1",
@@ -283,7 +335,7 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-      expect(isSubscriptionActive(subFree)).toBe(true);
+      expect(isSubscriptionActive(subFree)).toBe(false);
     });
 
     it("SubscriptionExpiredError debería tener status 402 y código SUBSCRIPTION_EXPIRED", () => {
@@ -343,6 +395,13 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
   });
 
   describe("createSucursal - Control de Matrices y Límites", () => {
+    const mockHorariosSucursalTable = () => ({
+      select: () => ({
+        eq: async () => ({ data: [], error: null }),
+      }),
+      insert: async () => ({ data: null, error: null }),
+    });
+
     it("debería forzar es_matriz a false si ya existe otra matriz en el negocio", async () => {
       const { createSucursal } = await import("@/lib/backend/sucursales/servicio");
       const { getAdminClient } = await import("@/lib/supabase/admin");
@@ -416,6 +475,9 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
                 }),
               }),
             };
+          }
+          if (table === "horarios_sucursal") {
+            return mockHorariosSucursalTable();
           }
           return (originalFrom as unknown as (t: string) => unknown).call(client, table);
         };
@@ -508,6 +570,9 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
                 }),
               }),
             };
+          }
+          if (table === "horarios_sucursal") {
+            return mockHorariosSucursalTable();
           }
           return (originalFrom as unknown as (t: string) => unknown).call(client, table);
         };
@@ -641,7 +706,7 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
     }
   });
 
-  it("conserva efectos de suscripción y factura firmados; un error DB no registra el evento", async () => {
+  it("conserva efectos de suscripción y factura firmados; un error DB o cero filas libera el reclamo para reintento", async () => {
     const { getAdminClient } = await import("@/lib/supabase/admin");
     const originalSecret = process.env.STRIPE_WEBHOOK_SECRET;
     const originalKey = process.env.STRIPE_SECRET_KEY;
@@ -652,21 +717,51 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
     const originalFrom = client.from;
     const writes: Array<{ payload: Record<string, unknown>; filter: [string, string] }> = [];
     const order: string[] = [];
+    const claimedEvents = new Set<string>();
     let dbError: { message: string } | null = null;
+    let simulateZeroRows = false;
     try {
-      (client as unknown as Record<string, unknown>).from = (table: string) => table === "stripe_webhook_events" ? {
-        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
-        insert: async () => { order.push("ledger"); return { error: null }; },
-      } : {
-        update: (payload: Record<string, unknown>) => ({ eq: (column: string, value: string) => {
-          order.push("effect"); writes.push({ payload, filter: [column, value] }); return Promise.resolve({ error: dbError });
-        } }),
-      };
+      (client as unknown as Record<string, unknown>).from = (table: string) =>
+        table === "stripe_webhook_events"
+          ? {
+              insert: async (row: { event_id: string }) => {
+                order.push("claim");
+                if (claimedEvents.has(row.event_id)) {
+                  return { error: { code: "23505", message: "duplicate key" } };
+                }
+                claimedEvents.add(row.event_id);
+                return { error: null };
+              },
+              delete: () => ({
+                eq: async (_col: string, eventId: string) => {
+                  order.push("release");
+                  claimedEvents.delete(eventId);
+                  return { error: null };
+                },
+              }),
+            }
+          : {
+              update: (payload: Record<string, unknown>) => ({
+                eq: (column: string, value: string) => ({
+                  select: () => ({
+                    maybeSingle: async () => {
+                      order.push("effect");
+                      if (dbError) return { data: null, error: dbError };
+                      if (simulateZeroRows) return { data: null, error: null };
+                      writes.push({ payload, filter: [column, value] });
+                      return { data: { id: "sub-row-1" }, error: null };
+                    },
+                  }),
+                }),
+              }),
+            };
       const cases = [
         { type: "customer.subscription.updated", object: { id: "sub_d", status: "unpaid", cancel_at_period_end: true }, expected: { estado: "past_due", cancel_at_period_end: true } },
         { type: "customer.subscription.deleted", object: { id: "sub_d" }, expected: { estado: "canceled", cancel_at_period_end: false } },
         { type: "invoice.payment_failed", object: { parent: { subscription_details: { subscription: { id: "sub_d" } } } }, expected: { estado: "past_due" } },
         { type: "invoice.payment_failed", object: { subscription: "sub_d" }, expected: { estado: "past_due" } },
+        { type: "invoice.paid", object: { parent: { subscription_details: { subscription: "sub_d" } } }, expected: { estado: "active" } },
+        { type: "invoice.payment_succeeded", object: { subscription: "sub_d" }, expected: { estado: "active" } },
       ] as const;
       const adapter = new StripeGatewayAdapter();
       for (const [index, item] of cases.entries()) {
@@ -674,16 +769,24 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
         const response = await adapter.handleWebhookEvent(payload, await firmar(payload, secret));
         expect(response).toEqual({ received: true, event: item.type, handled: true, subscriptionId: "sub_d", estado: item.expected.estado });
         expect(writes[index]).toEqual({ payload: item.expected, filter: ["subscription_external_id", "sub_d"] });
-        expect(order.slice(index * 2)).toEqual(["effect", "ledger"]);
+        expect(order.slice(index * 2)).toEqual(["claim", "effect"]);
       }
+
       dbError = { message: "database unavailable" };
       const payload = JSON.stringify({ id: "evt_failed_effect", type: cases[0].type, data: { object: cases[0].object } });
       await expect(adapter.handleWebhookEvent(payload, await firmar(payload, secret))).rejects.toThrow("Error actualizando suscripción en customer.subscription.updated: database unavailable");
-      expect(order).toEqual([...cases.flatMap(() => ["effect", "ledger"]), "effect"]);
+      expect(claimedEvents.has("evt_failed_effect")).toBe(false);
+      expect(order.slice(-3)).toEqual(["claim", "effect", "release"]);
+
       dbError = null;
       const retry = await adapter.handleWebhookEvent(payload, await firmar(payload, secret));
       expect(retry.handled).toBe(true);
-      expect(order.slice(-3)).toEqual(["effect", "effect", "ledger"]);
+      expect(order.slice(-2)).toEqual(["claim", "effect"]);
+
+      simulateZeroRows = true;
+      const outOfOrderPayload = JSON.stringify({ id: "evt_out_of_order", type: "invoice.paid", data: { object: { subscription: "sub_missing" } } });
+      await expect(adapter.handleWebhookEvent(outOfOrderPayload, await firmar(outOfOrderPayload, secret))).rejects.toThrow("suscripción no encontrada");
+      expect(claimedEvents.has("evt_out_of_order")).toBe(false);
     } finally {
       (client as unknown as Record<string, unknown>).from = originalFrom;
       if (originalSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
@@ -693,7 +796,7 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
     }
   });
 
-  it("aplica el efecto una sola vez y responde sin mutar ante un reintento del mismo event.id", async () => {
+  it("aplica el efecto una sola vez de forma atómica (23505) ante reintento o concurrencia del mismo event.id", async () => {
     const { StripeGatewayAdapter } = await import("@/lib/payments");
     const { getAdminClient } = await import("@/lib/supabase/admin");
 
@@ -713,20 +816,20 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
       (client as unknown as Record<string, unknown>).from = (table: string) => {
         if (table === "stripe_webhook_events") {
           return {
-            select: () => ({
-              eq: (_col: string, valor: string) => ({
-                maybeSingle: async () => ({
-                  data: eventosRegistrados.includes(valor)
-                    ? { event_id: valor }
-                    : null,
-                  error: null,
-                }),
-              }),
-            }),
             insert: async (fila: { event_id: string }) => {
+              if (eventosRegistrados.includes(fila.event_id)) {
+                return { error: { code: "23505", message: "duplicate key value violates unique constraint" } };
+              }
               eventosRegistrados.push(fila.event_id);
               return { error: null };
             },
+            delete: () => ({
+              eq: async (_col: string, valor: string) => {
+                const idx = eventosRegistrados.indexOf(valor);
+                if (idx >= 0) eventosRegistrados.splice(idx, 1);
+                return { error: null };
+              },
+            }),
           };
         }
         return {
@@ -748,6 +851,7 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
         type: "checkout.session.completed",
         data: {
           object: {
+            payment_status: "paid",
             metadata: { negocio_id: "neg-1", plan_nombre: "starter", intervalo: "mensual" },
             customer: "cus_1",
           },
@@ -756,9 +860,13 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
       const signature = await firmar(payload, secret);
       const adapter = new StripeGatewayAdapter();
 
-      const primero = await adapter.handleWebhookEvent(payload, signature);
-      expect(primero.handled).toBe(true);
-      expect(primero.estado).toBe("active");
+      const [primero, segundo] = await Promise.all([
+        adapter.handleWebhookEvent(payload, signature),
+        adapter.handleWebhookEvent(payload, signature),
+      ]);
+      const resultados = [primero, segundo];
+      expect(resultados.filter((r) => r.handled)).toHaveLength(1);
+      expect(resultados.find((r) => !r.handled)?.message).toContain("ya procesado");
       expect(actualizaciones).toHaveLength(1);
       expect(eventosRegistrados).toEqual(["evt_test_1"]);
 
@@ -768,6 +876,126 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
       expect(reintento.message).toContain("ya procesado");
       expect(actualizaciones).toHaveLength(1);
     } finally {
+      (client as unknown as Record<string, unknown>).from = originalFrom;
+      if (originalSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      else process.env.STRIPE_WEBHOOK_SECRET = originalSecret;
+      if (originalKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+      else process.env.STRIPE_SECRET_KEY = originalKey;
+    }
+  });
+
+  it("checkout.session.completed exige payment_status confirmado, negocio_id y estado real de Stripe Subscription", async () => {
+    const { getAdminClient } = await import("@/lib/supabase/admin");
+    const originalSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    const originalKey = process.env.STRIPE_SECRET_KEY;
+    const secret = "whsec_test_checkout_validation";
+    process.env.STRIPE_WEBHOOK_SECRET = secret;
+    process.env.STRIPE_SECRET_KEY = originalKey ?? "sk_test_dummy";
+
+    const client = getAdminClient();
+    const originalFrom = client.from;
+    const stripe = getStripeClient();
+    const retrieveSpy = spyOn(stripe.subscriptions, "retrieve");
+    const claimed = new Set<string>();
+    const updates: Array<Record<string, unknown>> = [];
+
+    try {
+      (client as unknown as Record<string, unknown>).from = (table: string) => {
+        if (table === "stripe_webhook_events") {
+          return {
+            insert: async (row: { event_id: string }) => {
+              if (claimed.has(row.event_id)) return { error: { code: "23505", message: "duplicate" } };
+              claimed.add(row.event_id);
+              return { error: null };
+            },
+            delete: () => ({
+              eq: async (_col: string, id: string) => {
+                claimed.delete(id);
+                return { error: null };
+              },
+            }),
+          };
+        }
+        return {
+          update: (payload: Record<string, unknown>) => ({
+            eq: () => ({
+              select: () => ({
+                single: async () => {
+                  updates.push(payload);
+                  return { data: { id: "sub-row-1" }, error: null };
+                },
+              }),
+            }),
+          }),
+        };
+      };
+
+      const adapter = new StripeGatewayAdapter();
+
+      // 1. payment_status unpaid -> no activa suscripción
+      const unpaidPayload = JSON.stringify({
+        id: "evt_unpaid",
+        type: "checkout.session.completed",
+        data: { object: { payment_status: "unpaid", metadata: { negocio_id: "neg-1" } } },
+      });
+      const unpaidRes = await adapter.handleWebhookEvent(unpaidPayload, await firmar(unpaidPayload, secret));
+      expect(unpaidRes.handled).toBe(false);
+      expect(updates).toHaveLength(0);
+
+      // 2. Sin negocio_id -> handled: false con mensaje explícito
+      const noNegocioPayload = JSON.stringify({
+        id: "evt_no_neg",
+        type: "checkout.session.completed",
+        data: { object: { payment_status: "paid", metadata: {} } },
+      });
+      const noNegRes = await adapter.handleWebhookEvent(noNegocioPayload, await firmar(noNegocioPayload, secret));
+      expect(noNegRes.handled).toBe(false);
+      expect(noNegRes.message).toBe("Evento sin negocio_id asociado.");
+
+      // 3. Suscripción en trial -> respeta estado "trialing" de Stripe
+      retrieveSpy.mockResolvedValueOnce({
+        id: "sub_trial_1",
+        status: "trialing",
+        trial_end: Math.floor(Date.now() / 1000) + 86400 * 7,
+        items: { data: [{ current_period_start: 1700000000, current_period_end: 1702592000 }] },
+      } as unknown as Awaited<ReturnType<typeof stripe.subscriptions.retrieve>>);
+
+      const trialPayload = JSON.stringify({
+        id: "evt_trial",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            payment_status: "no_payment_required",
+            subscription: "sub_trial_1",
+            customer: "cus_trial",
+            metadata: { negocio_id: "neg-1", plan_nombre: "pro", intervalo: "mensual" },
+          },
+        },
+      });
+      const trialRes = await adapter.handleWebhookEvent(trialPayload, await firmar(trialPayload, secret));
+      expect(trialRes.handled).toBe(true);
+      expect(trialRes.estado).toBe("trialing");
+      expect(updates[0]?.estado).toBe("trialing");
+
+      // 4. Fallo en stripe.subscriptions.retrieve -> relanza error y libera el reclamo
+      retrieveSpy.mockRejectedValueOnce(new Error("Stripe retrieve failed"));
+      const failRetrievePayload = JSON.stringify({
+        id: "evt_retrieve_fail",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            payment_status: "paid",
+            subscription: "sub_broken",
+            metadata: { negocio_id: "neg-1" },
+          },
+        },
+      });
+      await expect(
+        adapter.handleWebhookEvent(failRetrievePayload, await firmar(failRetrievePayload, secret)),
+      ).rejects.toThrow("Stripe retrieve failed");
+      expect(claimed.has("evt_retrieve_fail")).toBe(false);
+    } finally {
+      retrieveSpy.mockRestore();
       (client as unknown as Record<string, unknown>).from = originalFrom;
       if (originalSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
       else process.env.STRIPE_WEBHOOK_SECRET = originalSecret;
@@ -808,6 +1036,334 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
       (client as unknown as Record<string, unknown>).from = originalFrom;
       if (originalKey === undefined) delete process.env.STRIPE_SECRET_KEY;
       else process.env.STRIPE_SECRET_KEY = originalKey;
+    }
+  });
+});
+
+describe("URG-03 — Blindaje de Plan Business, ManualGatewayAdapter y Errores DB", () => {
+  it("rechaza buildSubscriptionCheckoutLineItem para business cuando no hay STRIPE_PRICE_BUSINESS_* configurado", () => {
+    const origMonthly = process.env.STRIPE_PRICE_BUSINESS_MENSUAL;
+    const origEntMonthly = process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL;
+    delete process.env.STRIPE_PRICE_BUSINESS_MENSUAL;
+    delete process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL;
+
+    try {
+      expect(() =>
+        buildSubscriptionCheckoutLineItem(getPlanConfig("business"), "mensual"),
+      ).toThrow(EnterpriseQuoteRequiredError);
+
+      try {
+        buildSubscriptionCheckoutLineItem(getPlanConfig("business"), "mensual");
+      } catch (err) {
+        expect((err as EnterpriseQuoteRequiredError).status).toBe(400);
+        expect((err as EnterpriseQuoteRequiredError).code).toBe("ENTERPRISE_QUOTE_REQUIRED");
+      }
+
+      process.env.STRIPE_PRICE_BUSINESS_MENSUAL = "price_biz_monthly";
+      const lineItem = buildSubscriptionCheckoutLineItem(getPlanConfig("business"), "mensual");
+      expect(lineItem).toEqual({ price: "price_biz_monthly", quantity: 1 });
+    } finally {
+      if (origMonthly === undefined) delete process.env.STRIPE_PRICE_BUSINESS_MENSUAL;
+      else process.env.STRIPE_PRICE_BUSINESS_MENSUAL = origMonthly;
+      if (origEntMonthly === undefined) delete process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL;
+      else process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL = origEntMonthly;
+    }
+  });
+
+  it("POST /api/negocio/suscripcion responde 400 ENTERPRISE_QUOTE_REQUIRED para business con Stripe sin price_id", async () => {
+    const origMonthly = process.env.STRIPE_PRICE_BUSINESS_MENSUAL;
+    const origEntMonthly = process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL;
+    delete process.env.STRIPE_PRICE_BUSINESS_MENSUAL;
+    delete process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL;
+
+    const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "u-1", email: "owner@example.com" },
+      negocioId: "neg-1",
+      role: "owner",
+      sucursalId: null,
+      profesionalId: null,
+    });
+    const adminSpy = spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: { id: "neg-1", nombre_comercial: "Mi Clínica", slug: "mi-clinica" },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof supabaseAdminModule.createAdminClient>);
+
+    try {
+      const req = new NextRequest("http://localhost:3000/api/negocio/suscripcion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan_nombre: "business", intervalo: "mensual", pasarela: "stripe" }),
+      });
+      const res = await postSuscripcionHandler(req);
+      const json = await res.json();
+      expect(res.status).toBe(400);
+      expect(json.ok).toBe(false);
+      expect(json.code).toBe("ENTERPRISE_QUOTE_REQUIRED");
+    } finally {
+      accessSpy.mockRestore();
+      adminSpy.mockRestore();
+      if (origMonthly === undefined) delete process.env.STRIPE_PRICE_BUSINESS_MENSUAL;
+      else process.env.STRIPE_PRICE_BUSINESS_MENSUAL = origMonthly;
+      if (origEntMonthly === undefined) delete process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL;
+      else process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL = origEntMonthly;
+    }
+  });
+
+  it("ManualGatewayAdapter.registrarSolicitudPago preserva estado active/trialing vigente y usa paused solo si venció o no existe", async () => {
+    const client = supabaseAdminModule.getAdminClient();
+    const originalFrom = client.from;
+    const futureDate = new Date(Date.now() + 86400 * 1000 * 10).toISOString();
+    const pastDate = new Date(Date.now() - 86400 * 1000).toISOString();
+
+    let currentSub: Suscripcion | null = {
+      id: "sub-trial",
+      negocio_id: "neg-1",
+      plan_nombre: "starter",
+      intervalo: "mensual",
+      limite_sucursales: 1,
+      limite_profesionales: 3,
+      estado: "trialing",
+      pasarela: "manual",
+      trial_ends_at: futureDate,
+      current_period_start: new Date().toISOString(),
+      current_period_end: futureDate,
+      cancel_at_period_end: false,
+      notas_admin: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    let lastUpdatePayload: Record<string, unknown> | null = null;
+    let lastUpsertPayload: Record<string, unknown> | null = null;
+
+    try {
+      (client as unknown as Record<string, unknown>).from = () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: currentSub, error: null }),
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => {
+          lastUpdatePayload = payload;
+          return {
+            eq: () => ({
+              select: () => ({
+                single: async () => ({
+                  data: { ...currentSub!, ...payload },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        },
+        upsert: (payload: Record<string, unknown>) => {
+          lastUpsertPayload = payload;
+          return {
+            select: () => ({
+              single: async () => ({
+                data: { id: "sub-new", ...payload },
+                error: null,
+              }),
+            }),
+          };
+        },
+      });
+
+      const adapter = new ManualGatewayAdapter("transferencia");
+      const preserved = await adapter.registrarSolicitudPago({
+        negocioId: "neg-1",
+        planNombre: "pro",
+        intervalo: "anual",
+        metodo: "transferencia",
+      });
+
+      expect(lastUpsertPayload).toBeNull();
+      expect(lastUpdatePayload).toBeDefined();
+      expect(Object.keys(lastUpdatePayload!)).toEqual(["notas_admin"]);
+      expect(preserved.estado).toBe("trialing");
+      expect(preserved.plan_nombre).toBe("starter");
+      expect(preserved.limite_sucursales).toBe(1);
+      expect(preserved.limite_profesionales).toBe(3);
+      expect(preserved.notas_admin).toContain("Solicitud pendiente para plan pro (anual) vía transferencia");
+
+      // Si la suscripción ya venció, sí marca paused al registrar pago manual
+      lastUpdatePayload = null;
+      currentSub = { ...currentSub, estado: "canceled", current_period_end: pastDate };
+      const paused = await adapter.registrarSolicitudPago({
+        negocioId: "neg-1",
+        planNombre: "pro",
+        intervalo: "mensual",
+        metodo: "manual",
+      });
+      expect(lastUpsertPayload).toBeDefined();
+      expect(paused.estado).toBe("paused");
+    } finally {
+      (client as unknown as Record<string, unknown>).from = originalFrom;
+    }
+  });
+
+  it("getSubscriptionUsage propaga errores de consulta en sucursales o conteo de profesionales", async () => {
+    const client = supabaseAdminModule.getAdminClient();
+    const originalFrom = client.from;
+    let failSucList = true;
+    let failProfCount = false;
+
+    try {
+      (client as unknown as Record<string, unknown>).from = (table: string) => {
+        if (table === "suscripciones") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: "sub-1",
+                    negocio_id: "neg-1",
+                    estado: "active",
+                    plan_nombre: "starter",
+                    limite_sucursales: 1,
+                    limite_profesionales: 3,
+                    current_period_end: new Date(Date.now() + 86400000).toISOString(),
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "sucursales") {
+          return {
+            select: (_cols: string, opts?: { head?: boolean }) => {
+              if (opts?.head) {
+                return {
+                  eq: () => ({
+                    count: 1,
+                    error: null,
+                    eq: () => ({ count: 1, error: null }),
+                  }),
+                };
+              }
+              return {
+                eq: async () =>
+                  failSucList
+                    ? { data: null, error: { message: "sucursales timeout" } }
+                    : { data: [{ id: "suc-1" }], error: null },
+              };
+            },
+          };
+        }
+        return {
+          select: () => ({
+            in: () => ({
+              eq: async () =>
+                failProfCount
+                  ? { count: null, error: { message: "profesionales timeout" } }
+                  : { count: 2, error: null },
+            }),
+          }),
+        };
+      };
+
+      await expect(getSubscriptionUsage("neg-1")).rejects.toThrow("sucursales timeout");
+
+      failSucList = false;
+      failProfCount = true;
+      await expect(getSubscriptionUsage("neg-1")).rejects.toThrow("profesionales timeout");
+    } finally {
+      (client as unknown as Record<string, unknown>).from = originalFrom;
+    }
+  });
+
+  it("GET /api/negocio/suscripcion y POST /api/negocio/suscripcion/portal propagan errores DB con 500 y uniformizan respuestas", async () => {
+    const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "u-1", email: "owner@example.com" },
+      negocioId: "neg-1",
+      role: "owner",
+      sucursalId: null,
+      profesionalId: null,
+    });
+    const adminSpy = spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: { message: "db down" } }),
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof supabaseAdminModule.createAdminClient>);
+
+    const client = supabaseAdminModule.getAdminClient();
+    const originalFrom = client.from;
+    const portalSpy = spyOn(StripeGatewayAdapter.prototype, "createPortalSession").mockResolvedValue({
+      url: "https://billing.stripe.com/session/test_123",
+    });
+
+    try {
+      const getRes = await getSuscripcionHandler();
+      expect(getRes.status).toBe(500);
+
+      // Portal DB error -> 500
+      (client as unknown as Record<string, unknown>).from = () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: { message: "db error" } }),
+          }),
+        }),
+      });
+      const portalErrRes = await portalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/suscripcion/portal", { method: "POST" }),
+      );
+      expect(portalErrRes.status).toBe(500);
+
+      // Portal sin customer_external_id -> 400 con success: false y ok: false
+      (client as unknown as Record<string, unknown>).from = () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: { customer_external_id: null, pasarela: "manual" }, error: null }),
+          }),
+        }),
+      });
+      const portal400 = await portalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/suscripcion/portal", { method: "POST" }),
+      );
+      const json400 = await portal400.json();
+      expect(portal400.status).toBe(400);
+      expect(json400.success).toBe(false);
+      expect(json400.ok).toBe(false);
+
+      // Portal exitoso -> 200 con success: true y ok: true
+      (client as unknown as Record<string, unknown>).from = () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: { customer_external_id: "cus_123", pasarela: "stripe" }, error: null }),
+          }),
+        }),
+      });
+      const portal200 = await portalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/suscripcion/portal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ returnUrl: "http://localhost:3000/configuracion" }),
+        }),
+      );
+      const json200 = await portal200.json();
+      expect(portal200.status).toBe(200);
+      expect(json200).toEqual({
+        success: true,
+        ok: true,
+        portalUrl: "https://billing.stripe.com/session/test_123",
+      });
+    } finally {
+      portalSpy.mockRestore();
+      accessSpy.mockRestore();
+      adminSpy.mockRestore();
+      (client as unknown as Record<string, unknown>).from = originalFrom;
     }
   });
 });

@@ -83,7 +83,9 @@ export async function actualizarServicio(access: NegocioAccess, body: unknown) {
     .eq("negocio_id", access.negocioId)
     .maybeSingle();
 
-  if (findError || !servicioExistente) {
+  if (findError) throw findError;
+
+  if (!servicioExistente) {
     return apiError(
       "Servicio no encontrado o no pertenece a este negocio.",
       undefined,
@@ -123,7 +125,9 @@ export async function eliminarServicio(access: NegocioAccess, id: string | null)
     .eq("negocio_id", access.negocioId)
     .maybeSingle();
 
-  if (findError || !servicioExistente) {
+  if (findError) throw findError;
+
+  if (!servicioExistente) {
     return apiError(
       "Servicio no encontrado o no pertenece a este negocio.",
       undefined,
@@ -136,6 +140,14 @@ export async function eliminarServicio(access: NegocioAccess, id: string | null)
     .delete()
     .eq("id", servicioId)
     .eq("negocio_id", access.negocioId);
+
+  if (delError?.code === "23503") {
+    return apiError(
+      "No se puede eliminar el servicio porque tiene citas o historial asociado.",
+      undefined,
+      { status: 409, code: "RESOURCE_IN_USE" },
+    );
+  }
 
   if (delError) {
     throw delError;

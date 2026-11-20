@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { X, CheckCircle2, Check, XCircle } from "lucide-react";
+import { X, CheckCircle2, Check, XCircle, UserX } from "lucide-react";
 import type { Cita, Servicio, Sucursal, Profesional } from "@/lib/types";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +18,7 @@ export interface CitaDetailDrawerProps {
   sucursales?: Sucursal[];
   servicios?: Servicio[];
   profesionales?: Profesional[];
-  onCitaUpdated?: () => void;
+  onCitaUpdated?: (cita: Cita) => void;
 }
 
 export function CitaDetailDrawer({
@@ -33,6 +33,9 @@ export function CitaDetailDrawer({
   if (!currentCita) return null;
 
   const view = resolveCitaDetailView(currentCita, servicios, sucursales, profesionales);
+  const canConfirm = currentCita.estado === "pendiente_pago";
+  const isConfirmada = currentCita.estado === "confirmada";
+  const canCancel = canConfirm || isConfirmada;
 
   return (
     <>
@@ -68,10 +71,7 @@ export function CitaDetailDrawer({
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <h2
-              id="drawer-cita-title"
-              className="heading-balance text-xl sm:text-2xl font-bricolage font-bold text-text-primary tracking-tight"
-            >
+            <h2 id="drawer-cita-title" className="heading-balance text-xl sm:text-2xl font-bricolage font-bold text-text-primary tracking-tight">
               Detalle de Cita
             </h2>
             <Badge variant={view.badgeConfig.variant} size="md" dot>
@@ -85,6 +85,7 @@ export function CitaDetailDrawer({
           <CitaDetailTicketSection
             {...view}
             montoAnticipoPagado={currentCita.monto_anticipo_pagado}
+            notasCliente={currentCita.notas_cliente}
             notas={notas}
             onChangeNotas={setNotas}
             onGuardarNotas={handleGuardarNotas}
@@ -93,28 +94,38 @@ export function CitaDetailDrawer({
           />
         </div>
 
-        <div className="p-5 border-t border-border bg-surface shrink-0 space-y-2">
-          {currentCita.estado !== "confirmada" ? (
-            <Button
-              type="button" variant="primary" size="md" className="w-full min-h-[44px]"
-              onClick={() => handleUpdateEstado("confirmada", view.folio)}
-              isLoading={pendingEstado === "confirmada"} disabled={isMutating}
-            >
-              <CheckCircle2 className="w-4 h-4 mr-1.5" strokeWidth={2} />
-              <span>Confirmar cita</span>
-            </Button>
-          ) : (
-            <Button
-              type="button" variant="primary" size="md" className="w-full min-h-[44px]"
-              onClick={() => handleUpdateEstado("completada", view.folio)}
-              isLoading={pendingEstado === "completada"} disabled={isMutating}
-            >
-              <Check className="w-4 h-4 mr-1.5" strokeWidth={2} />
-              <span>Marcar completada</span>
-            </Button>
-          )}
-
-          {currentCita.estado !== "cancelada" && (
+        {canCancel && (
+          <div className="p-5 border-t border-border bg-surface shrink-0 space-y-2">
+            {canConfirm && (
+              <Button
+                type="button" variant="primary" size="md" className="w-full min-h-[44px]"
+                onClick={() => handleUpdateEstado("confirmada", view.folio)}
+                isLoading={pendingEstado === "confirmada"} disabled={isMutating}
+              >
+                <CheckCircle2 className="w-4 h-4 mr-1.5" strokeWidth={2} />
+                <span>Confirmar cita</span>
+              </Button>
+            )}
+            {isConfirmada && (
+              <>
+                <Button
+                  type="button" variant="primary" size="md" className="w-full min-h-[44px]"
+                  onClick={() => handleUpdateEstado("completada", view.folio)}
+                  isLoading={pendingEstado === "completada"} disabled={isMutating}
+                >
+                  <Check className="w-4 h-4 mr-1.5" strokeWidth={2} />
+                  <span>Marcar completada</span>
+                </Button>
+                <Button
+                  type="button" variant="secondary" size="md" className="w-full min-h-[44px]"
+                  onClick={() => handleUpdateEstado("no_asistio", view.folio)}
+                  isLoading={pendingEstado === "no_asistio"} disabled={isMutating}
+                >
+                  <UserX className="w-4 h-4 mr-1.5" strokeWidth={1.75} />
+                  <span>Marcar no asistió</span>
+                </Button>
+              </>
+            )}
             <Button
               type="button" variant="destructive" size="md" className="w-full min-h-[44px]"
               onClick={() => handleUpdateEstado("cancelada", view.folio)}
@@ -123,8 +134,8 @@ export function CitaDetailDrawer({
               <XCircle className="w-4 h-4 mr-1.5" strokeWidth={1.75} />
               <span>Cancelar cita</span>
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       <ConfirmDialog {...confirmDialogProps} />

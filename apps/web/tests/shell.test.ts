@@ -7,8 +7,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 let currentPathname = "/dashboard";
 mock.module("next/navigation", () => ({
   usePathname: () => currentPathname,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({
     push: mock(),
+    replace: mock(),
+    prefetch: mock(),
+    back: mock(),
+    forward: mock(),
     refresh: mock(),
   }),
 }));

@@ -1,5 +1,4 @@
-import type { AuthMeResponse } from "@/lib/hooks/use-auth-me";
-import type { Cita, Sucursal, Suscripcion } from "@/lib/types";
+import type { AuthMeResponse, Cita, Sucursal, Suscripcion } from "@/lib/types";
 
 interface DashboardBannerDetailsOptions {
   auth: AuthMeResponse | undefined;

@@ -28,22 +28,22 @@ export interface BookingCalendarGridProps {
   ) => void;
 }
 
-export function BookingCalendarGrid({
-  calendarId,
-  currentYear,
-  currentMonth,
-  todayStr,
-  maxDateStr,
-  selectedDate,
-  accentColor,
-  startDayOffset,
-  daysInPrevMonth,
-  totalDaysInMonth,
-  hasAvailability,
-  isDateDimmed,
-  onSelectDate,
-  onCellKeyDown,
-}: BookingCalendarGridProps) {
+export function BookingCalendarGrid(props: BookingCalendarGridProps) {
+  const {
+    calendarId, currentYear, currentMonth, todayStr, maxDateStr, selectedDate, accentColor,
+    startDayOffset, daysInPrevMonth, totalDaysInMonth, hasAvailability, isDateDimmed, onSelectDate, onCellKeyDown,
+  } = props;
+  const monthPrefix = formatYMD(currentYear, currentMonth, 1).slice(0, 7);
+  const isEnabledDate = (d: string) => d >= todayStr && d <= maxDateStr;
+  const firstEnabledDate =
+    Array.from({ length: totalDaysInMonth }, (_, i) => formatYMD(currentYear, currentMonth, i + 1)).find(isEnabledDate) ?? "";
+  const focusableDate =
+    selectedDate.startsWith(monthPrefix) && isEnabledDate(selectedDate)
+      ? selectedDate
+      : todayStr.startsWith(monthPrefix) && isEnabledDate(todayStr)
+        ? todayStr
+        : firstEnabledDate;
+
   return (
     <div
       className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center"
@@ -76,21 +76,15 @@ export function BookingCalendarGrid({
       {Array.from({ length: totalDaysInMonth }).map((_, i) => {
         const day = i + 1;
         const dateStr = formatYMD(currentYear, currentMonth, day);
-        const isDisabled = dateStr < todayStr || dateStr > maxDateStr;
+        const isDisabled = !isEnabledDate(dateStr);
         const isToday = dateStr === todayStr;
         const isSelected = dateStr === selectedDate;
         const hasSpots = hasAvailability ? hasAvailability(dateStr) : !isDisabled;
         const isDimmed = isDateDimmed ? isDateDimmed(dateStr) : false;
 
         const cellAria = buildCalendarCellAriaLabel({
-          year: currentYear,
-          month: currentMonth,
-          day,
-          isToday,
-          isSelected,
-          isDisabled,
-          isDimmed,
-          hasSpots,
+          year: currentYear, month: currentMonth, day,
+          isToday, isSelected, isDisabled, isDimmed, hasSpots,
         });
 
         return (
@@ -103,7 +97,7 @@ export function BookingCalendarGrid({
               onKeyDown={(e) => onCellKeyDown(e, dateStr, isDisabled)}
               aria-label={cellAria}
               aria-pressed={isSelected}
-              tabIndex={isSelected || (isToday && !selectedDate) ? 0 : -1}
+              tabIndex={dateStr === focusableDate ? 0 : -1}
               className={`
                 relative min-w-[44px] min-h-[44px] w-full max-w-[48px] h-11 sm:h-12 rounded-lg text-sm font-medium
                 flex flex-col items-center justify-center transition-all duration-150 outline-none

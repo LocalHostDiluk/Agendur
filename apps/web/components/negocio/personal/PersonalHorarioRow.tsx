@@ -1,5 +1,4 @@
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { Sucursal } from "@/lib/types";
+import type { Sucursal, UnifiedColaborador } from "@/lib/types";
 import { PersonalHorarioCell } from "./PersonalHorarioCell";
 import { PersonalAvatar } from "./PersonalAvatar";
 interface PersonalHorarioRowProps { colab: UnifiedColaborador; sucursal?: Sucursal; dias: { dia: number }[] }

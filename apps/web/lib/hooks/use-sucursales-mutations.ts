@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useUpdateServicio, useConfirmDialog } from "@/lib/hooks";
+import { useUpdateServicio } from "./use-negocio-mutations";
+import { useConfirmDialog } from "./use-confirm-dialog";
 import { notify } from "@/lib/utils/toast";
 import type { Sucursal, Servicio } from "@/lib/types";
 

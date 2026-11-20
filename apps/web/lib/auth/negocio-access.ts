@@ -168,7 +168,7 @@ export async function resolveNegocioAccess(): Promise<NegocioAccess> {
   const accesses = await listNegocioAccess(user);
   let selected: string | undefined;
   try { selected = (await cookies()).get("agendur_business")?.value; } catch { /* Test without request context. */ }
-  const access = selected ? accesses.find(a => a.negocioId === selected) : accesses[0];
+  const access = (selected ? accesses.find(a => a.negocioId === selected) : undefined) ?? accesses[0];
   if (!access) throw new NegocioAccessError(403, "BUSINESS_ACCESS_DENIED", "Esta cuenta no tiene acceso activo al negocio.");
   return access;
 }

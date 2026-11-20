@@ -20,26 +20,16 @@ export default function SucursalesPage() {
   const [modalServicioOpen, setModalServicioOpen] = useState(false);
 
   const { data: auth } = useAuthMe();
-  const {
-    data: sucursalesData,
-    isLoading: loadingSucursales,
-    isError: errorSucursales,
-    refetch: refetchSucursales,
-  } = useSucursales();
-  const {
-    data: serviciosData,
-    isLoading: loadingServicios,
-    isError: errorServicios,
-    refetch: refetchServicios,
-  } = useServicios();
+  const capabilities = auth?.access?.capabilities;
+  const hasCapabilities = Array.isArray(capabilities);
+  const canWriteBranches = hasCapabilities ? capabilities.includes("branches:write") : true;
+  const canWriteServices = hasCapabilities ? capabilities.includes("services:write") : true;
 
-  const {
-    updatingServiceId,
-    dialogProps,
-    handleToggleServicioActivo,
-    handleDeleteSucursal,
-    handleDeleteServicio,
-  } = useSucursalesMutations({ refetchSucursales, refetchServicios });
+  const { data: sucursalesData, isLoading: loadingSucursales, isError: errorSucursales, refetch: refetchSucursales } = useSucursales();
+  const { data: serviciosData, isLoading: loadingServicios, isError: errorServicios, refetch: refetchServicios } = useServicios();
+
+  const { updatingServiceId, dialogProps, handleToggleServicioActivo, handleDeleteSucursal, handleDeleteServicio } =
+    useSucursalesMutations({ refetchSucursales, refetchServicios });
 
   const sucursales: SucursalWithPersonal[] = sucursalesData?.sucursales ?? [];
   const servicios: Servicio[] = serviciosData?.servicios ?? [];
@@ -48,6 +38,8 @@ export default function SucursalesPage() {
     <div className="space-y-6 max-w-7xl mx-auto">
       <SucursalesHeader
         activeTab={activeTab}
+        canWriteBranches={canWriteBranches}
+        canWriteServices={canWriteServices}
         onOpenModalSucursal={() => setModalSucursalOpen(true)}
         onOpenModalServicio={() => setModalServicioOpen(true)}
       />
@@ -65,6 +57,7 @@ export default function SucursalesPage() {
           isLoading={loadingSucursales}
           isError={errorSucursales}
           negocioSlug={auth?.negocio?.slug}
+          canWriteBranches={canWriteBranches}
           onRetry={() => refetchSucursales()}
           onCreateFirst={() => setModalSucursalOpen(true)}
           onDelete={handleDeleteSucursal}
@@ -75,6 +68,7 @@ export default function SucursalesPage() {
           isLoading={loadingServicios}
           isError={errorServicios}
           updatingServiceId={updatingServiceId}
+          canWriteServices={canWriteServices}
           onRetry={() => refetchServicios()}
           onCreateFirst={() => setModalServicioOpen(true)}
           onToggleActivo={handleToggleServicioActivo}
@@ -82,9 +76,9 @@ export default function SucursalesPage() {
         />
       )}
       <SucursalesModals
-        modalSucursalOpen={modalSucursalOpen}
+        modalSucursalOpen={modalSucursalOpen && canWriteBranches}
         onCloseModalSucursal={() => setModalSucursalOpen(false)}
-        modalServicioOpen={modalServicioOpen}
+        modalServicioOpen={modalServicioOpen && canWriteServices}
         onCloseModalServicio={() => setModalServicioOpen(false)}
         dialogProps={dialogProps}
       />

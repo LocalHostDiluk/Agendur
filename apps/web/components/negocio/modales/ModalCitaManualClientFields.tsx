@@ -83,7 +83,8 @@ export function ModalCitaManualClientFields({
             type="tel"
             inputMode="tel"
             required
-            placeholder="+525512345678"
+            pattern="\+?[1-9][0-9\s\-]{7,19}"
+            placeholder="+52 55 1234 5678"
             value={clientePhone}
             onChange={(e) => onChangePhone(e.target.value)}
             disabled={isSubmitting}

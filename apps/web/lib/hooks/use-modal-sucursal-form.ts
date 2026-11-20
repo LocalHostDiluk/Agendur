@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCreateSucursal } from "@/lib/hooks";
+import { useCreateSucursal } from "./use-negocio-mutations";
 import { notify } from "@/lib/utils/toast";
 
 interface UseModalSucursalFormParams {

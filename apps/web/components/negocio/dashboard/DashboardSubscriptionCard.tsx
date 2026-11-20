@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, type BadgeVariant } from "@/components/ui";
 import type { Suscripcion } from "@/lib/types";
 
 interface DashboardSubscriptionCardProps {
@@ -10,12 +10,24 @@ interface DashboardSubscriptionCardProps {
   sucursalesLimite: number;
 }
 
+const SUBSCRIPTION_STATUS_MAP: Record<string, { label: string; variant: BadgeVariant }> = {
+  active: { label: "Activo", variant: "success" },
+  trialing: { label: "En prueba", variant: "success" },
+  past_due: { label: "Pago pendiente", variant: "warning" },
+  paused: { label: "En pausa", variant: "warning" },
+  canceled: { label: "Cancelado", variant: "neutral" },
+};
+
 export function DashboardSubscriptionCard({
   suscripcion,
   planNombre,
   sucursalesUsadas,
   sucursalesLimite,
 }: DashboardSubscriptionCardProps) {
+  const statusInfo = suscripcion?.estado
+    ? (SUBSCRIPTION_STATUS_MAP[suscripcion.estado] ?? { label: "Sin plan", variant: "neutral" as BadgeVariant })
+    : { label: "Sin plan", variant: "neutral" as BadgeVariant };
+
   return (
     <div className="lg:col-span-4 relative bg-surface border border-border rounded-xl p-5 shadow-xs flex flex-col justify-between gap-4">
       {/* Muesca semicircular autorizada en esquina superior derecha (§5.6.4 - radio 12px) */}
@@ -29,17 +41,8 @@ export function DashboardSubscriptionCard({
           <span className="font-mono text-[11px] uppercase tracking-wider text-text-muted">
             SUSCRIPCIÓN AGENDUR
           </span>
-          <Badge
-            variant={
-              suscripcion?.estado === "active" ||
-              suscripcion?.estado === "trialing"
-                ? "success"
-                : "neutral"
-            }
-            size="sm"
-            dot={true}
-          >
-            {suscripcion?.estado ?? "Activo"}
+          <Badge variant={statusInfo.variant} size="sm" dot={true}>
+            {statusInfo.label}
           </Badge>
         </div>
 

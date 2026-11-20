@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { notify } from "@/lib/utils/toast";
-import { useConfirmDialog } from "@/lib/hooks";
+import { useConfirmDialog } from "./use-confirm-dialog";
 
 export function useShellActions() {
   const router = useRouter();

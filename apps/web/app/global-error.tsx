@@ -3,26 +3,9 @@
 import React, { useEffect } from "react";
 import dynamic from "next/dynamic";
 import * as Sentry from "@sentry/nextjs";
-import { Bricolage_Grotesque, Inter, Space_Mono } from "next/font/google";
 import { ErrorShell } from "@/components/errors/ErrorShell";
 import { ServerErrorFallback } from "@/components/errors/ServerErrorVisual";
 import "./globals.css";
-
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const spaceMono = Space_Mono({
-  variable: "--font-space-mono",
-  weight: ["400", "700"],
-  subsets: ["latin"],
-});
 
 const ServerErrorVisualDynamic = dynamic(
   () =>
@@ -65,7 +48,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   return (
     <html
       lang="es"
-      className={`${bricolage.variable} ${inter.variable} ${spaceMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full m-0 p-0 bg-[#1D1720]">
         <ErrorShell

@@ -43,7 +43,8 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
       cliente: { nombre: "Carlos", apellido: "Gómez", telefono: null, email: null },
     },
   ];
-  let mockCitasError: Error | null = null;
+  let mockCitasError: { message: string; code?: string } | Error | null = null;
+  let mockExistingCita: unknown = undefined;
 
   // Mock para query builder
   class MockQueryBuilder {
@@ -82,8 +83,14 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
 
     async maybeSingle() {
       if (mockCitasError) return { data: null, error: mockCitasError };
+      const existing =
+        mockExistingCita !== undefined
+          ? mockExistingCita
+          : Array.isArray(mockCitasData)
+            ? (mockCitasData[0] ?? null)
+            : mockCitasData;
       return {
-        data: Array.isArray(mockCitasData) ? (mockCitasData[0] ?? null) : mockCitasData,
+        data: existing,
         error: null,
       };
     }
@@ -131,6 +138,7 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
       },
     ];
     mockCitasError = null;
+    mockExistingCita = undefined;
 
     createClientSpy = spyOn(supabaseServer, "createClient").mockResolvedValue({
       auth: {
@@ -234,7 +242,7 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
       expect(json.code).toBe("INVALID_ESTADO");
     });
 
-    it("debería retornar 400 si fechaInicio o fechaFin tienen formato inválido", async () => {
+    it("debería retornar 400 si fechaInicio o fechaFin tienen formato inválido o fecha imposible", async () => {
       const req1 = new NextRequest("http://localhost:3000/api/negocio/citas?fechaInicio=15-09-2026");
       const res1 = await getCitasHandler(req1);
       expect(res1.status).toBe(400);
@@ -242,6 +250,14 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
       const req2 = new NextRequest("http://localhost:3000/api/negocio/citas?fechaFin=2026/09/15");
       const res2 = await getCitasHandler(req2);
       expect(res2.status).toBe(400);
+
+      for (const bad of ["2026-02-31", "2026-99-99", "2025-02-29"]) {
+        const resBad = await getCitasHandler(
+          new NextRequest(`http://localhost:3000/api/negocio/citas?fechaInicio=${bad}`),
+        );
+        expect(resBad.status).toBe(400);
+        expect((await resBad.json()).code).toBe("INVALID_DATE_FORMAT");
+      }
     });
 
     it("debería retornar 200 con la lista de citas sin filtros", async () => {
@@ -405,6 +421,7 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
     });
 
     it("debería actualizar exitosamente el estado de la cita y retornar 200", async () => {
+      mockExistingCita = { id: "cita-1", estado: "confirmada" };
       const updatedCita = {
         id: "cita-1",
         negocio_id: "neg-456",
@@ -429,27 +446,140 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
       expect(json.cita.estado).toBe("completada");
     });
 
-    it("debería aceptar todos los estados permitidos: confirmada, cancelada, completada, no_asistio", async () => {
-      const estados = ["confirmada", "cancelada", "completada", "no_asistio"] as const;
+    it("debería aceptar todas las transiciones válidas hacia confirmada, cancelada, completada y no_asistio", async () => {
+      const casos = [
+        { inicial: "pendiente_pago", nuevo: "confirmada" },
+        { inicial: "pendiente_pago", nuevo: "cancelada" },
+        { inicial: "confirmada", nuevo: "completada" },
+        { inicial: "confirmada", nuevo: "cancelada" },
+        { inicial: "confirmada", nuevo: "no_asistio" },
+      ] as const;
 
-      for (const estado of estados) {
+      for (const caso of casos) {
+        mockExistingCita = { id: "cita-1", estado: caso.inicial };
         mockCitasData = {
           id: "cita-1",
           negocio_id: "neg-456",
-          estado,
+          estado: caso.nuevo,
         };
 
         const req = new NextRequest("http://localhost:3000/api/negocio/citas", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ citaId: "cita-1", nuevoEstado: estado }),
+          body: JSON.stringify({ citaId: "cita-1", nuevoEstado: caso.nuevo }),
         });
         const res = await patchCitasHandler(req);
         const json = await res.json();
 
         expect(res.status).toBe(200);
-        expect(json.cita.estado).toBe(estado);
+        expect(json.cita.estado).toBe(caso.nuevo);
       }
+    });
+
+    it("debería rechazar transiciones inválidas y estados terminales con 409 INVALID_STATE_TRANSITION", async () => {
+      const invalidos = [
+        { inicial: "pendiente_pago", nuevo: "completada" },
+        { inicial: "pendiente_pago", nuevo: "no_asistio" },
+        { inicial: "completada", nuevo: "confirmada" },
+        { inicial: "cancelada", nuevo: "confirmada" },
+        { inicial: "no_asistio", nuevo: "completada" },
+      ] as const;
+
+      for (const caso of invalidos) {
+        mockExistingCita = { id: "cita-1", estado: caso.inicial };
+        const req = new NextRequest("http://localhost:3000/api/negocio/citas", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ citaId: "cita-1", nuevoEstado: caso.nuevo }),
+        });
+        const res = await patchCitasHandler(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(409);
+        expect(json.code).toBe("INVALID_STATE_TRANSITION");
+      }
+    });
+
+    it("debería guardar notas internas sin nuevoEstado y validar longitud/formato", async () => {
+      mockExistingCita = { id: "cita-1", estado: "completada" };
+      mockCitasData = {
+        id: "cita-1",
+        negocio_id: "neg-456",
+        estado: "completada",
+        notas_internas: "Cliente VIP",
+      };
+
+      const resOk = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1", notas: "  Cliente VIP  " }),
+      }));
+      expect(resOk.status).toBe(200);
+      expect((lastQueryBuilder.updatePayload as Record<string, unknown>).notas_internas).toBe("Cliente VIP");
+      expect((lastQueryBuilder.updatePayload as Record<string, unknown>).estado).toBeUndefined();
+
+      const resClear = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1", notas_internas: "   " }),
+      }));
+      expect(resClear.status).toBe(200);
+      expect((lastQueryBuilder.updatePayload as Record<string, unknown>).notas_internas).toBeNull();
+
+      const resTooLong = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1", notas: "a".repeat(2001) }),
+      }));
+      expect(resTooLong.status).toBe(400);
+
+      const resEmptyPayload = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1" }),
+      }));
+      expect(resEmptyPayload.status).toBe(400);
+    });
+
+    it("debería traducir error GiST 23P01 a 409 SLOT_UNAVAILABLE", async () => {
+      let callCount = 0;
+      createAdminClientSpy.mockImplementation(() => ({
+        from: (table: string) => {
+          if (table !== "citas") return {} as unknown;
+          callCount++;
+          if (callCount === 1) {
+            return {
+              select: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({ data: { id: "cita-1", estado: "pendiente_pago" }, error: null }),
+                  }),
+                }),
+              }),
+            };
+          }
+          return {
+            update: () => ({
+              eq: () => ({
+                eq: () => ({
+                  select: () => ({
+                    single: async () => ({ data: null, error: { code: "23P01", message: "exclusion" } }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        },
+      }) as unknown as ReturnType<typeof supabaseAdmin.createAdminClient>);
+
+      const res = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1", nuevoEstado: "confirmada" }),
+      }));
+      const json = await res.json();
+      expect(res.status).toBe(409);
+      expect(json.code).toBe("SLOT_UNAVAILABLE");
     });
 
     it("debería retornar 500 si ocurre un fallo al actualizar en base de datos", async () => {
@@ -479,7 +609,7 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
                     eq: () => ({
                       eq: () => ({
                         maybeSingle: async () => ({
-                          data: { id: "cita-1" },
+                          data: { id: "cita-1", estado: "confirmada" },
                           error: null,
                         }),
                       }),

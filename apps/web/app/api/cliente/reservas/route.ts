@@ -55,11 +55,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const cleanPhone = typeof clientePhone === "string"
+      ? clientePhone.replace(/[\s\-().]/g, "").trim()
+      : null;
+
     if ([sucursalId, servicioId, profesionalId].some((id) => typeof id !== "string" || !id.trim()) ||
         typeof clienteNombre !== "string" || !clienteNombre.trim() || clienteNombre.trim().length > 100 ||
         typeof clienteApellido !== "string" || !clienteApellido.trim() || clienteApellido.trim().length > 100 ||
         (clientePhone !== undefined && clientePhone !== null &&
-          (typeof clientePhone !== "string" || (clientePhone.trim() && !/^\+?[1-9]\d{7,14}$/.test(clientePhone.trim())))) ||
+          (typeof clientePhone !== "string" || (clientePhone.trim() !== "" && !/^\+?[1-9]\d{7,14}$/.test(cleanPhone ?? "")))) ||
         (clienteEmail !== undefined && clienteEmail !== null &&
           (typeof clienteEmail !== "string" || (clienteEmail.trim() &&
             (clienteEmail.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail.trim()))))) ||
@@ -88,7 +92,7 @@ export async function POST(request: NextRequest) {
       profesionalId: profesionalId as string,
       clienteNombre: clienteNombre.trim(),
       clienteApellido: clienteApellido.trim(),
-      clientePhone: typeof clientePhone === "string" ? clientePhone.trim() : null,
+      clientePhone: cleanPhone || null,
       clienteEmail: typeof clienteEmail === "string" ? clienteEmail.trim() : null,
       fecha,
       hora,

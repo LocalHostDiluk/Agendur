@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCreateServicio } from "@/lib/hooks";
+import { useCreateServicio } from "./use-negocio-mutations";
 import { notify } from "@/lib/utils/toast";
 
 interface UseModalServicioFormParams {

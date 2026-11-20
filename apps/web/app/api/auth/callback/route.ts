@@ -13,7 +13,10 @@ export async function GET(request: Request) {
 
   // Prevenir Open Redirect: permitir solo rutas relativas seguras
   const next =
-    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+    rawNext &&
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/\\")
       ? rawNext
       : "/dashboard";
 
@@ -23,7 +26,16 @@ export async function GET(request: Request) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
 
       if (!error) {
-        return NextResponse.redirect(`${origin}${next}`);
+        const redirectResponse = NextResponse.redirect(`${origin}${next}`);
+        redirectResponse.cookies.set("agendur_business", "", {
+          maxAge: 0,
+          expires: new Date(0),
+          path: "/",
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+        });
+        return redirectResponse;
       }
 
       Sentry.captureException(error);

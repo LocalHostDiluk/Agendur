@@ -30,6 +30,58 @@ export function getPaymentAdapter(
   }
 }
 
+async function countActiveResources(negocioId: string) {
+  const [totalSucursales, sucursalesActivas] = await Promise.all([
+    adminClient.from("sucursales").select("id", { count: "exact", head: true })
+      .eq("negocio_id", negocioId),
+    adminClient.from("sucursales").select("id", { count: "exact", head: true })
+      .eq("negocio_id", negocioId).eq("activa", true),
+  ]);
+
+  if (totalSucursales.error || sucursalesActivas.error) {
+    throw new Error(
+      "No se pudieron consultar las sucursales: " +
+      (totalSucursales.error?.message || sucursalesActivas.error?.message),
+    );
+  }
+
+  const { data: sucursales, error: sucListError } = await adminClient
+    .from("sucursales")
+    .select("id")
+    .eq("negocio_id", negocioId);
+
+  if (sucListError) {
+    throw new Error(
+      `No se pudieron consultar las sucursales del negocio: ${sucListError.message}`,
+    );
+  }
+
+  const sucursalIds = (sucursales ?? []).map((s) => s.id);
+  let profesionalesUsados = 0;
+
+  if (sucursalIds.length > 0) {
+    const { count: profCount, error: profError } = await adminClient
+      .from("profesionales")
+      .select("id", { count: "exact", head: true })
+      .in("sucursal_id", sucursalIds)
+      .eq("activo", true);
+
+    if (profError) {
+      throw new Error(
+        `No se pudieron contar los profesionales activos: ${profError.message}`,
+      );
+    }
+
+    profesionalesUsados = profCount ?? 0;
+  }
+
+  return {
+    sucursalesCreadas: totalSucursales.count ?? 0,
+    sucursalesUsadas: sucursalesActivas.count ?? 0,
+    profesionalesUsados,
+  };
+}
+
 /**
  * Obtiene el estado actual de la suscripción de un negocio y sus métricas de consumo
  * frente a los límites de sucursales y profesionales contratados.
@@ -51,45 +103,10 @@ export async function getSubscriptionUsage(
   }
 
   const suscripcion = subData as Suscripcion;
+  const { sucursalesCreadas, sucursalesUsadas, profesionalesUsados } =
+    await countActiveResources(negocioId);
 
-  // 2. Contar sucursales totales y activas sin descargar filas.
-  const [totalSucursales, sucursalesActivas] = await Promise.all([
-    adminClient.from("sucursales").select("id", { count: "exact", head: true })
-      .eq("negocio_id", negocioId),
-    adminClient.from("sucursales").select("id", { count: "exact", head: true })
-      .eq("negocio_id", negocioId).eq("activa", true),
-  ]);
-
-  if (totalSucursales.error || sucursalesActivas.error) {
-    throw new Error(
-      "No se pudieron consultar las sucursales: " +
-      (totalSucursales.error?.message || sucursalesActivas.error?.message),
-    );
-  }
-
-  const sucursalesCreadas = totalSucursales.count ?? 0;
-  const sucursalesUsadas = sucursalesActivas.count ?? 0;
-
-  // 3. Contar profesionales activos
-  const { data: sucursales } = await adminClient
-    .from("sucursales")
-    .select("id")
-    .eq("negocio_id", negocioId);
-
-  const sucursalIds = (sucursales ?? []).map((s) => s.id);
-
-  let profesionalesUsados = 0;
-  if (sucursalIds.length > 0) {
-    const { count: profCount } = await adminClient
-      .from("profesionales")
-      .select("id", { count: "exact", head: true })
-      .in("sucursal_id", sucursalIds)
-      .eq("activo", true);
-
-    profesionalesUsados = profCount ?? 0;
-  }
-
-  // 4. Calcular días restantes y estado de vigencia
+  // 2. Calcular días restantes y estado de vigencia
   const ahora = new Date();
   const finPeriodo = new Date(suscripcion.current_period_end);
   const diffMs = finPeriodo.getTime() - ahora.getTime();

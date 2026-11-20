@@ -2,54 +2,58 @@
 
 import { useState, useEffect } from "react";
 import type { Cita, EstadoCita } from "@/lib/types";
-import { useUpdateCitaEstado, useConfirmDialog } from "@/lib/hooks";
 import { notify } from "@/lib/utils/toast";
+import { useUpdateCitaEstado } from "./use-negocio-citas";
+import { useConfirmDialog } from "./use-confirm-dialog";
 
 interface UseCitaDrawerStateArgs {
   isOpen: boolean;
   onClose: () => void;
   cita: Cita | null;
-  onCitaUpdated?: () => void;
+  onCitaUpdated?: (cita: Cita) => void;
 }
+
+const ESTADO_LABELS: Record<string, string> = {
+  confirmada: "confirmada", completada: "marcada como completada",
+  cancelada: "cancelada", no_asistio: "marcada como no asistió",
+};
 
 export function useCitaDrawerState({ isOpen, onClose, cita, onCitaUpdated }: UseCitaDrawerStateArgs) {
   const updateCitaMutation = useUpdateCitaEstado();
   const [activeCita, setActiveCita] = useState<Cita | null>(cita);
-  const [prevCitaId, setPrevCitaId] = useState<string | null>(null);
+  const [prevSyncKey, setPrevSyncKey] = useState<string | null>(null);
+  const [prevNotasKey, setPrevNotasKey] = useState<string | null>(null);
   const [notas, setNotas] = useState<string>("");
   const [isSavingNotas, setIsSavingNotas] = useState(false);
   const [pendingEstado, setPendingEstado] = useState<EstadoCita | null>(null);
   const { confirm: confirmAction, dialogProps: confirmDialogProps } = useConfirmDialog();
 
-  if (cita && cita.id !== prevCitaId) {
-    setPrevCitaId(cita.id);
-    setActiveCita(cita);
-    setNotas(cita.notas_cliente ?? "");
-  }
+  const syncKey = cita ? `${cita.id}:${cita.estado}:${cita.notas_internas ?? ""}:${cita.updated_at ?? ""}` : null;
+  const notasKey = cita ? `${cita.id}:${cita.notas_internas ?? ""}` : null;
+
+  if (syncKey !== prevSyncKey) { setPrevSyncKey(syncKey); if (cita) setActiveCita(cita); }
+  if (notasKey !== prevNotasKey) { setPrevNotasKey(notasKey); if (cita) setNotas(cita.notas_internas ?? ""); }
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = originalOverflow; };
   }, [isOpen, onClose]);
 
-  const currentCita = cita ?? activeCita;
+  const currentCita = activeCita ?? cita;
 
   const handleGuardarNotas = async () => {
     if (!currentCita) return;
     setIsSavingNotas(true);
     try {
-      await updateCitaMutation.mutateAsync({ citaId: currentCita.id, notas: notas.trim() });
+      const { cita: updated } = await updateCitaMutation.mutateAsync({ citaId: currentCita.id, notas: notas.trim() });
+      setActiveCita(updated);
+      setNotas(updated.notas_internas ?? "");
       notify.success("Notas guardadas", "Las notas internas de la cita se guardaron correctamente.");
-      onCitaUpdated?.();
+      onCitaUpdated?.(updated);
     } catch (err: unknown) {
       notify.error(err, "No se pudieron guardar las notas.");
     } finally {
@@ -60,28 +64,18 @@ export function useCitaDrawerState({ isOpen, onClose, cita, onCitaUpdated }: Use
   const handleUpdateEstado = async (nuevoEstado: EstadoCita, folio: string) => {
     if (!currentCita) return;
     if (nuevoEstado === "cancelada") {
-      const confirmed = await confirmAction({
-        type: "cancelar_cita",
-        level: 1,
-        targetName: folio,
-        consequences: [
-          "Se notificará al cliente por WhatsApp de la cancelación.",
-          "El horario quedará liberado inmediatamente en la agenda.",
-        ],
+      const ok = await confirmAction({
+        type: "cancelar_cita", level: 1, targetName: folio,
+        consequences: ["Se notificará al cliente por WhatsApp de la cancelación.", "El horario quedará liberado inmediatamente en la agenda."],
       });
-      if (!confirmed) return;
+      if (!ok) return;
     }
-
     setPendingEstado(nuevoEstado);
     try {
-      await updateCitaMutation.mutateAsync({ citaId: currentCita.id, nuevoEstado });
-      const estadoLabels: Record<string, string> = {
-        confirmada: "confirmada",
-        completada: "marcada como completada",
-        cancelada: "cancelada",
-      };
-      notify.success("Cita actualizada", `La cita ha sido ${estadoLabels[nuevoEstado] ?? nuevoEstado} exitosamente.`);
-      onCitaUpdated?.();
+      const { cita: updated } = await updateCitaMutation.mutateAsync({ citaId: currentCita.id, nuevoEstado });
+      setActiveCita(updated);
+      notify.success("Cita actualizada", `La cita ha sido ${ESTADO_LABELS[nuevoEstado] ?? nuevoEstado} exitosamente.`);
+      onCitaUpdated?.(updated);
     } catch (err: unknown) {
       notify.error(err, "No se pudo actualizar el estado de la cita.");
     } finally {

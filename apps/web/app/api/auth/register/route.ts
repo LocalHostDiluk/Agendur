@@ -5,35 +5,39 @@ import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { validarPayloadRegistro } from "@/lib/backend/auth/validar-registro";
 import { registrarCuenta } from "@/lib/backend/auth/registrar-cuenta";
 
+async function enforceRegisterRateLimit(
+  request: Request,
+): Promise<NextResponse | null> {
+  const rateLimit = await checkRateLimit(request, {
+    limit: 5,
+    windowMs: 10 * 60 * 1000,
+    keyPrefix: "auth:register",
+  });
+  if (rateLimit.success) return null;
+
+  const retrySeconds = Math.ceil((rateLimit.resetTime - Date.now()) / 1000);
+  return NextResponse.json(
+    {
+      success: false,
+      ok: false,
+      error: `Demasiados intentos de registro desde esta conexión. Por favor espera ${Math.ceil(retrySeconds / 60)} minuto(s).`,
+    },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(retrySeconds),
+        "X-RateLimit-Limit": String(rateLimit.limit),
+        "X-RateLimit-Remaining": String(rateLimit.remaining),
+      },
+    },
+  );
+}
+
 export async function POST(request: Request) {
   try {
     if (process.env.NODE_ENV !== "test") {
-      const rateLimit = await checkRateLimit(request, {
-        limit: 5,
-        windowMs: 10 * 60 * 1000,
-        keyPrefix: "auth:register",
-      });
-
-      if (!rateLimit.success) {
-        const retrySeconds = Math.ceil(
-          (rateLimit.resetTime - Date.now()) / 1000,
-        );
-        return NextResponse.json(
-          {
-            success: false,
-            ok: false,
-            error: `Demasiados intentos de registro desde esta conexión. Por favor espera ${Math.ceil(retrySeconds / 60)} minuto(s).`,
-          },
-          {
-            status: 429,
-            headers: {
-              "Retry-After": String(retrySeconds),
-              "X-RateLimit-Limit": String(rateLimit.limit),
-              "X-RateLimit-Remaining": String(rateLimit.remaining),
-            },
-          },
-        );
-      }
+      const rateLimited = await enforceRegisterRateLimit(request);
+      if (rateLimited) return rateLimited;
     }
 
     const body = await request.json().catch(() => null);
@@ -46,11 +50,15 @@ export async function POST(request: Request) {
 
     if (process.env.NODE_ENV !== "test") {
       const clientIp = getClientIp(request);
+      const rawToken = (body as { turnstileToken?: unknown }).turnstileToken;
       const turnstile = await verifyTurnstileToken(
-        (body as { turnstileToken?: string }).turnstileToken,
+        typeof rawToken === "string" ? rawToken : undefined,
         clientIp,
       );
       if (!turnstile.success) {
+        const isUnavailable =
+          turnstile.error?.includes("no disponible") ||
+          turnstile.error?.includes("comunicarse");
         return NextResponse.json(
           {
             success: false,
@@ -59,7 +67,7 @@ export async function POST(request: Request) {
               turnstile.error ||
               "Por favor completa la verificación de seguridad anti-spam.",
           },
-          { status: 400 },
+          { status: isUnavailable ? 503 : 400 },
         );
       }
     }
@@ -77,7 +85,7 @@ export async function POST(request: Request) {
         ? error.message
         : "Error interno del servidor. Por favor intenta de nuevo más tarde.";
     return NextResponse.json(
-      { success: false, error: message },
+      { success: false, ok: false, error: message },
       { status: 500 },
     );
   }

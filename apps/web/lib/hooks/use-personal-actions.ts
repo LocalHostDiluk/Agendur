@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { ColaboradorCreadoPayload } from "@/components/negocio";
+import type { UnifiedColaborador } from "@/lib/types";
+import type { ColaboradorCreadoPayload } from "@/lib/utils/modal-colaborador-constants";
 
 interface PersonalActionsProps {
   setColaboradoresLocales: Dispatch<SetStateAction<UnifiedColaborador[]>>;

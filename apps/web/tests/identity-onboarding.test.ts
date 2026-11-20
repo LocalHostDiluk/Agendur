@@ -187,6 +187,10 @@ describe("Oleada 2 B: identidad autenticada", () => {
           return { select: () => ({ single: async () => ({ data: { id: "branch-1", ...payload }, error: null }) }) };
         },
       };
+      if (table === "horarios_sucursal") return {
+        select: () => ({ eq: async () => ({ data: [], error: null }) }),
+        insert: async () => ({ data: null, error: null }),
+      };
       throw new Error(`Tabla inesperada: ${table}`);
     };
     const request = (body: Record<string, unknown>) => new NextRequest("http://localhost/api/negocio/sucursales", {

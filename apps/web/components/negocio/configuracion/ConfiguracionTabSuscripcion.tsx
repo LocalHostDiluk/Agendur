@@ -1,14 +1,24 @@
 import { useMemo } from "react";
 import { Check, CreditCard, ExternalLink, Sparkles } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, type BadgeVariant } from "@/components/ui";
 
 export interface ConfiguracionTabSuscripcionProps {
   planNombre: string;
+  estadoSuscripcion?: string;
   sucursalesUsadas: number;
   sucursalesLimite: number;
   portalLoading: boolean;
   onOpenStripePortal: () => void;
 }
+
+const SUBSCRIPTION_STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
+  active: { label: "Activo", variant: "success" },
+  activa: { label: "Activo", variant: "success" },
+  trialing: { label: "Periodo de prueba", variant: "info" },
+  past_due: { label: "Pago vencido", variant: "warning" },
+  paused: { label: "En pausa", variant: "warning" },
+  canceled: { label: "Cancelado", variant: "neutral" },
+};
 
 const PLAN_HIGHLIGHTS = [
   {
@@ -31,6 +41,7 @@ const PLAN_HIGHLIGHTS = [
 
 export function ConfiguracionTabSuscripcion({
   planNombre,
+  estadoSuscripcion,
   sucursalesUsadas,
   sucursalesLimite,
   portalLoading,
@@ -41,11 +52,16 @@ export function ConfiguracionTabSuscripcion({
     return Math.min(100, Math.round((sucursalesUsadas / sucursalesLimite) * 100));
   }, [sucursalesUsadas, sucursalesLimite]);
 
+  const statusBadge = estadoSuscripcion
+    ? (SUBSCRIPTION_STATUS_BADGE[estadoSuscripcion] ?? {
+        label: estadoSuscripcion,
+        variant: "neutral" as const,
+      })
+    : { label: "Sin plan", variant: "neutral" as const };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Plan Card with authorized corner ticket notch (§5.6.4) */}
       <div className="relative bg-surface border border-border rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs overflow-hidden">
-        {/* Authorized circular corner notch (§5.6.4) */}
         <div
           className="absolute -top-3 -right-3 w-6 h-6 rounded-full bg-background border border-border select-none pointer-events-none"
           aria-hidden="true"
@@ -53,17 +69,17 @@ export function ConfiguracionTabSuscripcion({
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Sparkles className="w-5 h-5 text-grape" />
               <h2 className="font-bricolage font-bold text-2xl text-text-primary">
                 {planNombre}
               </h2>
-              <Badge variant="success" size="sm" dot>
-                Activo
+              <Badge variant={statusBadge.variant} size="sm" dot>
+                {statusBadge.label}
               </Badge>
             </div>
             <p className="text-xs text-text-secondary">
-              Plan comercial activo en la infraestructura de Agendur.
+              Plan comercial en la infraestructura de Agendur.
             </p>
           </div>
 
@@ -80,7 +96,6 @@ export function ConfiguracionTabSuscripcion({
           </Button>
         </div>
 
-        {/* Branch capacity progress */}
         <div className="p-4 bg-surface-alt border border-border rounded-xl space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="text-text-secondary font-medium">
@@ -106,7 +121,6 @@ export function ConfiguracionTabSuscripcion({
           </p>
         </div>
 
-        {/* Plan Highlights */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
           {PLAN_HIGHLIGHTS.map((item) => (
             <div

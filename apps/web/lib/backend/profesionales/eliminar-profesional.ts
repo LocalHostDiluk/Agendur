@@ -31,7 +31,11 @@ export async function eliminarProfesional(access: NegocioAccess, id: string | nu
     .in("sucursal_id", sucursalIds)
     .maybeSingle();
 
-  if (findError || !profesionalExistente) {
+  if (findError) {
+    throw findError;
+  }
+
+  if (!profesionalExistente) {
     return apiError(
       "Profesional no encontrado o no pertenece a este negocio.",
       undefined,
@@ -43,6 +47,14 @@ export async function eliminarProfesional(access: NegocioAccess, id: string | nu
     .from("profesionales")
     .delete()
     .eq("id", profesionalId);
+
+  if (deleteError?.code === "23503") {
+    return apiError(
+      "No se puede eliminar el profesional porque tiene citas o historial asociado.",
+      undefined,
+      { status: 409, code: "RESOURCE_IN_USE" },
+    );
+  }
 
   if (deleteError) {
     throw deleteError;

@@ -1,22 +1,15 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
+import { ShieldAlert } from "lucide-react";
 import { useAuthMe, useCatalogo, useSucursales, useServicios, useCitasNegocio,
   useProfesionales, useUpdateProfesional, useDeleteProfesional, useConfirmDialog,
   usePersonalMutations, usePersonalActions } from "@/lib/hooks";
 import { PersonalError, PersonalEmpty, PersonalDirectorio, PersonalHeader,
   PersonalControls, PersonalLoading, PersonalHorarios, PersonalModals } from "@/components/negocio";
-import type { Profesional } from "@/lib/types";
+import type { UnifiedColaborador } from "@/lib/types";
 import { mergePersonalColaboradores, filterPersonalColaboradores } from "@/lib/utils/personal-colaboradores";
-
-export interface UnifiedColaborador extends Profesional {
-  serviciosIds: string[];
-  rol?: string;
-  hora_inicio?: string;
-  hora_fin?: string;
-  dias_laborables?: number[];
-  horarios?: Array<{ dia_semana: number; hora_inicio: string; hora_fin: string }>;
-}
 
 export default function PersonalView({ initialTab = "directorio", initialPermisosOpen = false }: {
   initialTab?: "directorio" | "horarios"; initialPermisosOpen?: boolean;
@@ -70,7 +63,28 @@ export default function PersonalView({ initialTab = "directorio", initialPermiso
   return (
     <>
       {!authLoading && auth && !canReadStaff ? (
-        <p>No tienes permiso para consultar el directorio del personal.</p>
+        <div
+          role="alert"
+          className="bg-surface border border-border rounded-2xl p-8 text-center max-w-lg mx-auto my-8 space-y-3"
+        >
+          <div className="size-12 rounded-full bg-danger/15 text-danger flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <h2 className="font-bricolage font-bold text-lg text-text-primary">
+            Acceso restringido
+          </h2>
+          <p className="text-sm text-text-secondary">
+            No tienes permiso para consultar el directorio del personal.
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[var(--radius-md)] bg-[var(--action-bg)] text-[var(--action-fg)] hover:bg-[var(--action-hover)] text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
+            >
+              Volver al dashboard
+            </Link>
+          </div>
+        </div>
       ) : (
         <div className="max-w-7xl mx-auto space-y-6 pb-12">
           <PersonalHeader canWriteStaff={canWriteStaff} setIsPermisosModalOpen={setIsPermisosModalOpen} setIsModalOpen={setIsModalOpen} />
@@ -81,7 +95,7 @@ export default function PersonalView({ initialTab = "directorio", initialPermiso
           {!isLoading && !isError && colaboradoresFiltrados.length > 0 && (
             <>
               {activeTab === "directorio" && <PersonalDirectorio colaboradoresFiltrados={colaboradoresFiltrados} sucursales={sucursales} servicios={servicios} citas={citas} canWriteStaff={canWriteStaff} setActiveTab={setActiveTab} setColaboradorAEditar={setColaboradorAEditar} setIsEditModalOpen={setIsEditModalOpen} handleToggleActivo={handleToggleActivo} handleEliminarColaborador={handleEliminarColaborador} />}
-              {activeTab === "horarios" && <PersonalHorarios colaboradoresFiltrados={colaboradoresFiltrados} todosLosColaboradores={todosLosColaboradores} sucursales={sucursales} canWrite={auth?.access?.capabilities.includes("branches:write") ?? false} />}
+              {activeTab === "horarios" && <PersonalHorarios colaboradoresFiltrados={colaboradoresFiltrados} todosLosColaboradores={todosLosColaboradores} sucursales={sucursales} canWrite={canWriteStaff} />}
             </>
           )}
           <PersonalModals isPermisosModalOpen={isPermisosModalOpen} setIsPermisosModalOpen={setIsPermisosModalOpen} isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen} isEditModalOpen={isEditModalOpen} setIsEditModalOpen={setIsEditModalOpen} colaboradorAEditar={colaboradorAEditar} setColaboradorAEditar={setColaboradorAEditar} sucursales={sucursales} servicios={servicios} handleColaboradorCreado={handleColaboradorCreado} handleColaboradorActualizado={handleColaboradorActualizado} dialogProps={confirmDialog.dialogProps} />

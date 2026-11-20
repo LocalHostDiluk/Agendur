@@ -7,11 +7,13 @@ import {
   formatYMD,
   computeKeyboardTargetDate,
 } from "@/lib/utils/booking-calendar";
+import { getBusinessToday } from "@/lib/utils/business-date";
 import { BookingCalendarGrid } from "./BookingCalendarGrid";
 
-interface BookingCalendarProps {
+export interface BookingCalendarProps {
   selectedDate: string; // YYYY-MM-DD
   onSelectDate: (dateStr: string) => void;
+  timeZone?: string | null;
   accentColor?: string;
   hasAvailability?: (dateStr: string) => boolean;
   isDateDimmed?: (dateStr: string) => boolean;
@@ -20,21 +22,22 @@ interface BookingCalendarProps {
 export function BookingCalendar({
   selectedDate,
   onSelectDate,
+  timeZone,
   accentColor = "var(--grape)",
   hasAvailability,
   isDateDimmed,
 }: BookingCalendarProps) {
   const calendarId = useId();
-  const today = new Date();
-  const todayYear = today.getFullYear();
-  const todayMonth = today.getMonth();
-  const todayStr = formatYMD(todayYear, todayMonth, today.getDate());
+  const now = new Date();
+  const fallbackToday = formatYMD(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayStr = getBusinessToday(timeZone, now) || fallbackToday;
+  const [todayYear, todayMonthNum, todayDay] = todayStr.split("-").map(Number);
+  const todayMonth = todayMonthNum - 1;
 
-  const maxDate = new Date(today);
-  maxDate.setDate(today.getDate() + 90);
-  const maxYear = maxDate.getFullYear();
-  const maxMonth = maxDate.getMonth();
-  const maxDateStr = formatYMD(maxYear, maxMonth, maxDate.getDate());
+  const maxDate = new Date(Date.UTC(todayYear, todayMonth, todayDay + 90, 12, 0, 0));
+  const maxYear = maxDate.getUTCFullYear();
+  const maxMonth = maxDate.getUTCMonth();
+  const maxDateStr = formatYMD(maxYear, maxMonth, maxDate.getUTCDate());
 
   const [currentYear, setCurrentYear] = useState(
     selectedDate ? parseInt(selectedDate.slice(0, 4), 10) : todayYear,

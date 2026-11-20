@@ -4,8 +4,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 mock.module("next/navigation", () => ({
-  useRouter: () => ({ push: mock(), replace: mock(), refresh: mock() }),
   usePathname: () => "/dashboard",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({
+    push: mock(),
+    replace: mock(),
+    prefetch: mock(),
+    back: mock(),
+    forward: mock(),
+    refresh: mock(),
+  }),
 }));
 
 import DashboardPage from "@/app/(negocio)/dashboard/page";

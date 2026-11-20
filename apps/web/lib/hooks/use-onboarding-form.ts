@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAuthMe, useConfiguracion, useSucursales } from "@/lib/hooks";
+import { useAuthMe } from "./use-auth-me";
+import { useConfiguracion, useSucursales } from "./use-negocio-queries";
 import { apiFetch, ApiClientError } from "@/lib/query/api-client";
 import { notify } from "@/lib/utils/toast";
 

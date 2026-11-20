@@ -101,21 +101,9 @@ export function ConfiguracionTabUsuarios({
               ))}
 
               {(!profesionales || profesionales.length === 0) && (
-                <tr className="hover:bg-surface-alt/50 transition-colors">
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-3">
-                      <div className="size-9 rounded-full bg-surface-alt border border-border text-text-secondary font-mono font-bold flex items-center justify-center text-xs shrink-0">GA</div>
-                      <div>
-                        <p className="font-medium text-text-primary">Gerente de Operaciones</p>
-                        <p className="text-xs text-text-secondary font-mono">gerencia@negocio.com</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4"><Badge variant="info" size="sm" dot>Administrador</Badge></td>
-                  <td className="py-3 px-4 text-xs text-text-secondary">Matriz Centro</td>
-                  <td className="py-3 px-4"><Badge variant="success" size="sm" dot>Activo</Badge></td>
-                  <td className="py-3 px-4 text-right">
-                    <PendingBadge label="Pendiente" tooltip="Gestión avanzada de permisos en desarrollo" />
+                <tr>
+                  <td colSpan={5} className="py-4 px-4 text-center text-xs text-text-muted">
+                    Aún no hay especialistas adicionales registrados en el equipo.
                   </td>
                 </tr>
               )}
