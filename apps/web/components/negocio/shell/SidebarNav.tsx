@@ -23,6 +23,7 @@ function SidebarNavList({ pathname, isCollapsed, onClose, capabilities }: Sideba
           return (
             <div
               key={item.name}
+              data-href={item.href}
               className="group relative flex items-center gap-x-3 rounded-lg text-sm font-medium opacity-50 cursor-not-allowed select-none px-3 py-2.5 h-10 w-full text-[#A79FAE]"
               aria-disabled="true"
             >
@@ -36,7 +37,7 @@ function SidebarNavList({ pathname, isCollapsed, onClose, capabilities }: Sideba
               >
                 <span className="truncate">{item.name}</span>
                 {item.badge && (
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/10 text-[#A79FAE]">
+                  <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/10 text-[#A79FAE]">
                     {item.badge}
                   </span>
                 )}

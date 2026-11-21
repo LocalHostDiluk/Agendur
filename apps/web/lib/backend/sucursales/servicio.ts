@@ -123,37 +123,31 @@ export async function consultarSucursales(access: NegocioAccess) {
   return { sucursales: sucursales || [] };
 }
 
-function validateSucursalInput(body: unknown) {
+function validateSucursalInput(body: unknown, partial = false) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return apiError("Datos de sucursal inválidos.", undefined, { status: 400 });
   }
   const input = body as Record<string, unknown>;
-  const text = (key: string) => (typeof input[key] === "string" ? (input[key] as string).trim() : "");
-  const nombre = text("nombre");
-  const direccion = text("direccion");
-  const ciudad = text("ciudad");
-  const telefono = text("telefono");
-
-  if (!nombre || !direccion || !ciudad || !telefono ||
-    nombre.length > 120 || direccion.length > 250 || ciudad.length > 120 || telefono.length > 20) {
-    return apiError("Campos de sucursal inválidos: nombre, dirección, ciudad, teléfono.", undefined, {
-      status: 400, code: "MISSING_REQUIRED_FIELDS",
-    });
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(input, k) && input[k] !== undefined;
+  const text = (k: string) => (typeof input[k] === "string" ? (input[k] as string).trim() : "");
+  for (const [k, max] of [["nombre", 120], ["direccion", 250], ["ciudad", 120], ["telefono", 20]] as const) {
+    if (partial && !has(k)) continue;
+    const val = text(k);
+    if (!val || val.length > max) {
+      return apiError("Campos de sucursal inválidos: nombre, dirección, ciudad, teléfono.", undefined, { status: 400, code: "MISSING_REQUIRED_FIELDS" });
+    }
   }
-
-  const estadoProvincia = text("estado_provincia");
-  const codigoPostal = text("codigo_postal");
-  const zonaHoraria = text("zona_horaria");
-  if (estadoProvincia.length > 120 || codigoPostal.length > 10 ||
-    (codigoPostal && !/^[A-Za-z0-9 -]{3,10}$/.test(codigoPostal)) || zonaHoraria.length > 60) {
+  for (const k of ["estado_provincia", "codigo_postal", "zona_horaria"]) {
+    if (has(k) && typeof input[k] !== "string") return apiError("Ubicación o código postal inválidos.", undefined, { status: 400 });
+  }
+  const [estadoProvincia, codigoPostal, zonaHoraria] = [text("estado_provincia"), text("codigo_postal"), text("zona_horaria")];
+  if (estadoProvincia.length > 120 || codigoPostal.length > 10 || (codigoPostal && !/^[A-Za-z0-9 -]{3,10}$/.test(codigoPostal)) || zonaHoraria.length > 60) {
     return apiError("Ubicación o código postal inválidos.", undefined, { status: 400 });
   }
   if (zonaHoraria) {
-    try { new Intl.DateTimeFormat("en", { timeZone: zonaHoraria }); } catch {
-      return apiError("Zona horaria inválida.", undefined, { status: 400 });
-    }
+    try { new Intl.DateTimeFormat("en", { timeZone: zonaHoraria }); } catch { return apiError("Zona horaria inválida.", undefined, { status: 400 }); }
   }
-  return { input, nombre, direccion, ciudad, telefono, estadoProvincia, codigoPostal, zonaHoraria };
+  return { input, has, text, nombre: text("nombre"), direccion: text("direccion"), ciudad: text("ciudad"), telefono: text("telefono"), estadoProvincia, codigoPostal, zonaHoraria };
 }
 
 export async function crearSucursalDesdeDatos(access: NegocioAccess, body: unknown) {
@@ -213,4 +207,42 @@ export async function eliminarSucursal(access: NegocioAccess, id: string | null)
   }
   if (delError) throw delError;
   return { deleted: true };
+}
+
+export async function actualizarSucursal(access: NegocioAccess, body: unknown) {
+  const parsed = validateSucursalInput(body, true);
+  if (!("input" in parsed)) return parsed;
+  const { input, has, text, estadoProvincia, codigoPostal, zonaHoraria } = parsed;
+  const sucursalId = text("id");
+  if (!sucursalId) return apiError("ID de sucursal requerido.", undefined, { status: 400 });
+  if (has("activa") && typeof input.activa !== "boolean") return apiError("activa debe ser booleano.", undefined, { status: 400 });
+
+  const allowed = access.sucursalIds ?? (access.sucursalId ? [access.sucursalId] : null);
+  if (allowed && !allowed.includes(sucursalId)) return apiError("Sucursal no encontrada o no pertenece a este negocio.", undefined, { status: 404 });
+
+  const { data: existing, error: findError } = await adminClient
+    .from("sucursales").select("id, es_matriz, activa").eq("id", sucursalId).eq("negocio_id", access.negocioId).maybeSingle();
+  if (findError) throw findError;
+  if (!existing) return apiError("Sucursal no encontrada o no pertenece a este negocio.", undefined, { status: 404 });
+
+  const updates: Record<string, unknown> = {};
+  for (const key of ["nombre", "direccion", "ciudad", "telefono"]) if (has(key)) updates[key] = text(key);
+  if (has("estado_provincia")) updates.estado_provincia = estadoProvincia || "CDMX";
+  if (has("codigo_postal")) updates.codigo_postal = codigoPostal || "00000";
+  if (has("zona_horaria")) updates.zona_horaria = zonaHoraria || "America/Mexico_City";
+  if (has("activa")) updates.activa = input.activa;
+  if (Object.keys(updates).length === 0) return apiError("No se enviaron campos válidos para actualizar.", undefined, { status: 400 });
+
+  if (existing.es_matriz && updates.activa === false)
+    return apiError("No puedes desactivar la sucursal matriz del negocio.", undefined, { status: 409, code: "CANNOT_DEACTIVATE_MAIN_BRANCH" });
+  if (!existing.activa && updates.activa === true) {
+    await assertActiveSubscription(access.negocioId);
+    const usage = await getSubscriptionUsage(access.negocioId);
+    if (usage.sucursales_disponibles <= 0)
+      return apiError("Has alcanzado el límite de sucursales activas de tu plan.", undefined, { status: 409, code: "LIMIT_EXCEEDED" });
+  }
+  const { data: sucursal, error: updateError } = await adminClient
+    .from("sucursales").update(updates).eq("id", sucursalId).eq("negocio_id", access.negocioId).select("*").single();
+  if (updateError || !sucursal) throw updateError || new Error("No se pudo actualizar la sucursal.");
+  return { sucursal };
 }

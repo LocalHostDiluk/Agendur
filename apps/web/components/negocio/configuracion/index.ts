@@ -1,6 +1,7 @@
 export * from "./ConfiguracionDeleteAccountModal";
 export * from "./ConfiguracionForm";
 export * from "./ConfiguracionHeader";
+export * from "./ConfiguracionPlanesSelector";
 export * from "./ConfiguracionRolesMatrix";
 export * from "./ConfiguracionSwitchToggle";
 export * from "./ConfiguracionTabHorarios";

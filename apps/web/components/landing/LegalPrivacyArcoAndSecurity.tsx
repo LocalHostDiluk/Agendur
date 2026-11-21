@@ -1,4 +1,3 @@
-import { PendingField } from "@/components/landing/LegalDraftShell";
 import {
   privacySectionClass,
   privacyHeadingClass,
@@ -60,10 +59,13 @@ export function LegalPrivacyArcoAndSecurity() {
               <strong>Aislamiento multitenant y control por rol:</strong> Aplicamos políticas de seguridad a nivel de fila (<em>Row Level Security — RLS</em> en PostgreSQL) por negocio y por rol operativo, garantizando que cada cuenta acceda únicamente a sus propias sucursales, profesionales y citas.
             </li>
             <li>
-              <strong>Plazos de conservación y bloqueo:</strong> Los datos se conservarán durante la vigencia de la cuenta o de la relación comercial y posteriormente pasarán a un periodo de bloqueo previo a su supresión definitiva conforme a:{" "}
-              <PendingField>
-                Plazo exacto en meses de bloqueo y supresión definitiva tras la cancelación de una cuenta de negocio
-              </PendingField>.
+              <strong>Plazos de conservación y bloqueo:</strong> Los datos se
+              conservarán durante la vigencia de la cuenta o de la relación
+              comercial. Tras la cancelación o baja de una cuenta, los datos se
+              mantendrán en bloqueo durante un plazo de{" "}
+              <strong>12 meses</strong> para cumplimiento de obligaciones legales,
+              fiscales y de auditoría, procediendo posteriormente a su supresión o
+              anonimización definitiva.
             </li>
           </ul>
         </div>

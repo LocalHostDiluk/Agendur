@@ -49,7 +49,7 @@ export function LegalPrivacyDataAndPurposes() {
               <strong>Clientes Finales que agendan citas:</strong> nombre,
               apellido, teléfono de contacto, correo electrónico, servicio,
               profesional y sucursal seleccionados, fecha y hora de la cita,
-              monto y método de anticipo, notas opcionales proporcionadas por el
+              referencia operativa de la reserva, notas opcionales proporcionadas por el
               cliente (<code className={privacyCodeClass}>notas_cliente</code>) y marcas
               de tiempo de aceptación expresa (
               <code className={privacyCodeClass}>privacidad_aceptada_en</code> y{" "}
@@ -74,10 +74,10 @@ export function LegalPrivacyDataAndPurposes() {
           3. Finalidades del Tratamiento (Primarias y Secundarias)
         </h2>
         <div className={privacySimpleBoxClass}>
-          <strong>En simple:</strong> Usamos tus datos para que la agenda
-          funcione en tiempo real, para enviar recordatorios de citas por
-          WhatsApp y correo, y para gestionar tu suscripción. No vendemos tus
-          datos a terceros.
+          <strong>En simple:</strong> Usamos tus datos para gestionar la agenda
+          multi-sucursal y las reservas públicas, emitir notificaciones por los
+          canales habilitados en la cuenta y administrar tu suscripción. No vendemos
+          tus datos a terceros.
         </div>
         <div className="space-y-3 text-sm sm:text-base">
           <p>
@@ -91,17 +91,16 @@ export function LegalPrivacyDataAndPurposes() {
               negocio y perfiles de usuario.
             </li>
             <li>
-              Sincronización de calendario y disponibilidad de horarios en
-              tiempo real entre sucursales y profesionales.
+              Gestión de calendario, reservas públicas y disponibilidad de horarios
+              entre sucursales y profesionales.
             </li>
             <li>
-              Gestión de reservas, bloqueo de horarios y registro de anticipos o
-              estados de citas.
+              Gestión de citas, bloqueo de horarios y seguimiento de estados de
+              reserva.
             </li>
             <li>
-              Envío de confirmaciones, códigos de reserva, reprogramaciones y
-              recordatorios transaccionales automatizados por{" "}
-              <strong>WhatsApp</strong> y correo electrónico.
+              Emisión de confirmaciones de reserva, comprobantes y notificaciones
+              operativas a través de los canales habilitados en la cuenta.
             </li>
             <li>
               Facturación y administración de planes de suscripción (

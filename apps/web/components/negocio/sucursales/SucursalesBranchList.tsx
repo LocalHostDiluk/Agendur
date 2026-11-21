@@ -1,13 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { Building2, ExternalLink, Store } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
-import {
-  formatSucursalLocation,
-  getSucursalPersonalCount,
-  type SucursalWithPersonal,
-} from "@/lib/utils/sucursales-formatters";
+import { Building2 } from "lucide-react";
+import type { SucursalWithPersonal } from "@/lib/utils/sucursales-formatters";
 import { SucursalesLoadingSkeleton } from "./SucursalesSkeletons";
 import { SucursalesError } from "./SucursalesError";
 import { SucursalesEmpty } from "./SucursalesEmpty";
@@ -19,9 +13,12 @@ interface SucursalesBranchListProps {
   isLoading: boolean;
   isError: boolean;
   negocioSlug?: string;
+  updatingBranchId?: string | null;
   canWriteBranches?: boolean;
   onRetry: () => void;
   onCreateFirst: () => void;
+  onEdit?: (sucursal: SucursalWithPersonal) => void;
+  onToggleActiva?: (sucursal: SucursalWithPersonal) => void;
   onDelete: (sucursal: SucursalWithPersonal) => void;
 }
 
@@ -30,9 +27,12 @@ export function SucursalesBranchList({
   isLoading,
   isError,
   negocioSlug,
+  updatingBranchId = null,
   canWriteBranches = true,
   onRetry,
   onCreateFirst,
+  onEdit,
+  onToggleActiva,
   onDelete,
 }: SucursalesBranchListProps) {
   return (
@@ -80,6 +80,9 @@ export function SucursalesBranchList({
                       sucursal={suc}
                       negocioSlug={negocioSlug}
                       canWrite={canWriteBranches}
+                      isUpdating={updatingBranchId === suc.id}
+                      onEdit={onEdit}
+                      onToggleActiva={onToggleActiva}
                       onDelete={onDelete}
                     />
                   ))}
@@ -89,48 +92,18 @@ export function SucursalesBranchList({
           </div>
 
           <div className="block sm:hidden space-y-4">
-            {sucursales.map((suc) =>
-              canWriteBranches ? (
-                <SucursalesBranchCard key={suc.id} sucursal={suc} negocioSlug={negocioSlug} onDelete={onDelete} />
-              ) : (
-                <div key={suc.id} className="p-4 sm:p-5 rounded-2xl bg-surface border border-border shadow-xs space-y-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-grape-soft text-grape flex items-center justify-center shrink-0">
-                        <Store className="w-4 h-4" strokeWidth={1.75} />
-                      </div>
-                      <h3 className="font-bricolage font-bold text-base text-text-primary leading-tight">{suc.nombre}</h3>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                      {suc.es_matriz && <Badge variant="neutral" size="sm" dot={false}>MATRIZ</Badge>}
-                      <Badge variant={suc.activa ? "success" : "neutral"} size="sm" dot>{suc.activa ? "ACTIVA" : "INACTIVA"}</Badge>
-                    </div>
-                  </div>
-                  <div className="space-y-2 pt-1 border-t border-border/60 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-text-muted font-medium">Dirección:</span>
-                      <span className="font-mono text-text-secondary text-right">{formatSucursalLocation(suc)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-text-muted font-medium">Teléfono:</span>
-                      <span className="font-mono text-text-primary font-semibold">{suc.telefono}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-text-muted font-medium">Equipo:</span>
-                      <span className="text-text-secondary">{getSucursalPersonalCount(suc)} Profesionales</span>
-                    </div>
-                  </div>
-                  {negocioSlug && (
-                    <div className="pt-2 border-t border-border flex items-center justify-between">
-                      <Link href={`/reserva/${negocioSlug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-grape hover:underline font-semibold text-xs" aria-label={`Ver portal público de reservas para ${suc.nombre}`}>
-                        <span>Portal público</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              ),
-            )}
+            {sucursales.map((suc) => (
+              <SucursalesBranchCard
+                key={suc.id}
+                sucursal={suc}
+                negocioSlug={negocioSlug}
+                canWrite={canWriteBranches}
+                isUpdating={updatingBranchId === suc.id}
+                onEdit={onEdit}
+                onToggleActiva={onToggleActiva}
+                onDelete={onDelete}
+              />
+            ))}
           </div>
         </div>
       )}

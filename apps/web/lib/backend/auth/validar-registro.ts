@@ -139,8 +139,8 @@ export function validarPayloadRegistro(
     );
   }
 
-  const termsUrl = process.env.NEXT_PUBLIC_TERMS_URL || "/terminos";
-  const privacyUrl = process.env.NEXT_PUBLIC_PRIVACY_URL || "/privacidad";
+  const termsUrl = process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terminos";
+  const privacyUrl = process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacidad";
   const termsVersion = process.env.NEXT_PUBLIC_TERMS_VERSION || "v1";
   const privacyVersion = process.env.NEXT_PUBLIC_PRIVACY_VERSION || "v1";
   if (!isLegalUrl(termsUrl) || !isLegalUrl(privacyUrl)) {

@@ -20,7 +20,7 @@ export function MobileNavigation({
   onMenuToggle,
   onNewAppointment,
 }: MobileNavigationProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
 
   const handleNewAppointment = () => {
     if (onNewAppointment) {
@@ -32,30 +32,10 @@ export function MobileNavigation({
   };
 
   const navItems = [
-    {
-      name: "Inicio",
-      href: "/dashboard",
-      icon: LayoutDashboard,
-      isActive: pathname === "/dashboard",
-    },
-    {
-      name: "Calendario",
-      href: "/agendas",
-      icon: Calendar,
-      isActive: pathname.startsWith("/agendas"),
-    },
-    {
-      name: "Pagos",
-      href: "/pagos",
-      icon: CreditCard,
-      isActive: pathname.startsWith("/pagos"),
-    },
-    {
-      name: "Reportes",
-      href: "/reportes",
-      icon: BarChart3,
-      isActive: pathname.startsWith("/reportes"),
-    },
+    { name: "Inicio", href: "/dashboard", icon: LayoutDashboard, isActive: pathname === "/dashboard", disabled: false },
+    { name: "Calendario", href: "/agendas", icon: Calendar, isActive: pathname.startsWith("/agendas"), disabled: false },
+    { name: "Pagos", href: "/pagos", icon: CreditCard, isActive: false, disabled: true, badge: "Pronto" },
+    { name: "Reportes", href: "/reportes", icon: BarChart3, isActive: false, disabled: true, badge: "Pronto" },
   ];
 
   return (
@@ -78,6 +58,25 @@ export function MobileNavigation({
       >
         {navItems.map((item) => {
           const Icon = item.icon;
+          if (item.disabled) {
+            return (
+              <div
+                key={item.href}
+                data-href={item.href}
+                aria-disabled="true"
+                aria-label={`${item.name} (${item.badge})`}
+                className="flex flex-col items-center justify-center flex-1 py-1 h-full text-text-muted/60 font-medium opacity-60 cursor-not-allowed select-none"
+              >
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+                <span className="text-[11px] leading-tight mt-0.5 truncate">
+                  {item.name}
+                </span>
+                <span className="text-[9px] font-mono leading-none">
+                  {item.badge}
+                </span>
+              </div>
+            );
+          }
           return (
             <Link
               key={item.href}

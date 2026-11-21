@@ -4,12 +4,8 @@ import { useState } from "react";
 import { useAuthMe, useSucursales, useServicios } from "@/lib/hooks";
 import { useSucursalesMutations } from "@/lib/hooks/use-sucursales-mutations";
 import {
-  SucursalesHeader,
-  SucursalesTabs,
-  SucursalesBranchList,
-  SucursalesServiceCatalog,
-  SucursalesModals,
-  type SucursalesTab,
+  SucursalesHeader, SucursalesTabs, SucursalesBranchList,
+  SucursalesServiceCatalog, SucursalesModals, type SucursalesTab,
 } from "@/components/negocio/sucursales";
 import type { SucursalWithPersonal } from "@/lib/utils/sucursales-formatters";
 import type { Servicio } from "@/lib/types";
@@ -18,6 +14,8 @@ export default function SucursalesPage() {
   const [activeTab, setActiveTab] = useState<SucursalesTab>("sucursales");
   const [modalSucursalOpen, setModalSucursalOpen] = useState(false);
   const [modalServicioOpen, setModalServicioOpen] = useState(false);
+  const [sucursalToEdit, setSucursalToEdit] = useState<SucursalWithPersonal | null>(null);
+  const [servicioToEdit, setServicioToEdit] = useState<Servicio | null>(null);
 
   const { data: auth } = useAuthMe();
   const capabilities = auth?.access?.capabilities;
@@ -28,8 +26,10 @@ export default function SucursalesPage() {
   const { data: sucursalesData, isLoading: loadingSucursales, isError: errorSucursales, refetch: refetchSucursales } = useSucursales();
   const { data: serviciosData, isLoading: loadingServicios, isError: errorServicios, refetch: refetchServicios } = useServicios();
 
-  const { updatingServiceId, dialogProps, handleToggleServicioActivo, handleDeleteSucursal, handleDeleteServicio } =
-    useSucursalesMutations({ refetchSucursales, refetchServicios });
+  const {
+    updatingBranchId, updatingServiceId, dialogProps,
+    handleToggleSucursalActiva, handleToggleServicioActivo, handleDeleteSucursal, handleDeleteServicio,
+  } = useSucursalesMutations({ refetchSucursales, refetchServicios });
 
   const sucursales: SucursalWithPersonal[] = sucursalesData?.sucursales ?? [];
   const servicios: Servicio[] = serviciosData?.servicios ?? [];
@@ -40,46 +40,40 @@ export default function SucursalesPage() {
         activeTab={activeTab}
         canWriteBranches={canWriteBranches}
         canWriteServices={canWriteServices}
-        onOpenModalSucursal={() => setModalSucursalOpen(true)}
-        onOpenModalServicio={() => setModalServicioOpen(true)}
+        onOpenModalSucursal={() => { setSucursalToEdit(null); setModalSucursalOpen(true); }}
+        onOpenModalServicio={() => { setServicioToEdit(null); setModalServicioOpen(true); }}
       />
       <SucursalesTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        sucursalesCount={sucursales.length}
-        serviciosCount={servicios.length}
-        loadingSucursales={loadingSucursales}
-        loadingServicios={loadingServicios}
+        activeTab={activeTab} onTabChange={setActiveTab}
+        sucursalesCount={sucursales.length} serviciosCount={servicios.length}
+        loadingSucursales={loadingSucursales} loadingServicios={loadingServicios}
       />
       {activeTab === "sucursales" ? (
         <SucursalesBranchList
-          sucursales={sucursales}
-          isLoading={loadingSucursales}
-          isError={errorSucursales}
-          negocioSlug={auth?.negocio?.slug}
-          canWriteBranches={canWriteBranches}
-          onRetry={() => refetchSucursales()}
-          onCreateFirst={() => setModalSucursalOpen(true)}
-          onDelete={handleDeleteSucursal}
+          sucursales={sucursales} isLoading={loadingSucursales} isError={errorSucursales}
+          negocioSlug={auth?.negocio?.slug} updatingBranchId={updatingBranchId}
+          canWriteBranches={canWriteBranches} onRetry={() => refetchSucursales()}
+          onCreateFirst={() => { setSucursalToEdit(null); setModalSucursalOpen(true); }}
+          onEdit={(suc) => { setSucursalToEdit(suc); setModalSucursalOpen(true); }}
+          onToggleActiva={handleToggleSucursalActiva} onDelete={handleDeleteSucursal}
         />
       ) : (
         <SucursalesServiceCatalog
-          servicios={servicios}
-          isLoading={loadingServicios}
-          isError={errorServicios}
-          updatingServiceId={updatingServiceId}
-          canWriteServices={canWriteServices}
+          servicios={servicios} isLoading={loadingServicios} isError={errorServicios}
+          updatingServiceId={updatingServiceId} canWriteServices={canWriteServices}
           onRetry={() => refetchServicios()}
-          onCreateFirst={() => setModalServicioOpen(true)}
-          onToggleActivo={handleToggleServicioActivo}
-          onDelete={handleDeleteServicio}
+          onCreateFirst={() => { setServicioToEdit(null); setModalServicioOpen(true); }}
+          onEdit={(serv) => { setServicioToEdit(serv); setModalServicioOpen(true); }}
+          onToggleActivo={handleToggleServicioActivo} onDelete={handleDeleteServicio}
         />
       )}
       <SucursalesModals
         modalSucursalOpen={modalSucursalOpen && canWriteBranches}
-        onCloseModalSucursal={() => setModalSucursalOpen(false)}
+        onCloseModalSucursal={() => { setModalSucursalOpen(false); setSucursalToEdit(null); }}
+        sucursalToEdit={sucursalToEdit}
         modalServicioOpen={modalServicioOpen && canWriteServices}
-        onCloseModalServicio={() => setModalServicioOpen(false)}
+        onCloseModalServicio={() => { setModalServicioOpen(false); setServicioToEdit(null); }}
+        servicioToEdit={servicioToEdit}
         dialogProps={dialogProps}
       />
     </div>

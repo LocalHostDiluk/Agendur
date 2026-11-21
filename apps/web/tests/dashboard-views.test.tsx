@@ -268,6 +268,37 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
       );
       expect(html).toContain("SUSCRIPCIÓN AGENDUR");
       expect(html).toContain("Mejorar plan o gestionar");
+      expect(html).toContain('href="/configuracion?tab=suscripcion"');
+    });
+
+    it("redirige los accesos de facturación a /configuracion?tab=suscripcion y retira promesas 'en tiempo real' de citas", () => {
+      const htmlWithCitas = renderWithClient(React.createElement(DashboardPage), {
+        auth: activeOwner,
+        branches: activeBranches,
+        config: activeConfig,
+        subscription: activeSubscription,
+        citas: activeCitas,
+      });
+
+      expect(htmlWithCitas).toMatch(
+        /href="\/configuracion\?tab=suscripcion"[^>]*>(?:(?!<\/a>)[\s\S])*?Mejorar plan o gestionar/
+      );
+      expect(htmlWithCitas).toContain(
+        "Listado de reservaciones recientes y próximas de clientes"
+      );
+      expect(htmlWithCitas).not.toContain("en tiempo real");
+
+      const htmlSinIngresos = renderWithClient(React.createElement(DashboardPage), {
+        auth: activeOwner,
+        branches: activeBranches,
+        config: activeConfig,
+        subscription: activeSubscription,
+        citas: { citas: [] },
+      });
+
+      expect(htmlSinIngresos).toMatch(
+        /href="\/configuracion\?tab=suscripcion"[^>]*>(?:(?!<\/a>)[\s\S])*?Ver Pagos y Facturación/
+      );
     });
   });
 

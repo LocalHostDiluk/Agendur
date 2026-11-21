@@ -1,22 +1,52 @@
 import { describe, it, expect, spyOn, beforeEach, afterEach } from "bun:test";
 import { NextRequest } from "next/server";
-import { GET as getCitasHandler, PATCH as patchCitasHandler } from "@/app/api/negocio/citas/route";
+import {
+  GET as getCitasHandler,
+  POST as postCitasHandler,
+  PATCH as patchCitasHandler,
+} from "@/app/api/negocio/citas/route";
 import * as supabaseServer from "@/lib/supabase/server";
 import * as negocioAccess from "@/lib/auth/negocio-access";
 import * as supabaseAdmin from "@/lib/supabase/admin";
 import * as guards from "@/lib/payments/guards";
+import * as crearReservaModule from "@/lib/backend/reservas/crear-reserva";
+import type { Cita } from "@/lib/types";
 
-describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () => {
+describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas", () => {
   let accessSpy: ReturnType<typeof spyOn>;
   let createClientSpy: ReturnType<typeof spyOn>;
   let createAdminClientSpy: ReturnType<typeof spyOn>;
   let assertSubSpy: ReturnType<typeof spyOn>;
+  let crearReservaSpy: ReturnType<typeof spyOn>;
 
   // Estado configurable del mock
   let mockUser: { id: string; email: string } | null = { id: "user-123", email: "owner@test.com" };
   let mockAuthError: Error | null = null;
   let mockNegocio: { id: string } | null = { id: "neg-456" };
   let mockNegocioError: Error | null = null;
+  let mockRole: negocioAccess.NegocioRole = "owner";
+  let mockAccessSucursalId: string | null = null;
+  let mockAccessSucursalIds: string[] | undefined = undefined;
+  let mockAccessProfesionalId: string | null = null;
+  let mockAccessProfesionalIds: string[] | undefined = undefined;
+  let mockSucursalRow: { id: string; negocio_id: string } | null = { id: "suc-1", negocio_id: "neg-456" };
+  let mockSucursalError: { message: string; code?: string } | Error | null = null;
+  const mockCreatedCita: Cita = {
+    id: "cita-nueva",
+    negocio_id: "neg-456",
+    sucursal_id: "suc-1",
+    servicio_id: "serv-1",
+    profesional_id: "prof-1",
+    cliente_nombre: "Ana",
+    cliente_apellido: "Ruiz",
+    cliente_telefono: "+525512345678",
+    cliente_email: "ana@test.com",
+    fecha: "2026-09-20",
+    hora_inicio: "10:00:00",
+    hora_fin: "10:30:00",
+    estado: "pendiente_pago",
+    precio_total: 250,
+  };
 
   // Mock citas
   let mockCitasData: unknown = [
@@ -63,6 +93,11 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
 
     eq(column: string, value: unknown) {
       this.filters.push({ type: "eq", column, value });
+      return this;
+    }
+
+    in(column: string, value: unknown) {
+      this.filters.push({ type: "in", column, value });
       return this;
     }
 
@@ -114,11 +149,31 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
   let lastQueryBuilder: MockQueryBuilder;
 
   beforeEach(() => {
-    accessSpy = spyOn(negocioAccess, "requireNegocioAccess").mockImplementation(async () => {
+    mockRole = "owner";
+    mockAccessSucursalId = null;
+    mockAccessSucursalIds = undefined;
+    mockAccessProfesionalId = null;
+    mockAccessProfesionalIds = undefined;
+    mockSucursalRow = { id: "suc-1", negocio_id: "neg-456" };
+    mockSucursalError = null;
+
+    accessSpy = spyOn(negocioAccess, "requireNegocioAccess").mockImplementation(async (capability) => {
       if (!mockUser || mockAuthError) throw new negocioAccess.NegocioAccessError(401, "AUTH_REQUIRED", "No autorizado.");
       if (mockNegocioError) throw new negocioAccess.NegocioAccessError(503, "ACCESS_LOOKUP_FAILED", "Acceso no disponible.");
       if (!mockNegocio) throw new negocioAccess.NegocioAccessError(403, "BUSINESS_ACCESS_DENIED", "Esta cuenta no tiene acceso activo al negocio.");
-      return { user: mockUser, negocioId: mockNegocio.id, role: "owner", sucursalId: null, profesionalId: null };
+      const access: negocioAccess.NegocioAccess = {
+        user: mockUser,
+        negocioId: mockNegocio.id,
+        role: mockRole,
+        sucursalId: mockAccessSucursalId,
+        profesionalId: mockAccessProfesionalId,
+        ...(mockAccessSucursalIds ? { sucursalIds: mockAccessSucursalIds } : {}),
+        ...(mockAccessProfesionalIds ? { profesionalIds: mockAccessProfesionalIds } : {}),
+      };
+      if (!negocioAccess.hasCapability(access, capability)) {
+        throw new negocioAccess.NegocioAccessError(403, "BUSINESS_ACCESS_DENIED", "No tienes permiso para realizar esta operación.");
+      }
+      return access;
     });
     mockUser = { id: "user-123", email: "owner@test.com" };
     mockAuthError = null;
@@ -164,6 +219,18 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
               }),
             };
           }
+          if (table === "sucursales") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: mockSucursalRow,
+                    error: mockSucursalError,
+                  }),
+                }),
+              }),
+            };
+          }
           if (table === "citas") {
             lastQueryBuilder = new MockQueryBuilder();
             return lastQueryBuilder;
@@ -172,6 +239,8 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
         },
       } as unknown as ReturnType<typeof supabaseAdmin.createAdminClient>;
     });
+
+    crearReservaSpy = spyOn(crearReservaModule, "crearReservaCita").mockResolvedValue(mockCreatedCita);
 
     assertSubSpy = spyOn(guards, "assertActiveSubscription").mockResolvedValue({
       id: "sub-1",
@@ -195,6 +264,7 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
     createClientSpy.mockRestore();
     createAdminClientSpy.mockRestore();
     assertSubSpy.mockRestore();
+    crearReservaSpy.mockRestore();
   });
 
   describe("GET /api/negocio/citas", () => {
@@ -328,6 +398,47 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
       expect(res.status).toBe(500);
       expect(json.success).toBe(false);
       expect(json.error).toBeDefined();
+    });
+
+    it("debería filtrar automáticamente por access.sucursalId para receptionist y devolver 403 si solicita otra sede", async () => {
+      mockRole = "receptionist";
+      mockAccessSucursalId = "suc-1";
+
+      const resOk = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas"));
+      expect(resOk.status).toBe(200);
+      expect(
+        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "sucursal_id")?.value,
+      ).toBe("suc-1");
+
+      const resDenied = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas?sucursalId=suc-2"));
+      const jsonDenied = await resDenied.json();
+      expect(resDenied.status).toBe(403);
+      expect(jsonDenied.code).toBe("BUSINESS_ACCESS_DENIED");
+    });
+
+    it("debería filtrar automáticamente por access.profesionalId / profesionalIds para professional y bloquear otra sede", async () => {
+      mockRole = "professional";
+      mockAccessSucursalId = "suc-1";
+      mockAccessSucursalIds = ["suc-1"];
+      mockAccessProfesionalId = "prof-1";
+      mockAccessProfesionalIds = ["prof-1"];
+
+      const resIn = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas"));
+      expect(resIn.status).toBe(200);
+      expect(
+        lastQueryBuilder.filters.find((f) => f.type === "in" && f.column === "profesional_id")?.value,
+      ).toEqual(["prof-1"]);
+
+      mockAccessProfesionalIds = undefined;
+      const resEq = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas"));
+      expect(resEq.status).toBe(200);
+      expect(
+        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "profesional_id")?.value,
+      ).toBe("prof-1");
+
+      const resDenied = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas?sucursalId=suc-2"));
+      expect(resDenied.status).toBe(403);
+      expect((await resDenied.json()).code).toBe("BUSINESS_ACCESS_DENIED");
     });
   });
 
@@ -648,6 +759,202 @@ describe("Endpoints de Citas de Negocio - GET y PATCH /api/negocio/citas", () =>
 
       expect(res.status).toBe(500);
       expect(json.success).toBe(false);
+    });
+
+    it("debería restringir PATCH por access.sucursalId para receptionist y rechazar 403 para professional", async () => {
+      mockRole = "receptionist";
+      mockAccessSucursalId = "suc-1";
+      mockExistingCita = { id: "cita-1", estado: "confirmada" };
+      mockCitasData = { id: "cita-1", negocio_id: "neg-456", sucursal_id: "suc-1", estado: "completada" };
+
+      const resRecOk = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1", nuevoEstado: "completada" }),
+      }));
+      expect(resRecOk.status).toBe(200);
+      expect(
+        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "sucursal_id")?.value,
+      ).toBe("suc-1");
+
+      mockExistingCita = null;
+      const resRecOtherBranch = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-otra-sede", nuevoEstado: "completada" }),
+      }));
+      expect(resRecOtherBranch.status).toBe(404);
+
+      mockRole = "professional";
+      mockAccessProfesionalId = "prof-1";
+      const resProfDenied = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ citaId: "cita-1", nuevoEstado: "completada" }),
+      }));
+      expect(resProfDenied.status).toBe(403);
+      expect((await resProfDenied.json()).code).toBe("BUSINESS_ACCESS_DENIED");
+    });
+  });
+
+  describe("POST /api/negocio/citas", () => {
+    const validPayload = {
+      sucursalId: "suc-1",
+      servicioId: "serv-1",
+      profesionalId: "prof-1",
+      fecha: "2026-09-20",
+      hora: "10:00",
+      clienteNombre: "Ana",
+      clienteApellido: "Ruiz",
+      clientePhone: "52 55-1234-5678",
+      clienteEmail: "ana@test.com",
+      notasCliente: "Prefiere corte con tijera",
+    };
+
+    const postReq = (body: unknown) =>
+      new NextRequest("http://localhost:3000/api/negocio/citas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+
+    it("debería retornar 401 si no existe sesión activa", async () => {
+      mockUser = null;
+      const res = await postCitasHandler(postReq(validPayload));
+      expect(res.status).toBe(401);
+      expect((await res.json()).code).toBe("AUTH_REQUIRED");
+    });
+
+    it("debería retornar 403 si professional intenta crear cita sin appointments:write", async () => {
+      mockRole = "professional";
+      mockAccessSucursalId = "suc-1";
+      mockAccessProfesionalId = "prof-1";
+      const res = await postCitasHandler(postReq(validPayload));
+      expect(res.status).toBe(403);
+      expect((await res.json()).code).toBe("BUSINESS_ACCESS_DENIED");
+      expect(crearReservaSpy).not.toHaveBeenCalled();
+    });
+
+    it("debería retornar 403 si receptionist o acceso restringido por sucursalIds intenta agendar en otra sucursal", async () => {
+      mockRole = "receptionist";
+      mockAccessSucursalId = "suc-1";
+      const res = await postCitasHandler(postReq({ ...validPayload, sucursalId: "suc-2" }));
+      expect(res.status).toBe(403);
+      expect((await res.json()).code).toBe("BUSINESS_ACCESS_DENIED");
+      expect(crearReservaSpy).not.toHaveBeenCalled();
+
+      mockRole = "manager";
+      mockAccessSucursalId = null;
+      mockAccessSucursalIds = ["suc-1"];
+      const resMulti = await postCitasHandler(postReq({ ...validPayload, sucursalId: "suc-2" }));
+      expect(resMulti.status).toBe(403);
+      expect((await resMulti.json()).code).toBe("BUSINESS_ACCESS_DENIED");
+    });
+
+    it("debería validar pertenencia de la sucursal a access.negocioId (404 / 403)", async () => {
+      mockSucursalRow = null;
+      const resMissing = await postCitasHandler(postReq(validPayload));
+      expect(resMissing.status).toBe(404);
+
+      mockSucursalRow = { id: "suc-1", negocio_id: "neg-ajeno" };
+      const resForeign = await postCitasHandler(postReq(validPayload));
+      expect(resForeign.status).toBe(403);
+      expect((await resForeign.json()).code).toBe("BUSINESS_ACCESS_DENIED");
+    });
+
+    it("debería retornar 400 ante payload inválido o campos faltantes", async () => {
+      const resInvalidJson = await postCitasHandler(postReq("{json-roto"));
+      expect(resInvalidJson.status).toBe(400);
+
+      const resMissing = await postCitasHandler(postReq({ sucursalId: "suc-1" }));
+      expect(resMissing.status).toBe(400);
+      expect((await resMissing.json()).code).toBe("MISSING_REQUIRED_FIELDS");
+
+      const resBadDate = await postCitasHandler(postReq({ ...validPayload, fecha: "2026-02-31" }));
+      expect(resBadDate.status).toBe(400);
+      expect((await resBadDate.json()).code).toBe("INVALID_DATE_FORMAT");
+
+      const resBadTime = await postCitasHandler(postReq({ ...validPayload, hora: "25:99" }));
+      expect(resBadTime.status).toBe(400);
+      expect((await resBadTime.json()).code).toBe("INVALID_TIME_FORMAT");
+
+      const resBadPhone = await postCitasHandler(postReq({ ...validPayload, clientePhone: "abc" }));
+      expect(resBadPhone.status).toBe(400);
+      expect((await resBadPhone.json()).code).toBe("INVALID_BOOKING_DATA");
+
+      const resBadEmail = await postCitasHandler(postReq({ ...validPayload, clienteEmail: "invalido" }));
+      expect(resBadEmail.status).toBe(400);
+      expect((await resBadEmail.json()).code).toBe("INVALID_BOOKING_DATA");
+    });
+
+    it("debería traducir 409 SLOT_UNAVAILABLE y errores 400 de crearReservaCita", async () => {
+      crearReservaSpy.mockRejectedValueOnce(
+        Object.assign(new Error("El horario seleccionado ya no está disponible."), {
+          status: 409,
+          code: "SLOT_UNAVAILABLE",
+        }),
+      );
+      const resConflict = await postCitasHandler(postReq(validPayload));
+      const jsonConflict = await resConflict.json();
+      expect(resConflict.status).toBe(409);
+      expect(jsonConflict.code).toBe("SLOT_UNAVAILABLE");
+
+      crearReservaSpy.mockRejectedValueOnce(
+        Object.assign(new Error("La fecha y hora de la cita deben ser futuras."), {
+          status: 400,
+          code: "PAST_BOOKING_DATE",
+        }),
+      );
+      const resPast = await postCitasHandler(postReq(validPayload));
+      expect(resPast.status).toBe(400);
+      expect((await resPast.json()).code).toBe("PAST_BOOKING_DATE");
+    });
+
+    it("debería crear cita manual con 201 normalizando teléfono y consentimientos para owner y receptionist", async () => {
+      const resOwner = await postCitasHandler(postReq(validPayload));
+      const jsonOwner = await resOwner.json();
+      expect(resOwner.status).toBe(201);
+      expect(jsonOwner.success).toBe(true);
+      expect(jsonOwner.ok).toBe(true);
+      expect(jsonOwner.cita.id).toBe("cita-nueva");
+      expect(crearReservaSpy).toHaveBeenCalledWith({
+        sucursalId: "suc-1",
+        servicioId: "serv-1",
+        profesionalId: "prof-1",
+        fecha: "2026-09-20",
+        hora: "10:00",
+        clienteNombre: "Ana",
+        clienteApellido: "Ruiz",
+        clientePhone: "+525512345678",
+        clienteEmail: "ana@test.com",
+        notasCliente: "Prefiere corte con tijera",
+        aceptaPrivacidad: true,
+        aceptaPoliticaCancelacion: true,
+      });
+
+      mockRole = "receptionist";
+      mockAccessSucursalId = "suc-1";
+      const resRec = await postCitasHandler(postReq({
+        ...validPayload,
+        clientePhone: "",
+        clienteEmail: "ana@test.com",
+        notasCliente: "  ",
+      }));
+      expect(resRec.status).toBe(201);
+      expect(crearReservaSpy).toHaveBeenLastCalledWith({
+        sucursalId: "suc-1",
+        servicioId: "serv-1",
+        profesionalId: "prof-1",
+        fecha: "2026-09-20",
+        hora: "10:00",
+        clienteNombre: "Ana",
+        clienteApellido: "Ruiz",
+        clientePhone: null,
+        clienteEmail: "ana@test.com",
+        notasCliente: null,
+        aceptaPrivacidad: true,
+        aceptaPoliticaCancelacion: true,
+      });
     });
   });
 });

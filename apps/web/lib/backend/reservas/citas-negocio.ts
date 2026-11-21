@@ -3,7 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { apiError } from "@/lib/utils/api-error";
 import { isCalendarDate } from "@/lib/utils/business-date";
-import type { EstadoCita } from "@/lib/types";
+import type { Cita, EstadoCita } from "@/lib/types";
+import { crearReservaCita, type CrearReservaInput } from "./crear-reserva";
 
 const ESTADOS_CITA: readonly EstadoCita[] = [
   "pendiente_pago", "confirmada", "completada", "cancelada", "no_asistio",
@@ -40,15 +41,21 @@ export function citaConContratoLegacy({ cliente, ...cita }: CitaApiRow) {
   };
 }
 
+function assertBranchScope(access: NegocioAccess, sucursalId: string | null): NextResponse | null {
+  const branches = access.sucursalIds ?? (access.sucursalId ? [access.sucursalId] : null);
+  if (branches && sucursalId && !branches.includes(sucursalId)) {
+    return apiError("No tienes acceso a esa sucursal.", undefined, { status: 403, code: "BUSINESS_ACCESS_DENIED" });
+  }
+  return null;
+}
+
 export async function consultarCitasNegocio(
   access: NegocioAccess,
   params: ConsultarCitasParams,
 ): Promise<{ citas: Array<ReturnType<typeof citaConContratoLegacy>> } | NextResponse> {
   const { sucursalId, fechaInicio, fechaFin, estado } = params;
-  const branches = access.sucursalIds ?? (access.sucursalId ? [access.sucursalId] : null);
-  if (branches && sucursalId && !branches.includes(sucursalId)) {
-    return apiError("No tienes acceso a esa sucursal.", undefined, { status: 403, code: "BUSINESS_ACCESS_DENIED" });
-  }
+  const scopeError = assertBranchScope(access, sucursalId);
+  if (scopeError) return scopeError;
   if (estado && !ESTADOS_CITA.includes(estado as EstadoCita)) {
     return apiError("Estado de cita inválido.", undefined, { status: 400, code: "INVALID_ESTADO" });
   }
@@ -138,7 +145,8 @@ export async function actualizarEstadoCitaNegocio(
 
   const admin = createAdminClient();
   let existingQuery = admin.from("citas").select("id, estado").eq("id", citaId).eq("negocio_id", access.negocioId);
-  if (access.sucursalId) existingQuery = existingQuery.eq("sucursal_id", access.sucursalId);
+  if (access.sucursalIds) existingQuery = existingQuery.in("sucursal_id", access.sucursalIds);
+  else if (access.sucursalId) existingQuery = existingQuery.eq("sucursal_id", access.sucursalId);
   const { data: foundCita, error: citaError } = await existingQuery.maybeSingle();
 
   if (citaError || !foundCita) {
@@ -157,21 +165,81 @@ export async function actualizarEstadoCitaNegocio(
   };
 
   let updateQuery = admin.from("citas").update(updateFields).eq("id", citaId).eq("negocio_id", access.negocioId);
-  if (access.sucursalId) updateQuery = updateQuery.eq("sucursal_id", access.sucursalId);
+  if (access.sucursalIds) updateQuery = updateQuery.in("sucursal_id", access.sucursalIds);
+  else if (access.sucursalId) updateQuery = updateQuery.eq("sucursal_id", access.sucursalId);
   const { data: updatedCita, error: updateError } = await updateQuery.select(CITA_SELECT).single();
 
   if (updateError || !updatedCita) {
     if (updateError?.code === "23P01") {
-      return apiError(
-        "El horario de esta cita entra en conflicto con otra reservación activa.",
-        undefined,
-        { status: 409, code: "SLOT_UNAVAILABLE" },
-      );
+      return apiError("El horario de esta cita entra en conflicto con otra reservación activa.", undefined, { status: 409, code: "SLOT_UNAVAILABLE" });
     }
-    return apiError(updateError, "Error al actualizar el estado de la cita.", {
-      extra: { route: "PATCH /api/negocio/citas", citaId },
-    });
+    return apiError(updateError, "Error al actualizar el estado de la cita.", { extra: { route: "PATCH /api/negocio/citas", citaId } });
   }
 
   return { cita: citaConContratoLegacy(updatedCita as CitaApiRow) };
+}
+
+const badInput = (msg: string, code = "INVALID_BOOKING_DATA") => apiError(msg, undefined, { status: 400, code });
+
+function parseCreateCitaInput(body: unknown): CrearReservaInput | NextResponse {
+  const p = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  if (!p) return badInput("Datos de reserva inválidos.");
+  const reqKeys = ["sucursalId", "servicioId", "profesionalId", "fecha", "hora", "clienteNombre", "clienteApellido"] as const;
+  if (reqKeys.some((k) => typeof p[k] !== "string" || !(p[k] as string).trim())) {
+    return badInput("Campos requeridos faltantes: sucursalId, servicioId, profesionalId, clienteNombre, clienteApellido, fecha, hora.", "MISSING_REQUIRED_FIELDS");
+  }
+  const clienteNombre = (p.clienteNombre as string).trim();
+  const clienteApellido = (p.clienteApellido as string).trim();
+  const hora = (p.hora as string).trim();
+  if (!isCalendarDate(p.fecha)) return badInput("La fecha debe ser válida y usar YYYY-MM-DD.", "INVALID_DATE_FORMAT");
+  if (!/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(hora)) return badInput("La hora debe ser válida y usar HH:MM.", "INVALID_TIME_FORMAT");
+  if (clienteNombre.length > 100 || clienteApellido.length > 100 ||
+      [p.clientePhone, p.clienteEmail, p.notasCliente].some((v) => v != null && typeof v !== "string")) {
+    return badInput("Datos de reserva inválidos.");
+  }
+  const rawPhone = typeof p.clientePhone === "string" ? p.clientePhone.trim() : "";
+  const digits = rawPhone.replace(/\D/g, "");
+  if (rawPhone && (!/^[+]?[0-9\s().-]+$/.test(rawPhone) || !/^[1-9]\d{7,14}$/.test(digits))) {
+    return badInput("Teléfono de cliente inválido.");
+  }
+  const rawEmail = typeof p.clienteEmail === "string" ? p.clienteEmail.trim() : "";
+  if (rawEmail && (rawEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail))) return badInput("Correo electrónico inválido.");
+  const rawNotas = typeof p.notasCliente === "string" ? p.notasCliente.trim() : "";
+  if (rawNotas.length > MAX_NOTAS_LENGTH) return badInput(`Las notas del cliente no pueden exceder ${MAX_NOTAS_LENGTH} caracteres.`);
+  return {
+    sucursalId: (p.sucursalId as string).trim(), servicioId: (p.servicioId as string).trim(), profesionalId: (p.profesionalId as string).trim(),
+    fecha: p.fecha, hora, clienteNombre, clienteApellido,
+    clientePhone: rawPhone ? `+${digits}` : null, clienteEmail: rawEmail || null, notasCliente: rawNotas || null,
+    aceptaPrivacidad: true, aceptaPoliticaCancelacion: true,
+  };
+}
+
+export async function crearCitaManualNegocio(
+  access: NegocioAccess,
+  body: unknown,
+): Promise<{ cita: Cita } | NextResponse> {
+  const input = parseCreateCitaInput(body);
+  if (input instanceof NextResponse) return input;
+  const scopeError = assertBranchScope(access, input.sucursalId);
+  if (scopeError) return scopeError;
+
+  const admin = createAdminClient();
+  const { data: sucursal, error: sucError } = await admin.from("sucursales").select("id, negocio_id").eq("id", input.sucursalId).maybeSingle();
+  if (sucError) {
+    if (sucError.code === "22P02") return apiError("Sucursal no encontrada.", undefined, { status: 404, code: "SUCURSAL_NOT_FOUND" });
+    return apiError(sucError, "Error al validar la sucursal.", { extra: { route: "POST /api/negocio/citas", sucursalId: input.sucursalId } });
+  }
+  if (!sucursal) return apiError("Sucursal no encontrada o no pertenece a este negocio.", undefined, { status: 404, code: "SUCURSAL_NOT_FOUND" });
+  if (sucursal.negocio_id !== access.negocioId) return apiError("No tienes acceso a esa sucursal.", undefined, { status: 403, code: "BUSINESS_ACCESS_DENIED" });
+
+  try {
+    return { cita: await crearReservaCita(input) };
+  } catch (error: unknown) {
+    const status = (error as { status?: number })?.status;
+    const code = (error as { code?: string })?.code;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      return apiError(error, "No se pudo registrar la cita manual.", { status, ...(code ? { code } : {}) });
+    }
+    return apiError(error, "Error al registrar la cita manual.", { extra: { route: "POST /api/negocio/citas", sucursalId: input.sucursalId } });
+  }
 }

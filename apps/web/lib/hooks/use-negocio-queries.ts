@@ -52,6 +52,29 @@ export function useServicios() {
   });
 }
 
+export interface PersonalMiembro {
+  id: string;
+  kind: "collaborator" | "professional";
+  usuarioId: string | null;
+  nombre: string;
+  apellido: string;
+  email: string;
+  telefono: string | null;
+  rol: "manager" | "receptionist" | "professional";
+  sucursalId: string | null;
+  activo: boolean;
+  servicioIds: string[];
+}
+
+export function usePersonal(enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["negocio", "personal"],
+    queryFn: () => apiFetch<{ personal: PersonalMiembro[] }>("/api/negocio/personal"),
+    staleTime: 30 * 1000,
+  });
+}
+
 export function useProfesionales(filtros?: { sucursalId?: string; activo?: boolean }) {
   return useQuery({
     queryKey: ["negocio", "profesionales", filtros],

@@ -74,8 +74,8 @@ export const ACTION_CONFIGS: Record<Exclude<ConfirmActionType, "custom">, Action
     title: (_target, locale) => (locale === "en" ? "Cancel this appointment?" : "¿Cancelar esta cita?"),
     description: (_target, locale) =>
       locale === "en"
-        ? "We'll let the client know via WhatsApp that their appointment was canceled."
-        : "Le avisaremos al cliente por WhatsApp que su cita fue cancelada.",
+        ? "The appointment will be canceled and the time slot will be released on the schedule."
+        : "La cita quedará cancelada y el horario se liberará en la agenda.",
     confirmText: (locale) => (locale === "en" ? "Yes, cancel it" : "Sí, cancelar cita"),
     cancelText: (locale) => (locale === "en" ? "Cancel" : "Cancelar"),
     confirmButtonVariant: "danger",

@@ -37,6 +37,13 @@ describe("Módulo de Reportes y Analítica (/reportes) — Tests de UI/UX", () =
     expect(html).toContain("Pendiente");
   });
 
+  it("debe renderizar el banner de vista previa simulada con PendingBadge", () => {
+    const html = renderWithClient(<ReportesPage />);
+
+    expect(html).toContain("Datos Simulados");
+    expect(html).toContain("Vista previa con datos simulados — Próximamente");
+  });
+
   it("debe renderizar el loading skeleton de reportes con réplicas de gráficas y KPIs", () => {
     const html = renderToStaticMarkup(<ReportesLoading />);
 

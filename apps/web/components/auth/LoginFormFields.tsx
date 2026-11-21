@@ -1,3 +1,5 @@
+"use client";
+
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +9,7 @@ export interface LoginFormFieldsProps {
   showPassword: boolean; setShowPassword: (val: boolean) => void;
   loading: boolean; onSubmit: (e: React.FormEvent) => void;
   emailError?: string; passwordError?: string;
+  onForgotPassword?: () => void; resetLoading?: boolean; resetMessage?: string;
 }
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape";
@@ -25,9 +28,10 @@ function renderError(id: string, message?: string) {
 export function LoginFormFields({
   email, setEmail, password, setPassword, showPassword, setShowPassword,
   loading, onSubmit, emailError, passwordError,
+  onForgotPassword, resetLoading, resetMessage,
 }: LoginFormFieldsProps) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
       <div className="space-y-1.5">
         <label htmlFor="login-email" className="block text-[12px] font-medium text-text-primary">
           Correo electrónico
@@ -38,7 +42,8 @@ export function LoginFormFields({
             id="login-email" name="email" type="email" inputMode="email"
             autoComplete="email" autoCorrect="off" autoCapitalize="none" spellCheck={false}
             value={email} onChange={(e) => setEmail(e.target.value)} required
-            aria-invalid={Boolean(emailError)} aria-describedby={emailError ? "login-email-error" : undefined}
+            aria-invalid={emailError ? true : undefined}
+            aria-describedby={emailError ? "login-email-error" : undefined}
             placeholder="tu@negocio.com"
             className={cn(INPUT_CLASS, "pr-3.5", emailError ? "border-danger" : "border-border")}
           />
@@ -51,16 +56,19 @@ export function LoginFormFields({
           <label htmlFor="login-password" className="block text-[12px] font-medium text-text-primary">
             Contraseña
           </label>
-          <span className="text-[12px] text-grape hover:underline cursor-pointer">
+          <button
+            type="button" onClick={onForgotPassword} disabled={resetLoading}
+            className={cn("text-[12px] text-grape hover:underline cursor-pointer disabled:opacity-50 rounded-xs", FOCUS_RING)}
+          >
             ¿Olvidaste tu contraseña?
-          </span>
+          </button>
         </div>
         <div className="relative">
           <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           <input
             id="login-password" name="password" type={showPassword ? "text" : "password"}
             autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
-            required aria-invalid={Boolean(passwordError)}
+            required aria-invalid={passwordError ? true : undefined}
             aria-describedby={passwordError ? "login-password-error" : undefined}
             placeholder="••••••••"
             className={cn(INPUT_CLASS, "pr-10", passwordError ? "border-danger" : "border-border")}
@@ -75,6 +83,12 @@ export function LoginFormFields({
         </div>
         {renderError("login-password-error", passwordError)}
       </div>
+
+      {resetMessage && (
+        <p role="status" className="text-[12px] text-text-secondary bg-surface-alt border border-border rounded-md p-2.5">
+          {resetMessage}
+        </p>
+      )}
 
       <button
         type="submit" disabled={loading}

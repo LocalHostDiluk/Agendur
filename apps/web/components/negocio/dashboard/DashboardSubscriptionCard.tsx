@@ -81,7 +81,7 @@ export function DashboardSubscriptionCard({
       </div>
 
       <div className="pt-1">
-        <Link href="/pagos" className="block w-full">
+        <Link href="/configuracion?tab=suscripcion" className="block w-full">
           <Button variant="primary" size="sm" className="w-full">
             <span>Mejorar plan o gestionar</span>
             <ArrowUpRight className="w-3.5 h-3.5" />

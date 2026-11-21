@@ -1,4 +1,4 @@
-import { Download, ShieldCheck } from "lucide-react";
+import { Clock, Download } from "lucide-react";
 import { Button, PendingBadge } from "@/components/ui";
 
 export function PagosHeaderBanner() {
@@ -50,8 +50,8 @@ export function PagosHeaderBanner() {
         </div>
 
         <div className="flex items-center gap-2 text-xs font-mono text-amber-700 dark:text-amber-300 bg-amber-500/10 px-3 py-1.5 rounded-lg shrink-0 border border-amber-500/20">
-          <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <span>Stripe Connect Activo</span>
+          <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+          <span>Vista previa con datos simulados — Próximamente</span>
         </div>
       </div>
     </>

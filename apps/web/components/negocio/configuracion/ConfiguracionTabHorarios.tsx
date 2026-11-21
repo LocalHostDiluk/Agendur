@@ -36,10 +36,13 @@ export function ConfiguracionTabHorarios({
     <>
       <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-border pb-3">
-          <h2 className="font-bricolage font-bold text-lg text-text-primary flex items-center gap-2">
-            <Percent className="w-5 h-5 text-grape" />
-            <span>Cobro de Anticipo / Depósito</span>
-          </h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-bricolage font-bold text-lg text-text-primary flex items-center gap-2">
+              <Percent className="w-5 h-5 text-grape" />
+              <span>Cobro de Anticipo / Depósito</span>
+            </h2>
+            <PendingBadge label="Próximamente" tooltip="Cobro de anticipos en línea mediante pasarela próximamente disponible" />
+          </div>
           <p className="text-xs text-text-secondary mt-0.5">
             Reduce el ausentismo exigiendo un porcentaje de pago previo al confirmar la cita.
           </p>
@@ -49,6 +52,7 @@ export function ConfiguracionTabHorarios({
           id="cobroAnticipo"
           checked={cobroAnticipo}
           onChange={setCobroAnticipo}
+          disabled={true}
           label="Exigir anticipo obligatorio en el portal público"
           description="Al activarlo, el cliente deberá pagar el anticipo en línea mediante pasarela bancaria para asegurar el turno."
         />
@@ -68,9 +72,10 @@ export function ConfiguracionTabHorarios({
               min={5}
               max={100}
               step={5}
+              disabled
               value={porcentajeAnticipo}
               onChange={(e) => setPorcentajeAnticipo(Number(e.target.value))}
-              className="w-full accent-grape cursor-pointer"
+              className="w-full accent-grape opacity-60 cursor-not-allowed"
             />
 
             <div className="flex items-center gap-2 pt-1 flex-wrap">
@@ -79,11 +84,10 @@ export function ConfiguracionTabHorarios({
                 <button
                   key={pct}
                   type="button"
+                  disabled
                   onClick={() => setPorcentajeAnticipo(pct)}
-                  className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-mono font-semibold transition-colors ${
-                    porcentajeAnticipo === pct
-                      ? "bg-grape text-white"
-                      : "bg-surface border border-border text-text-secondary hover:text-text-primary hover:bg-border/40"
+                  className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-mono font-semibold transition-colors opacity-60 cursor-not-allowed ${
+                    porcentajeAnticipo === pct ? "bg-grape text-white" : "bg-surface border border-border text-text-secondary"
                   }`}
                 >
                   {pct}%

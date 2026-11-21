@@ -5,17 +5,22 @@ export interface WhatsAppNotification {
 }
 
 /**
- * Stub de envío de notificaciones. Registra sólo el negocio destinatario:
- * el teléfono y el mensaje son PII del cliente y los logs son legibles por terceros.
+ * Servicio de notificaciones WhatsApp.
+ * Sin proveedor externo configurado en el MVP: no emite logs en consola ni
+ * simula entregas exitosas.
  */
 export async function enviarNotificacionWhatsApp(
   payload: WhatsAppNotification,
 ): Promise<{ enviado: boolean; idMensaje: string }> {
-  console.log(
-    `[WhatsApp Backend Service] Notificación encolada para ${payload.negocioNombre}`,
-  );
+  void payload;
+  if (!process.env.WHATSAPP_API_URL || !process.env.WHATSAPP_ACCESS_TOKEN) {
+    return {
+      enviado: false,
+      idMensaje: "",
+    };
+  }
   return {
-    enviado: true,
-    idMensaje: `wa_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    enviado: false,
+    idMensaje: "",
   };
 }

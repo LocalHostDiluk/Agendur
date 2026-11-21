@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
+import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -32,6 +33,9 @@ import { Footer } from "@/components/landing/Footer";
 import { landingCopy } from "@/lib/landing-i18n";
 import { CalendarRange } from "lucide-react";
 import LandingPage from "@/app/(landing)/page";
+import TermsPage, { metadata as termsMetadata } from "@/app/(landing)/legal/terminos/page";
+import PrivacyPage, { metadata as privacyMetadata } from "@/app/(landing)/legal/privacidad/page";
+import { validarPayloadRegistro } from "@/lib/backend/auth/validar-registro";
 
 // Helper to wrap with ThemeProvider & LandingLanguageProvider
 function renderWithTheme(component: React.ReactElement) {
@@ -247,6 +251,97 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       expect(posPricing).toBeGreaterThan(posProof);
       expect(posFaq).toBeGreaterThan(posPricing);
       expect(posFooter).toBeGreaterThan(posFaq);
+    });
+  });
+
+  describe("10. Documentos Legales (/legal/terminos y /legal/privacidad) y validarPayloadRegistro", () => {
+    it("renderiza /legal/terminos sin marcadores pendientes ni funciones no activas e indexable", () => {
+      const html = renderWithTheme(React.createElement(TermsPage));
+      expect(html).toContain("Versión Vigente v1.0 · Septiembre 2026");
+      expect(html).toContain(
+        "Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.",
+      );
+      expect(html).toContain("Ciudad de México");
+      expect(html).toContain("99.5%");
+      expect(html).toContain("tres (3) meses");
+      expect(html).toContain("soporte@agendur.app");
+      expect(html).not.toContain("Por completar:");
+      expect(html).not.toContain("Versión Preliminar");
+      expect(html).not.toContain("cobro de anticipos en línea");
+      expect(html).not.toContain("cobro de anticipos online");
+      expect(html).not.toContain("recordatorios por WhatsApp");
+      expect(html).not.toContain("tiempo real");
+      expect(termsMetadata.robots).toEqual({ index: true, follow: true });
+    });
+
+    it("renderiza /legal/privacidad sin marcadores pendientes ni promesas de Realtime/WhatsApp e indexable", () => {
+      const html = renderWithTheme(React.createElement(PrivacyPage));
+      expect(html).toContain("Versión Vigente v1.0 · Septiembre 2026");
+      expect(html).toContain(
+        "Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.",
+      );
+      expect(html).toContain("privacidad@agendur.app");
+      expect(html).toContain("12 meses");
+      expect(html).toContain("Ciudad de México");
+      expect(html).toContain("LFPDPPP");
+      expect(html).not.toContain("Por completar:");
+      expect(html).not.toContain("Versión Preliminar");
+      expect(html).not.toContain("tiempo real");
+      expect(html).not.toContain("Realtime");
+      expect(html).not.toContain("por WhatsApp");
+      expect(privacyMetadata.robots).toEqual({ index: true, follow: true });
+    });
+
+    it("validarPayloadRegistro usa los fallbacks /legal/terminos y /legal/privacidad", () => {
+      const source = readFileSync(
+        new URL("../lib/backend/auth/validar-registro.ts", import.meta.url),
+        "utf8",
+      );
+      expect(source).toContain('process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terminos"');
+      expect(source).toContain('process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacidad"');
+      expect(source).not.toContain('|| "/terminos"');
+      expect(source).not.toContain('|| "/privacidad"');
+
+      const keys = [
+        "NEXT_PUBLIC_TERMS_URL",
+        "NEXT_PUBLIC_PRIVACY_URL",
+        "NEXT_PUBLIC_TERMS_VERSION",
+        "NEXT_PUBLIC_PRIVACY_VERSION",
+      ] as const;
+      const previous = keys.map((key) => process.env[key]);
+
+      try {
+        keys.forEach((key) => delete process.env[key]);
+        const result = validarPayloadRegistro({
+          email: "Admin@Agendur.app",
+          password: "clave-segura-1234",
+          confirmarPassword: "clave-segura-1234",
+          nombres: "Ana",
+          apellidos: "López",
+          nombreComercial: "Studio Centro",
+          giroComercial: "Barbería",
+          telefono: "+52 55 1234 5678",
+          rol: "Dueño",
+          sucursales: "1",
+          ciudad: "Ciudad de México",
+          aceptaTerminos: true,
+          aceptaPrivacidad: true,
+          termsVersionAccepted: "v1",
+          privacyVersionAccepted: "v1",
+        });
+
+        expect(result instanceof Response).toBe(false);
+        if (!(result instanceof Response)) {
+          expect(result.normalizedEmail).toBe("admin@agendur.app");
+          expect(result.termsVersion).toBe("v1");
+          expect(result.privacyVersion).toBe("v1");
+        }
+      } finally {
+        keys.forEach((key, index) => {
+          if (previous[index] === undefined) delete process.env[key];
+          else process.env[key] = previous[index];
+        });
+      }
     });
   });
 });

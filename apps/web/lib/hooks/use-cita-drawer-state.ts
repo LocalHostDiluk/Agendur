@@ -66,7 +66,7 @@ export function useCitaDrawerState({ isOpen, onClose, cita, onCitaUpdated }: Use
     if (nuevoEstado === "cancelada") {
       const ok = await confirmAction({
         type: "cancelar_cita", level: 1, targetName: folio,
-        consequences: ["Se notificará al cliente por WhatsApp de la cancelación.", "El horario quedará liberado inmediatamente en la agenda."],
+        consequences: ["La cita quedará registrada como cancelada en el panel.", "El horario quedará liberado inmediatamente en la agenda."],
       });
       if (!ok) return;
     }

@@ -40,7 +40,7 @@ export function DashboardCitas({
             Citas Recientes y Próximas
           </h2>
           <p className="text-xs text-text-secondary">
-            Listado de reservaciones de clientes en tiempo real
+            Listado de reservaciones recientes y próximas de clientes
           </p>
         </div>
 

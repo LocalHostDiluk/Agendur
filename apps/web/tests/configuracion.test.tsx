@@ -1,11 +1,16 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock, spyOn } from "bun:test";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ConfiguracionPage from "@/app/(negocio)/configuracion/ConfiguracionView";
 import { ConfiguracionTabSuscripcion } from "@/components/negocio/configuracion/ConfiguracionTabSuscripcion";
+import { ConfiguracionTabUsuarios } from "@/components/negocio/configuracion/ConfiguracionTabUsuarios";
 import { useConfiguracionForm } from "@/lib/hooks/use-configuracion-form";
+import { useConfiguracionPortal } from "@/lib/hooks/use-configuracion-portal";
+import { usePersonal, type PersonalMiembro } from "@/lib/hooks/use-negocio-queries";
+import { useCreatePersonal, useUpdatePersonal } from "@/lib/hooks/use-negocio-mutations";
+import { notify } from "@/lib/utils/toast";
 
 const mockConfiguracion = {
   id: "neg-12345",
@@ -39,6 +44,15 @@ const mockSuscripcionData = {
   },
 };
 
+function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+}
+
 function renderWithClient(
   element: React.ReactElement,
   options?: {
@@ -56,14 +70,18 @@ function renderWithClient(
       activo?: boolean;
       serviciosIds: string[];
     }>;
+    personal?: PersonalMiembro[];
+    sucursales?: Array<{
+      id: string;
+      nombre: string;
+      direccion: string;
+      ciudad: string;
+      telefono: string;
+      activa: boolean;
+    }>;
   },
 ) {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  const client = createTestQueryClient();
 
   const capabilities = options?.capabilities ?? [
     "config:read",
@@ -91,6 +109,16 @@ function renderWithClient(
     if (options?.profesionales !== undefined) {
       client.setQueryData(["negocio", "profesionales", undefined], {
         profesionales: options.profesionales,
+      });
+    }
+    if (options?.personal !== undefined) {
+      client.setQueryData(["negocio", "personal"], {
+        personal: options.personal,
+      });
+    }
+    if (options?.sucursales !== undefined) {
+      client.setQueryData(["negocio", "sucursales"], {
+        sucursales: options.sucursales,
       });
     }
   }
@@ -166,24 +194,75 @@ async function withMinimalDom(fn: (container: unknown) => Promise<void>) {
     removeEventListener() {},
   };
   const g = globalThis as Record<string, unknown>;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const activeTimers = new Set<ReturnType<typeof setTimeout>>();
   const prev = {
     document: g.document,
     window: g.window,
     HTMLIFrameElement: g.HTMLIFrameElement,
     IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+    setTimeout: g.setTimeout,
+    clearTimeout: g.clearTimeout,
   };
   g.document = doc;
   g.window = globalThis;
   g.HTMLIFrameElement = function HTMLIFrameElement() {};
   g.IS_REACT_ACT_ENVIRONMENT = true;
+  g.setTimeout = ((handler: (...args: unknown[]) => void, timeout?: number, ...args: unknown[]) => {
+    const id = originalSetTimeout((...cbArgs: unknown[]) => {
+      activeTimers.delete(id);
+      if (typeof handler === "function") {
+        handler(...cbArgs);
+      }
+    }, timeout, ...args);
+    activeTimers.add(id);
+    return id;
+  }) as typeof setTimeout;
+  g.clearTimeout = ((id?: ReturnType<typeof setTimeout>) => {
+    if (id !== undefined) activeTimers.delete(id);
+    originalClearTimeout(id);
+  }) as typeof clearTimeout;
   try {
     await fn(makeNode(1, "DIV", doc));
   } finally {
+    await act(async () => {
+      await new Promise<void>((resolve) => originalSetTimeout(resolve, 25));
+    });
+    for (const id of activeTimers) {
+      originalClearTimeout(id);
+    }
+    activeTimers.clear();
     for (const [k, v] of Object.entries(prev)) {
       if (v === undefined) delete g[k];
       else g[k] = v;
     }
   }
+}
+
+async function drainMacrotasks(ms = 25) {
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+async function cleanupMountedRoot(
+  root: ReturnType<typeof createRoot> | null,
+  client?: QueryClient,
+) {
+  if (client) {
+    await client.cancelQueries();
+  }
+  if (root) {
+    await act(async () => {
+      root.unmount();
+    });
+  }
+  if (client) {
+    await client.cancelQueries();
+    client.clear();
+  }
+  await drainMacrotasks();
 }
 
 describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => {
@@ -254,7 +333,7 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
 
   it("debe aislar el estado de plantillas por canal y tipo en useConfiguracionForm sin sobrescribirse entre tipos", async () => {
     await withMinimalDom(async (container) => {
-      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const client = createTestQueryClient();
       let latestForm!: ReturnType<typeof useConfiguracionForm>;
 
       function Harness() {
@@ -262,50 +341,50 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
         return null;
       }
 
-      const root = createRoot(container as unknown as Element);
-      await act(async () => {
-        root.render(
-          <QueryClientProvider client={client}>
-            <Harness />
-          </QueryClientProvider>,
-        );
-      });
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(
+            <QueryClientProvider client={client}>
+              <Harness />
+            </QueryClientProvider>,
+          );
+        });
 
-      const initialRecWa = latestForm.plantillaWhatsApp;
-      const initialRecSms = latestForm.plantillaSMS;
+        const initialRecWa = latestForm.plantillaWhatsApp;
+        const initialRecSms = latestForm.plantillaSMS;
 
-      await act(async () => {
-        latestForm.setTipoPlantilla("confirmacion");
-      });
-      const initialConfWa = latestForm.plantillaWhatsApp;
-      expect(initialConfWa).not.toBe(initialRecWa);
+        await act(async () => {
+          latestForm.setTipoPlantilla("confirmacion");
+        });
+        const initialConfWa = latestForm.plantillaWhatsApp;
+        expect(initialConfWa).not.toBe(initialRecWa);
 
-      await act(async () => {
-        latestForm.setPlantillaWhatsApp("Confirmación personalizada");
-        latestForm.setCanalPlantilla("sms");
-      });
-      await act(async () => {
-        latestForm.insertVariable("{cliente}");
-        latestForm.setTipoPlantilla("cancelacion");
-      });
-      expect(latestForm.plantillaWhatsApp).not.toBe("Confirmación personalizada");
+        await act(async () => {
+          latestForm.setPlantillaWhatsApp("Confirmación personalizada");
+          latestForm.setCanalPlantilla("sms");
+        });
+        await act(async () => {
+          latestForm.insertVariable("{cliente}");
+          latestForm.setTipoPlantilla("cancelacion");
+        });
+        expect(latestForm.plantillaWhatsApp).not.toBe("Confirmación personalizada");
 
-      await act(async () => {
-        latestForm.setTipoPlantilla("recordatorio");
-      });
-      expect(latestForm.plantillaWhatsApp).toBe(initialRecWa);
-      expect(latestForm.plantillaSMS).toBe(initialRecSms);
+        await act(async () => {
+          latestForm.setTipoPlantilla("recordatorio");
+        });
+        expect(latestForm.plantillaWhatsApp).toBe(initialRecWa);
+        expect(latestForm.plantillaSMS).toBe(initialRecSms);
 
-      await act(async () => {
-        latestForm.setTipoPlantilla("confirmacion");
-      });
-      expect(latestForm.plantillaWhatsApp).toBe("Confirmación personalizada");
-      expect(latestForm.plantillaSMS).toContain("{cliente}");
-
-      await act(async () => {
-        root.unmount();
-      });
-      client.clear();
+        await act(async () => {
+          latestForm.setTipoPlantilla("confirmacion");
+        });
+        expect(latestForm.plantillaWhatsApp).toBe("Confirmación personalizada");
+        expect(latestForm.plantillaSMS).toContain("{cliente}");
+      } finally {
+        await cleanupMountedRoot(root, client);
+      }
     });
   });
 
@@ -413,5 +492,271 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("No se pudo cargar la configuración");
     expect(html).toContain("Reintentar");
     expect(html).toContain('role="alert"');
+  });
+
+  it("INC-04: debe deshabilitar #cobroAnticipo, #porcentajeAnticipo y preajustes con Próximamente", () => {
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
+    client.clear();
+
+    expect(html).toContain("Cobro de Anticipo / Depósito");
+    expect(html).toContain("Próximamente");
+    expect(html).toContain("Cobro de anticipos en línea mediante pasarela próximamente disponible");
+    expect(html).toMatch(/<button[^>]*id="cobroAnticipo"[^>]*disabled/);
+    expect(html).toMatch(/<input[^>]*id="porcentajeAnticipo"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>20%<\/button>/);
+    expect(html).toContain("opacity-60 cursor-not-allowed");
+  });
+
+  it("INC-05: debe mostrar Starter, Pro y Business y solo mostrar 'Gestionar en Stripe' cuando customerExternalId está definido", () => {
+    const withoutCustomer = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Starter"
+        estadoSuscripcion="trialing"
+        sucursalesUsadas={1}
+        sucursalesLimite={1}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+      />,
+    );
+    expect(withoutCustomer).toContain("Starter");
+    expect(withoutCustomer).toContain("$199 MXN/mes");
+    expect(withoutCustomer).toContain("Pro");
+    expect(withoutCustomer).toContain("$399 MXN/mes");
+    expect(withoutCustomer).toContain("Business");
+    expect(withoutCustomer).toContain("Cotización empresarial");
+    expect(withoutCustomer).not.toContain("Gestionar en Stripe");
+
+    const withCustomer = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Pro"
+        estadoSuscripcion="active"
+        customerExternalId="cus_12345"
+        sucursalesUsadas={1}
+        sucursalesLimite={3}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+        intervaloPlan="anual"
+      />,
+    );
+    expect(withCustomer).toContain("Gestionar en Stripe");
+    expect(withCustomer).toContain("$1,908 MXN/año");
+    expect(withCustomer).toContain("$3,828 MXN/año");
+  });
+
+  it("INC-05: useConfiguracionPortal debe enviar POST /api/negocio/suscripcion y manejar checkoutUrl y pending_confirmation", async () => {
+    const originalFetch = globalThis.fetch;
+    await withMinimalDom(async (container) => {
+      let latestPortal!: ReturnType<typeof useConfiguracionPortal>;
+      const g = globalThis as Record<string, unknown>;
+      const prevLocation = g.location;
+      const loc = { href: "https://agendur.test/configuracion?tab=suscripcion", origin: "https://agendur.test", search: "?tab=suscripcion" };
+      g.location = loc;
+
+      function Harness() {
+        latestPortal = useConfiguracionPortal("mi-negocio", "owner@test.com");
+        return null;
+      }
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(<Harness />);
+        });
+
+        const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+        globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+          calls.push({ url: String(url), body });
+          if (body.plan_nombre === "business") {
+            return Promise.resolve(new Response(JSON.stringify({ ok: true, estado: "pending_confirmation", message: "Solicitud registrada." }), { status: 200 }));
+          }
+          return Promise.resolve(new Response(JSON.stringify({ ok: true, checkoutUrl: "https://checkout.stripe.test/session_1" }), { status: 200 }));
+        }) as unknown as typeof fetch;
+
+        await act(async () => {
+          await latestPortal.handleCambiarPlan("pro");
+        });
+        expect(calls[0]).toEqual({
+          url: "/api/negocio/suscripcion",
+          body: {
+            plan_nombre: "pro",
+            intervalo: "mensual",
+            pasarela: "stripe",
+            successUrl: "https://agendur.test/configuracion?tab=suscripcion",
+            cancelUrl: "https://agendur.test/configuracion?tab=suscripcion",
+          },
+        });
+        expect(loc.href).toBe("https://checkout.stripe.test/session_1");
+
+        await act(async () => {
+          await latestPortal.handleCambiarPlan("business", "manual");
+        });
+        expect(calls[1]?.body.plan_nombre).toBe("business");
+        expect(calls[1]?.body.pasarela).toBe("manual");
+      } finally {
+        await cleanupMountedRoot(root);
+        notify.clear();
+        if (prevLocation === undefined) delete g.location;
+        else g.location = prevLocation;
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
+  it("INC-06: useConfiguracionForm debe sincronizar activeTab con ?tab= cuando initialTab es perfil", async () => {
+    await withMinimalDom(async (container) => {
+      const client = createTestQueryClient();
+      const g = globalThis as Record<string, unknown>;
+      const prevLocation = g.location;
+      g.location = { search: "?tab=suscripcion", href: "https://agendur.test/configuracion?tab=suscripcion" };
+
+      let latestForm!: ReturnType<typeof useConfiguracionForm>;
+      function Harness() {
+        latestForm = useConfiguracionForm(mockConfiguracion, "perfil");
+        return null;
+      }
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(
+            <QueryClientProvider client={client}>
+              <Harness />
+            </QueryClientProvider>,
+          );
+        });
+        expect(latestForm.activeTab).toBe("suscripcion");
+      } finally {
+        await cleanupMountedRoot(root, client);
+        if (prevLocation === undefined) delete g.location;
+        else g.location = prevLocation;
+      }
+    });
+  });
+
+  it("INC-06: ConfiguracionTabUsuarios debe listar ['negocio', 'personal'] y habilitar 'Invitar usuario' con staff:write", () => {
+    const personalList: PersonalMiembro[] = [
+      {
+        id: "col-1",
+        kind: "collaborator",
+        usuarioId: "usr-2",
+        nombre: "Lucía",
+        apellido: "Méndez",
+        email: "lucia@negocio.com",
+        telefono: null,
+        rol: "manager",
+        sucursalId: null,
+        activo: true,
+        servicioIds: [],
+      },
+      {
+        id: "pro-9",
+        kind: "professional",
+        usuarioId: null,
+        nombre: "Diego",
+        apellido: "Castro",
+        email: "diego@negocio.com",
+        telefono: null,
+        rol: "professional",
+        sucursalId: "suc-1",
+        activo: false,
+        servicioIds: [],
+      },
+    ];
+
+    const readOnly = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      capabilities: ["config:read", "staff:read"],
+      personal: personalList,
+      sucursales: [{ id: "suc-1", nombre: "Sede Norte", direccion: "Av 1", ciudad: "MTY", telefono: "8100000000", activa: true }],
+    });
+    readOnly.client.clear();
+    expect(readOnly.html).toContain("Lucía Méndez");
+    expect(readOnly.html).toContain("Diego Castro");
+    expect(readOnly.html).toContain("Todas las sedes");
+    expect(readOnly.html).toContain("Sede Norte");
+    expect(readOnly.html).toMatch(/<button[^>]*\sdisabled(?:=""|\s|>)[^>]*>.*?Invitar usuario.*?<\/button>/);
+
+    const writable = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      capabilities: ["config:read", "staff:read", "staff:write"],
+      personal: personalList,
+      sucursales: [{ id: "suc-1", nombre: "Sede Norte", direccion: "Av 1", ciudad: "MTY", telefono: "8100000000", activa: true }],
+    });
+    writable.client.clear();
+    expect(writable.html).not.toMatch(/<button[^>]*\sdisabled(?:=""|\s|>)[^>]*>.*?Invitar usuario.*?<\/button>/);
+    expect(writable.html).toContain('aria-label="Rol de Lucía"');
+    expect(writable.html).toContain("Desactivar");
+    expect(writable.html).toContain("Activar");
+
+    const standaloneEmpty = renderToStaticMarkup(
+      <ConfiguracionTabUsuarios canWriteStaff={true} personal={[]} />,
+    );
+    expect(standaloneEmpty).toContain("Aún no hay especialistas adicionales registrados en el equipo.");
+  });
+
+  it("INC-06: usePersonal, useCreatePersonal y useUpdatePersonal deben usar /api/negocio/personal e invalidar cachés", async () => {
+    const originalFetch = globalThis.fetch;
+    await withMinimalDom(async (container) => {
+      const client = createTestQueryClient();
+      const invalidateSpy = spyOn(client, "invalidateQueries");
+      const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+          calls.push({
+            url: String(url),
+            method: init?.method || "GET",
+            body: init?.body ? JSON.parse(String(init.body)) : undefined,
+          });
+          return Promise.resolve(new Response(JSON.stringify({ ok: true, personal: [] }), { status: 200 }));
+        }) as unknown as typeof fetch;
+
+        let createHook!: ReturnType<typeof useCreatePersonal>;
+        let updateHook!: ReturnType<typeof useUpdatePersonal>;
+        function Harness() {
+          usePersonal(true);
+          createHook = useCreatePersonal();
+          updateHook = useUpdatePersonal();
+          return null;
+        }
+
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(
+            <QueryClientProvider client={client}>
+              <Harness />
+            </QueryClientProvider>,
+          );
+        });
+
+        const query = client.getQueryCache().find({ queryKey: ["negocio", "personal"] });
+        expect(query).toBeDefined();
+
+        await act(async () => {
+          await createHook.mutateAsync({ email: "recep@negocio.com", rol: "receptionist", sucursalId: "suc-1" });
+          await updateHook.mutateAsync({ id: "col-1", kind: "collaborator", rol: "manager", activo: false });
+        });
+
+        expect(calls).toContainEqual({ url: "/api/negocio/personal", method: "GET", body: undefined });
+        expect(calls).toContainEqual({
+          url: "/api/negocio/personal",
+          method: "POST",
+          body: { email: "recep@negocio.com", rol: "receptionist", sucursalId: "suc-1" },
+        });
+        expect(calls).toContainEqual({
+          url: "/api/negocio/personal",
+          method: "PATCH",
+          body: { id: "col-1", kind: "collaborator", rol: "manager", activo: false },
+        });
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "personal"] });
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "profesionales"] });
+      } finally {
+        await cleanupMountedRoot(root, client);
+        invalidateSpy.mockRestore();
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });

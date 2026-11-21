@@ -1,10 +1,20 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PersonalPage from "@/app/(negocio)/personal/PersonalView";
 import ConfiguracionView from "@/app/(negocio)/configuracion/ConfiguracionView";
+import { ModalEditarColaborador } from "@/components/negocio/modales/ModalEditarColaborador";
+import { PersonalHorarioRow } from "@/components/negocio/personal/PersonalHorarioRow";
+import { PersonalHorarios } from "@/components/negocio/personal/PersonalHorarios";
 import { SidebarNav } from "@/components/negocio/shell/SidebarNav";
+import { useModalColaboradorEdit } from "@/lib/hooks/use-modal-colaborador-edit";
+import {
+  useBranchWeeklySchedule,
+  useProfessionalWeeklySchedule,
+  useSaveBranchWeeklySchedule,
+  useSaveProfessionalWeeklySchedule,
+} from "@/lib/hooks/use-negocio-horarios";
 import { filterNavModules, navModules } from "@/lib/utils/shell-navigation";
 import { ROLE_CAPABILITIES, type NegocioRole } from "@/lib/auth/negocio-access";
 
@@ -338,5 +348,260 @@ describe("RBAC en SidebarNav y shell-navigation (URG-30.3)", () => {
     expect(managerHtml).toContain('href="/personal"');
     expect(managerHtml).not.toContain('href="/pagos"');
     expect(managerHtml).not.toContain('href="/configuracion"');
+  });
+});
+
+function renderHook<T>(hookFn: () => T, client: QueryClient): T {
+  let result!: T;
+  function Harness() {
+    result = hookFn();
+    return null;
+  }
+  renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <Harness />
+    </QueryClientProvider>,
+  );
+  return result;
+}
+
+describe("Horarios semanales en PersonalHorarios, ModalEditarColaborador y hooks (INC-03)", () => {
+  let originalFetch: typeof globalThis.fetch;
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("PersonalHorarios muestra el control de horario semanal de sucursal solo cuando canWrite es true", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["negocio", "horarios-sucursal", "suc-1"], {
+      horarios: [{ dia_semana: 1, hora_apertura: "08:00:00", hora_cierre: "16:00:00" }],
+    });
+
+    const writableHtml = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <PersonalHorarios
+          colaboradoresFiltrados={[]}
+          todosLosColaboradores={[]}
+          sucursales={mockSucursales}
+          canWrite={true}
+        />
+      </QueryClientProvider>,
+    );
+    expect(writableHtml).toContain("Horario Semanal de Sucursal");
+    expect(writableHtml).toContain("Guardar horario de sede");
+    expect(writableHtml).toContain('aria-pressed="true" aria-label="Lun: abierto"');
+    expect(writableHtml).toContain('aria-pressed="false" aria-label="Mar: cerrado"');
+    expect(writableHtml).toContain('<option value="08:00" selected="">08:00</option>');
+    expect(writableHtml).toContain('<option value="16:00" selected="">16:00</option>');
+
+    const readonlyHtml = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <PersonalHorarios
+          colaboradoresFiltrados={[]}
+          todosLosColaboradores={[]}
+          sucursales={mockSucursales}
+          canWrite={false}
+        />
+      </QueryClientProvider>,
+    );
+    expect(readonlyHtml).not.toContain("Horario Semanal de Sucursal");
+    expect(readonlyHtml).not.toContain("Guardar horario de sede");
+    client.clear();
+  });
+
+  it("PersonalHorarioRow usa horario consultado cuando existe en caché y respeta RBAC en Editar horario", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["negocio", "horarios-profesional", "prof-1"], {
+      horarios: [{ dia_semana: 2, hora_inicio: "10:30:00", hora_fin: "19:00:00" }],
+    });
+
+    const rowEditable = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <table>
+          <tbody>
+            <PersonalHorarioRow
+              colab={mockProfesionales[0]}
+              sucursal={mockSucursales[0]}
+              dias={[{ dia: 1 }, { dia: 2 }]}
+              canWrite={true}
+              onEditHorario={() => {}}
+            />
+          </tbody>
+        </table>
+      </QueryClientProvider>,
+    );
+    expect(rowEditable).toContain("10:30");
+    expect(rowEditable).toContain("19:00");
+    expect(rowEditable).toContain("Editar horario");
+
+    const rowReadonly = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <table>
+          <tbody>
+            <PersonalHorarioRow
+              colab={mockProfesionales[0]}
+              sucursal={mockSucursales[0]}
+              dias={[{ dia: 1 }, { dia: 2 }]}
+              canWrite={false}
+              onEditHorario={() => {}}
+            />
+          </tbody>
+        </table>
+      </QueryClientProvider>,
+    );
+    expect(rowReadonly).not.toContain("Editar horario");
+    client.clear();
+  });
+
+  it("ModalEditarColaborador incluye Horario Laboral Semanal inicializado desde colaborador.horarios o defaults", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const withScheduleHtml = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <ModalEditarColaborador
+          isOpen={true}
+          onClose={() => {}}
+          colaborador={{
+            ...mockProfesionales[0],
+            horarios: [{ dia_semana: 1, hora_inicio: "08:30:00", hora_fin: "12:00:00" }],
+          }}
+          sucursales={mockSucursales}
+          servicios={mockServicios}
+        />
+      </QueryClientProvider>,
+    );
+    expect(withScheduleHtml).toContain("Horario Laboral Semanal");
+    expect(withScheduleHtml).toContain('aria-pressed="true" aria-label="Lun: laborable"');
+    expect(withScheduleHtml).toContain('aria-pressed="false" aria-label="Mar: no laborable"');
+    expect(withScheduleHtml).toContain('value="08:30" selected=""');
+    expect(withScheduleHtml).toContain('value="12:00" selected=""');
+
+    const defaultHtml = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <ModalEditarColaborador
+          isOpen={true}
+          onClose={() => {}}
+          colaborador={{ ...mockProfesionales[1], horarios: [] }}
+          sucursales={mockSucursales}
+          servicios={mockServicios}
+        />
+      </QueryClientProvider>,
+    );
+    expect(defaultHtml).toContain("Horario Laboral Semanal");
+    expect(defaultHtml).toContain('value="09:00" selected=""');
+    expect(defaultHtml).toContain('value="18:00" selected=""');
+    client.clear();
+  });
+
+  it("hooks de horarios semanales consultan, guardan e invalidan las query keys esperadas", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const calls: { url: string; method: string }[] = [];
+    globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method ?? "GET" });
+      return Promise.resolve(
+        new Response(JSON.stringify({ horarios: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }) as unknown as typeof fetch;
+
+    const invalidateSpy = spyOn(client, "invalidateQueries");
+    expect(renderHook(() => useBranchWeeklySchedule(undefined), client).fetchStatus).toBe("idle");
+    expect(renderHook(() => useProfessionalWeeklySchedule(undefined), client).fetchStatus).toBe("idle");
+
+    renderHook(() => useBranchWeeklySchedule("suc-1"), client);
+    renderHook(() => useProfessionalWeeklySchedule("prof-1"), client);
+    const branchQuery = client.getQueryCache().find({ queryKey: ["negocio", "horarios-sucursal", "suc-1"] });
+    const profQuery = client.getQueryCache().find({ queryKey: ["negocio", "horarios-profesional", "prof-1"] });
+    await (branchQuery?.options.queryFn as () => Promise<unknown>)();
+    await (profQuery?.options.queryFn as () => Promise<unknown>)();
+
+    const saveBranch = renderHook(() => useSaveBranchWeeklySchedule(), client);
+    await saveBranch.mutateAsync({
+      sucursalId: "suc-1",
+      horarios: [{ dia_semana: 1, hora_apertura: "09:00", hora_cierre: "18:00" }],
+    });
+
+    const saveProf = renderHook(() => useSaveProfessionalWeeklySchedule(), client);
+    await saveProf.mutateAsync({
+      profesionalId: "prof-1",
+      horarios: [{ dia_semana: 1, hora_inicio: "09:00", hora_fin: "18:00" }],
+    });
+
+    expect(calls).toEqual([
+      { url: "/api/negocio/sucursales/horarios?sucursalId=suc-1", method: "GET" },
+      { url: "/api/negocio/profesionales/horarios?profesionalId=prof-1", method: "GET" },
+      { url: "/api/negocio/sucursales/horarios", method: "PUT" },
+      { url: "/api/negocio/profesionales/horarios", method: "PUT" },
+    ]);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "horarios-sucursal", "suc-1"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "horarios-profesional", "prof-1"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "profesionales"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["cliente", "catalogo"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["cliente", "disponibilidad"] });
+    client.clear();
+  });
+
+  it("useModalColaboradorEdit guarda el perfil y el horario semanal y propaga horarios actualizados", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    const expectedHorarios = [{ dia_semana: 1, hora_inicio: "08:30", hora_fin: "12:00" }];
+    globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url: String(url), method: init?.method ?? "GET", body });
+      if (String(url) === "/api/negocio/profesionales") {
+        return Promise.resolve(
+          new Response(JSON.stringify({
+            profesional: {
+              id: "prof-1", nombre: "Alejandro", apellido: "Vargas",
+              sucursal_id: "suc-1", cargo: "Especialista", serviciosIds: ["serv-1", "serv-2"], activo: true,
+            },
+          }), { status: 200, headers: { "Content-Type": "application/json" } }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ horarios: expectedHorarios }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }) as unknown as typeof fetch;
+
+    let updatedColab: Record<string, unknown> | undefined;
+    let closed = false;
+    const form = renderHook(
+      () =>
+        useModalColaboradorEdit({
+          colaborador: {
+            ...mockProfesionales[0],
+            horarios: [{ dia_semana: 1, hora_inicio: "08:30:00", hora_fin: "12:00:00" }],
+          },
+          sucursales: mockSucursales,
+          servicios: mockServicios,
+          onClose: () => { closed = true; },
+          onColaboradorActualizado: (colab) => { updatedColab = colab as unknown as Record<string, unknown>; },
+        }),
+      client,
+    );
+
+    expect(form.diasLaborables).toEqual([1]);
+    expect(form.horaInicio).toBe("08:30");
+    expect(form.horaFin).toBe("12:00");
+
+    await form.handleSubmit({ preventDefault() {} } as React.FormEvent);
+
+    expect(closed).toBe(true);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "PATCH /api/negocio/profesionales",
+      "PUT /api/negocio/profesionales/horarios",
+    ]);
+    expect(calls[1]?.body).toEqual({ profesionalId: "prof-1", horarios: expectedHorarios });
+    expect(updatedColab?.horarios).toEqual(expectedHorarios);
+    client.clear();
   });
 });

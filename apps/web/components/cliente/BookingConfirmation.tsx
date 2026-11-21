@@ -44,6 +44,13 @@ export function BookingConfirmation({
     duracionMinutos: servicioActivo?.duracion_minutos || 45,
   };
 
+  const isConfirmed = cita.estado === "confirmada";
+  const politicaCancelacion = negocio.politica_cancelacion?.trim();
+  const contactoDestino = sucursalActiva ? "la sucursal" : negocio.nombre_comercial;
+  const telefonoContacto =
+    sucursalActiva?.telefono?.trim() ||
+    (sucursalActiva ? "teléfono de la sede" : "teléfono del negocio");
+
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${negocio.nombre_comercial} ${sucursalActiva?.direccion || ""} ${sucursalActiva?.ciudad || ""}`,
   )}`;
@@ -56,11 +63,13 @@ export function BookingConfirmation({
           <CheckCircle2 className="w-10 h-10" />
         </div>
         <h1 className="font-bricolage text-[28px] font-bold text-[#F3EEDF] leading-tight">
-          ¡Listo! Tu cita está confirmada.
+          {isConfirmed ? "¡Listo! Tu cita está confirmada." : "¡Listo! Tu cita ha sido registrada."}
         </h1>
         <h2 className="sr-only">Reserva registrada</h2>
         <p className="font-sans text-sm text-[#F3EEDF]/65 mt-1.5">
-          Hemos registrado tu turno con éxito.
+          {isConfirmed
+            ? "Hemos confirmado tu turno con éxito."
+            : "Tu turno quedó registrado como pendiente de confirmación o pago en sede."}
         </p>
       </div>
 
@@ -101,24 +110,29 @@ export function BookingConfirmation({
         <button
           type="button"
           onClick={() => setShowCancelInfo(!showCancelInfo)}
+          aria-expanded={showCancelInfo}
           className="w-full min-h-[44px] py-2 px-4 text-xs text-[#D14343] hover:text-[#D14343]/80 transition-colors underline cursor-pointer"
         >
           Cancelar cita
         </button>
 
-        {showCancelInfo && sucursalActiva && (
-          <div className="p-3 bg-[#2A2130] rounded-xl border border-[#F3EEDF]/15 text-xs text-[#F3EEDF]/80 animate-in fade-in">
-            Para cancelar o reprogramar tu cita, comunícate directamente con la
-            sucursal al{" "}
-            <span className="font-bold text-[#F3EEDF]">
-              {sucursalActiva.telefono || "teléfono de la sede"}
-            </span>{" "}
-            con al menos 24 hrs de antelación.
+        {showCancelInfo && (
+          <div className="p-3 bg-[#2A2130] rounded-xl border border-[#F3EEDF]/15 text-xs text-[#F3EEDF]/80 space-y-1.5 animate-in fade-in">
+            {politicaCancelacion && (
+              <p>
+                <span className="font-semibold text-[#F3EEDF]">Política de cancelación: </span>
+                {politicaCancelacion}
+              </p>
+            )}
+            <p>
+              Para cancelar o reprogramar tu cita, comunícate directamente con {contactoDestino} al{" "}
+              <span className="font-bold text-[#F3EEDF]">{telefonoContacto}</span>.
+            </p>
           </div>
         )}
 
         <p className="text-center font-sans text-sm text-[#F3EEDF]/65 pt-2">
-          Te enviaremos un recordatorio por WhatsApp antes de tu cita.
+          Guarda tu comprobante o agrégalo a tu calendario para tener a la mano los detalles de tu cita.
         </p>
 
         <p className="text-center text-[13px] font-sans text-[#A39C8C] pt-4">

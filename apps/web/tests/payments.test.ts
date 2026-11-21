@@ -655,16 +655,15 @@ describe("Bloque A — privacidad en telemetría y clasificación de errores", (
         mensaje: "¡Hola Juan! Tu cita para \"Corte\" fue agendada.",
         negocioNombre: "Barbería Test",
       });
-      expect(res.enviado).toBe(true);
+      expect(res.enviado).toBe(false);
+      expect(res.idMensaje).toBe("");
     } finally {
       console.log = originalLog;
       console.info = originalInfo;
       console.warn = originalWarn;
     }
 
-    const texto = salida.map((s) => String(s)).join(" ");
-    expect(texto).not.toContain("+525512345678");
-    expect(texto).not.toContain("Juan");
+    expect(salida).toHaveLength(0);
   });
 });
 

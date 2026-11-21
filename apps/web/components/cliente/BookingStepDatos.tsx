@@ -92,7 +92,7 @@ export function BookingStepDatos(props: BookingStepDatosProps) {
             aria-invalid={Boolean(tErr)} aria-describedby={tErr ? "reserva-telefono-hint reserva-telefono-error" : "reserva-telefono-hint"}
             placeholder="+52 55 1234 5678" className={cn(INPUT_CLASS, tErr && "border-danger")}
           />
-          <p id="reserva-telefono-hint" className="text-[11px] text-text-muted mt-1 font-sans">Aquí te enviaremos el recordatorio de tu cita.</p>
+          <p id="reserva-telefono-hint" className="text-[11px] text-text-muted mt-1 font-sans">Teléfono de contacto para avisos relacionados con tu cita.</p>
           {tErr && <p id="reserva-telefono-error" className={ERR_CLASS}><AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /><span className="sr-only">Error: </span><span>{tErr}</span></p>}
         </div>
         <div>

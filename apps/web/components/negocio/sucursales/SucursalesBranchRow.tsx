@@ -1,14 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Store,
-  MapPin,
-  Phone,
-  Users,
-  ExternalLink,
-  Trash2,
-} from "lucide-react";
+import { Store, MapPin, Phone, Users, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import {
@@ -21,6 +14,9 @@ interface SucursalesBranchRowProps {
   sucursal: SucursalWithPersonal;
   negocioSlug?: string;
   canWrite?: boolean;
+  isUpdating?: boolean;
+  onEdit?: (sucursal: SucursalWithPersonal) => void;
+  onToggleActiva?: (sucursal: SucursalWithPersonal) => void;
   onDelete: (sucursal: SucursalWithPersonal) => void;
 }
 
@@ -28,6 +24,9 @@ export function SucursalesBranchRow({
   sucursal: suc,
   negocioSlug,
   canWrite = true,
+  isUpdating = false,
+  onEdit,
+  onToggleActiva,
   onDelete,
 }: SucursalesBranchRowProps) {
   return (
@@ -38,14 +37,8 @@ export function SucursalesBranchRow({
             <Store className="w-4 h-4" strokeWidth={1.75} />
           </div>
           <div className="space-y-0.5">
-            <span className="font-semibold text-text-primary block">
-              {suc.nombre}
-            </span>
-            {suc.es_matriz && (
-              <Badge variant="neutral" size="sm" dot={false}>
-                MATRIZ
-              </Badge>
-            )}
+            <span className="font-semibold text-text-primary block">{suc.nombre}</span>
+            {suc.es_matriz && <Badge variant="neutral" size="sm" dot={false}>MATRIZ</Badge>}
           </div>
         </div>
       </td>
@@ -92,16 +85,32 @@ export function SucursalesBranchRow({
             </Link>
           )}
           {canWrite && (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => onDelete(suc)}
-              aria-label={`Eliminar sucursal ${suc.nombre}`}
-              className="h-8 px-2.5 text-xs"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Eliminar</span>
-            </Button>
+            <>
+              <Button
+                variant="outline" size="sm" onClick={() => onEdit?.(suc)}
+                aria-label={`Editar sucursal ${suc.nombre}`} className="h-8 px-2.5 text-xs"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">Editar</span>
+              </Button>
+              <Button
+                variant={suc.activa ? "outline" : "secondary"} size="sm"
+                disabled={isUpdating || Boolean(suc.es_matriz)}
+                title={suc.es_matriz ? "La sucursal matriz no puede pausarse" : undefined}
+                onClick={() => onToggleActiva?.(suc)}
+                aria-label={suc.activa ? `Pausar sucursal ${suc.nombre}` : `Activar sucursal ${suc.nombre}`}
+                className="h-8 px-3 text-xs"
+              >
+                {isUpdating ? "…" : suc.activa ? "Pausar" : "Activar"}
+              </Button>
+              <Button
+                variant="danger" size="sm" onClick={() => onDelete(suc)}
+                aria-label={`Eliminar sucursal ${suc.nombre}`} className="h-8 px-2.5 text-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">Eliminar</span>
+              </Button>
+            </>
           )}
         </div>
       </td>

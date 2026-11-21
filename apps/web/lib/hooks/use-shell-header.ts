@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import {
   emptySubscribe,
+  filterShellSearch,
   getIsMacSnapshot,
   getServerIsMacSnapshot,
 } from "@/lib/utils/shell-navigation";
 
 export function useShellHeader() {
+  const router = useRouter();
   const isMac = useSyncExternalStore(
     emptySubscribe,
     getIsMacSnapshot,
@@ -20,7 +23,7 @@ export function useShellHeader() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
 
   useEffect(() => {
     if (isSearchOpen && searchInputRef.current) {
@@ -30,6 +33,7 @@ export function useShellHeader() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setIsSearchOpen((prev) => !prev);
@@ -55,6 +59,15 @@ export function useShellHeader() {
     setSearchQuery("");
   };
 
+  const searchResults = filterShellSearch(searchQuery);
+
+  const handleSearchSubmit = (href?: string) => {
+    const target = href || searchResults[0]?.href;
+    if (!target) return;
+    router.push(target);
+    closeSearch();
+  };
+
   const toggleNotifications = () => {
     setNotificationsOpen((prev) => !prev);
     if (hasUnreadNotifications) {
@@ -70,6 +83,8 @@ export function useShellHeader() {
     setSearchQuery,
     searchInputRef,
     closeSearch,
+    searchResults,
+    handleSearchSubmit,
     notificationsOpen,
     hasUnreadNotifications,
     toggleNotifications,

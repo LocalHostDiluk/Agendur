@@ -68,7 +68,7 @@ export function DashboardIngresosChart({ ingresosPorMes, totalIngresos6Meses, ac
                       : "Los ingresos de citas confirmadas y completadas se reflejan mes a mes."}
                   </p>
                   <div className="pt-0.5 flex items-center justify-center gap-2">
-                    <Link href="/pagos">
+                    <Link href="/configuracion?tab=suscripcion">
                       <Button variant="secondary" size="sm" className="text-xs">
                         <span>Ver Pagos y Facturación</span>
                         <ArrowUpRight className="w-3 h-3" />

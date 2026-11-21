@@ -1,72 +1,81 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/query/api-client";
 
+const STALE_MS = 30 * 1000;
+const putJson = <T>(url: string, body: unknown) =>
+  apiFetch<T>(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const invalidateAll = (qc: ReturnType<typeof useQueryClient>, keys: QueryKey[]) =>
+  keys.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
+
 export interface SpecialSchedule {
-  id: string;
-  fecha: string;
-  cerrado: boolean;
-  inicio: string | null;
-  fin: string | null;
-  motivo: string | null;
+  id: string; fecha: string; cerrado: boolean; inicio: string | null; fin: string | null; motivo: string | null;
 }
 
 export interface SaveSpecialScheduleInput {
-  tipo: "sucursal" | "profesional";
-  recursoId: string;
-  fecha: string;
-  cerrado: boolean;
-  motivo?: string;
-  bloques: { inicio: string; fin: string }[];
+  tipo: "sucursal" | "profesional"; recursoId: string; fecha: string; cerrado: boolean;
+  motivo?: string; bloques: { inicio: string; fin: string }[];
 }
 
-export function useSpecialSchedules(
-  tipo: SaveSpecialScheduleInput["tipo"],
-  recursoId?: string,
-) {
+export interface BranchScheduleItem { dia_semana: number; hora_apertura: string; hora_cierre: string; }
+
+export interface ProfessionalScheduleItem { dia_semana: number; hora_inicio: string; hora_fin: string; }
+
+export function useSpecialSchedules(tipo: SaveSpecialScheduleInput["tipo"], recursoId?: string) {
   return useQuery({
     queryKey: ["negocio", "horarios-especiales", tipo, recursoId],
-    queryFn: () =>
-      apiFetch<{ excepciones: SpecialSchedule[] }>(
-        `/api/negocio/horarios-especiales?tipo=${tipo}&recursoId=${encodeURIComponent(recursoId!)}`,
-      ),
-    enabled: Boolean(recursoId),
-    staleTime: 30 * 1000,
+    queryFn: () => apiFetch<{ excepciones: SpecialSchedule[] }>(`/api/negocio/horarios-especiales?tipo=${tipo}&recursoId=${encodeURIComponent(recursoId!)}`),
+    enabled: Boolean(recursoId), staleTime: STALE_MS,
   });
 }
 
 export function useSaveSpecialSchedule() {
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: SaveSpecialScheduleInput) =>
-      apiFetch<{ excepciones: SpecialSchedule[] }>("/api/negocio/horarios-especiales", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      }),
-    onSuccess: (_data, input) => {
-      queryClient.invalidateQueries({
-        queryKey: ["negocio", "horarios-especiales", input.tipo, input.recursoId],
-      });
-      queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });
-    },
+    mutationFn: (input: SaveSpecialScheduleInput) => putJson<{ excepciones: SpecialSchedule[] }>("/api/negocio/horarios-especiales", input),
+    onSuccess: (_d, input) => invalidateAll(qc, [["negocio", "horarios-especiales", input.tipo, input.recursoId], ["cliente", "disponibilidad"]]),
   });
 }
 
 export function useDeleteSpecialSchedule() {
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: (
-      input: Pick<SaveSpecialScheduleInput, "tipo" | "recursoId" | "fecha">,
-    ) =>
-      apiFetch<{ deleted: boolean }>(
-        `/api/negocio/horarios-especiales?tipo=${input.tipo}&recursoId=${encodeURIComponent(input.recursoId)}&fecha=${input.fecha}`,
-        { method: "DELETE" },
-      ),
-    onSuccess: (_data, input) => {
-      queryClient.invalidateQueries({
-        queryKey: ["negocio", "horarios-especiales", input.tipo, input.recursoId],
-      });
-      queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });
-    },
+    mutationFn: (input: Pick<SaveSpecialScheduleInput, "tipo" | "recursoId" | "fecha">) =>
+      apiFetch<{ deleted: boolean }>(`/api/negocio/horarios-especiales?tipo=${input.tipo}&recursoId=${encodeURIComponent(input.recursoId)}&fecha=${input.fecha}`, { method: "DELETE" }),
+    onSuccess: (_d, input) => invalidateAll(qc, [["negocio", "horarios-especiales", input.tipo, input.recursoId], ["cliente", "disponibilidad"]]),
+  });
+}
+
+export function useBranchWeeklySchedule(sucursalId?: string) {
+  return useQuery({
+    queryKey: ["negocio", "horarios-sucursal", sucursalId],
+    queryFn: () => apiFetch<{ horarios: BranchScheduleItem[] }>(`/api/negocio/sucursales/horarios?sucursalId=${encodeURIComponent(sucursalId!)}`),
+    enabled: Boolean(sucursalId), staleTime: STALE_MS,
+  });
+}
+
+export function useSaveBranchWeeklySchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { sucursalId: string; horarios: BranchScheduleItem[] }) =>
+      putJson<{ horarios: BranchScheduleItem[] }>("/api/negocio/sucursales/horarios", input),
+    onSuccess: (_d, input) => invalidateAll(qc, [["negocio", "horarios-sucursal", input.sucursalId], ["cliente", "disponibilidad"]]),
+  });
+}
+
+export function useProfessionalWeeklySchedule(profesionalId?: string) {
+  return useQuery({
+    queryKey: ["negocio", "horarios-profesional", profesionalId],
+    queryFn: () => apiFetch<{ horarios: ProfessionalScheduleItem[] }>(`/api/negocio/profesionales/horarios?profesionalId=${encodeURIComponent(profesionalId!)}`),
+    enabled: Boolean(profesionalId), staleTime: STALE_MS,
+  });
+}
+
+export function useSaveProfessionalWeeklySchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { profesionalId: string; horarios: ProfessionalScheduleItem[] }) =>
+      putJson<{ horarios: ProfessionalScheduleItem[] }>("/api/negocio/profesionales/horarios", input),
+    onSuccess: (_d, input) =>
+      invalidateAll(qc, [["negocio", "horarios-profesional", input.profesionalId], ["negocio", "profesionales"], ["cliente", "catalogo"], ["cliente", "disponibilidad"]]),
   });
 }

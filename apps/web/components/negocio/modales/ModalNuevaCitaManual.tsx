@@ -73,14 +73,18 @@ export function ModalNuevaCitaManual({
           <ModalCitaManualScheduleFields
             sucursales={sucursales}
             servicios={servicios}
+            profesionales={form.profesionales}
             sucursalId={form.sucursalId}
             onChangeSucursal={form.setSelectedSucursalId}
             servicioId={form.servicioId}
             onChangeServicio={form.setSelectedServicioId}
+            profesionalId={form.profesionalId}
+            onChangeProfesional={form.setSelectedProfesionalId}
             fecha={form.fecha}
             onChangeFecha={form.setSelectedFecha}
             hora={form.hora}
             onChangeHora={form.setHora}
+            horariosDisponibles={form.horariosDisponibles}
             isSubmitting={form.isSubmitting}
           />
 

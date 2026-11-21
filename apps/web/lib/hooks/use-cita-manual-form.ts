@@ -1,52 +1,54 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useCrearReserva } from "./use-reserva";
+import { useCreateCitaManual } from "./use-negocio-citas";
 import { useAuthMe } from "./use-auth-me";
 import { useCatalogo } from "./use-catalogo";
-import { useQueryClient } from "@tanstack/react-query";
+import { useProfesionales } from "./use-negocio-queries";
+import { useDisponibilidad } from "./use-disponibilidad";
 import { notify } from "@/lib/utils/toast";
 import type { Sucursal, Servicio } from "@/lib/types";
 import {
-  getDefaultSucursalId, getDefaultServicioId, getTodayIsoDate, resolveProfesionalId,
+  FRANJAS_HORARIAS, buildManualCitaPayload, getDefaultSucursalId, getDefaultServicioId,
+  getEligibleProfesionales, getTodayIsoDate, resolveSelectedId, resolveSelectedSlot,
 } from "@/lib/utils/cita-manual-helpers";
 
-const normalizePhone = (raw: string) => raw.replace(/[\s\-().]/g, "").trim();
-
 interface UseCitaManualFormArgs {
-  isOpen: boolean;
-  onClose: () => void;
-  initialFecha?: string;
-  sucursales: Sucursal[];
-  servicios: Servicio[];
-  onSuccess?: () => void;
+  isOpen: boolean; onClose: () => void; initialFecha?: string;
+  sucursales: Sucursal[]; servicios: Servicio[]; onSuccess?: () => void;
 }
 
-export function useCitaManualForm({
-  isOpen, onClose, initialFecha, sucursales, servicios, onSuccess,
-}: UseCitaManualFormArgs) {
-  const queryClient = useQueryClient();
-  const crearReserva = useCrearReserva();
+export function useCitaManualForm({ isOpen, onClose, initialFecha, sucursales, servicios, onSuccess }: UseCitaManualFormArgs) {
+  const createCitaManual = useCreateCitaManual();
   const { data: auth } = useAuthMe();
   const { data: catalogoData } = useCatalogo(auth?.negocio?.slug);
 
-  const [selectedSucursalId, setSelectedSucursalId] = useState<string>("");
-  const [selectedServicioId, setSelectedServicioId] = useState<string>("");
-  const [selectedFecha, setSelectedFecha] = useState<string>("");
-  const [hora, setHora] = useState<string>("09:00");
-  const [clienteNombre, setClienteNombre] = useState<string>("");
-  const [clienteApellido, setClienteApellido] = useState<string>("");
-  const [clientePhone, setClientePhone] = useState<string>("");
-  const [clienteEmail, setClienteEmail] = useState<string>("");
-  const [notasCliente, setNotasCliente] = useState<string>("");
+  const [rawSucursalId, setRawSucursalId] = useState("");
+  const [rawServicioId, setRawServicioId] = useState("");
+  const [selectedProfesionalId, setSelectedProfesionalId] = useState("");
+  const [selectedFecha, setSelectedFecha] = useState("");
+  const [rawHora, setRawHora] = useState("09:00");
+  const [clienteNombre, setClienteNombre] = useState("");
+  const [clienteApellido, setClienteApellido] = useState("");
+  const [clientePhone, setClientePhone] = useState("");
+  const [clienteEmail, setClienteEmail] = useState("");
+  const [notasCliente, setNotasCliente] = useState("");
 
-  const sucursalId = selectedSucursalId || getDefaultSucursalId(sucursales);
-  const servicioId = selectedServicioId || getDefaultServicioId(servicios);
-  const fecha = selectedFecha || initialFecha || getTodayIsoDate();
+  const sucursalId = rawSucursalId || getDefaultSucursalId(sucursales);
+  const servicioId = rawServicioId || getDefaultServicioId(servicios);
+  const { data: profData } = useProfesionales({ sucursalId, activo: true });
+  const profesionales = getEligibleProfesionales(profData?.profesionales ?? catalogoData?.data?.profesionales ?? [], sucursalId, servicioId);
+  const profesionalId = resolveSelectedId(selectedProfesionalId, profesionales);
+  const fecha = selectedFecha || initialFecha || getTodayIsoDate(auth?.negocio?.zona_horaria);
+  const { data: dispData } = useDisponibilidad({ sucursalId, servicioId, fecha, profesionalId: profesionalId || undefined });
+  const horariosDisponibles = dispData?.horarios ?? FRANJAS_HORARIAS;
+  const hora = resolveSelectedSlot(rawHora, horariosDisponibles);
 
+  const setSelectedSucursalId = (id: string) => { setRawSucursalId(id); setSelectedProfesionalId(""); };
+  const setSelectedServicioId = (id: string) => { setRawServicioId(id); setSelectedProfesionalId(""); };
   const resetForm = () => {
-    setClienteNombre(""); setClienteApellido(""); setClientePhone(""); setClienteEmail("");
-    setNotasCliente(""); setSelectedSucursalId(""); setSelectedServicioId(""); setSelectedFecha(""); setHora("09:00");
+    setClienteNombre(""); setClienteApellido(""); setClientePhone(""); setClienteEmail(""); setNotasCliente("");
+    setRawSucursalId(""); setRawServicioId(""); setSelectedProfesionalId(""); setSelectedFecha(""); setRawHora("09:00");
   };
 
   useEffect(() => {
@@ -55,33 +57,22 @@ export function useCitaManualForm({
     window.addEventListener("keydown", handleKeyDown);
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
+    return () => { window.removeEventListener("keydown", handleKeyDown); document.body.style.overflow = originalOverflow; };
   }, [isOpen, onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPhone = normalizePhone(clientePhone);
-    if (!sucursalId || !servicioId || !fecha || !hora || !clienteNombre.trim() || !clienteApellido.trim() || !cleanPhone) {
-      notify.warning("Campos incompletos", "Por favor completa todos los campos requeridos para agendar.");
+    const res = buildManualCitaPayload({
+      sucursalId, servicioId, profesionalId, fecha, hora,
+      clienteNombre, clienteApellido, clientePhone, clienteEmail, notasCliente,
+    });
+    if (res.error || !res.payload) {
+      if (res.error) notify.warning(res.error[0], res.error[1]);
       return;
     }
-
-    const profesionalId = resolveProfesionalId(
-      catalogoData?.data?.profesionales ?? [], sucursalId, servicioId, auth?.negocio?.id,
-    );
-
     try {
-      await crearReserva.mutateAsync({
-        sucursalId, servicioId, profesionalId,
-        clienteNombre: clienteNombre.trim(), clienteApellido: clienteApellido.trim(),
-        clientePhone: cleanPhone || undefined, clienteEmail: clienteEmail.trim() || undefined,
-        fecha, hora, notasCliente: notasCliente.trim() || undefined, aceptaPrivacidad: true,
-      });
+      await createCitaManual.mutateAsync(res.payload);
       notify.success("Cita agendada", "La cita se ha registrado en la agenda.");
-      queryClient.invalidateQueries({ queryKey: ["negocio", "citas"] });
       onSuccess?.();
       resetForm();
       onClose();
@@ -91,9 +82,11 @@ export function useCitaManualForm({
   };
 
   return {
-    sucursalId, setSelectedSucursalId, servicioId, setSelectedServicioId, fecha, setSelectedFecha,
-    hora, setHora, clienteNombre, setClienteNombre, clienteApellido, setClienteApellido,
-    clientePhone, setClientePhone, clienteEmail, setClienteEmail, notasCliente, setNotasCliente,
-    isSubmitting: crearReserva.isPending, handleSubmit,
+    sucursalId, setSelectedSucursalId, servicioId, setSelectedServicioId,
+    profesionales, profesionalId, setSelectedProfesionalId,
+    fecha, setSelectedFecha, hora, setHora: setRawHora, horariosDisponibles,
+    clienteNombre, setClienteNombre, clienteApellido, setClienteApellido,
+    clientePhone, setClientePhone, clienteEmail, setClienteEmail,
+    notasCliente, setNotasCliente, isSubmitting: createCitaManual.isPending, handleSubmit,
   };
 }

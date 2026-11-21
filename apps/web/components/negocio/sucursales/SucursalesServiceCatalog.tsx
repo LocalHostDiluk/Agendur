@@ -1,9 +1,7 @@
 "use client";
 
-import { Clock, Scissors } from "lucide-react";
+import { Scissors } from "lucide-react";
 import type { Servicio } from "@/lib/types";
-import { Badge } from "@/components/ui/Badge";
-import { formatServicioPrecio, getServicioDuracion } from "@/lib/utils/sucursales-formatters";
 import { ServiciosLoadingSkeleton } from "./SucursalesSkeletons";
 import { SucursalesError } from "./SucursalesError";
 import { SucursalesEmpty } from "./SucursalesEmpty";
@@ -18,6 +16,7 @@ interface SucursalesServiceCatalogProps {
   canWriteServices?: boolean;
   onRetry: () => void;
   onCreateFirst: () => void;
+  onEdit?: (servicio: Servicio) => void;
   onToggleActivo: (id: string, isActivo: boolean) => void;
   onDelete: (servicio: Servicio) => void;
 }
@@ -30,6 +29,7 @@ export function SucursalesServiceCatalog({
   canWriteServices = true,
   onRetry,
   onCreateFirst,
+  onEdit,
   onToggleActivo,
   onDelete,
 }: SucursalesServiceCatalogProps) {
@@ -77,6 +77,7 @@ export function SucursalesServiceCatalog({
                       servicio={s}
                       isUpdating={updatingServiceId === s.id}
                       canWrite={canWriteServices}
+                      onEdit={onEdit}
                       onToggleActivo={onToggleActivo}
                       onDelete={onDelete}
                     />
@@ -87,44 +88,17 @@ export function SucursalesServiceCatalog({
           </div>
 
           <div className="block sm:hidden space-y-4">
-            {servicios.map((s) =>
-              canWriteServices ? (
-                <SucursalesServiceCard
-                  key={s.id}
-                  servicio={s}
-                  isUpdating={updatingServiceId === s.id}
-                  onToggleActivo={onToggleActivo}
-                  onDelete={onDelete}
-                />
-              ) : (
-                <div key={s.id} className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <h3 className="font-bricolage font-bold text-base text-text-primary">{s.nombre}</h3>
-                      {s.descripcion && <p className="text-xs text-text-secondary line-clamp-2">{s.descripcion}</p>}
-                    </div>
-                    <Badge variant={s.activo !== false ? "success" : "neutral"} size="sm" dot>
-                      {s.activo !== false ? "ACTIVA" : "PAUSADA"}
-                    </Badge>
-                  </div>
-                  <div className="space-y-2 pt-1 border-t border-border/60 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-text-muted font-medium">Duración:</span>
-                      <span className="font-mono font-semibold text-text-primary inline-flex items-center gap-1.5">
-                        <Clock className="w-3 h-3 text-text-muted" />
-                        <span>{getServicioDuracion(s)} min</span>
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-text-muted font-medium">Precio:</span>
-                      <span className="font-mono font-bold text-text-primary text-sm">
-                        ${formatServicioPrecio(s.precio)} <span className="text-[10px] text-text-muted font-normal">MXN</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ),
-            )}
+            {servicios.map((s) => (
+              <SucursalesServiceCard
+                key={s.id}
+                servicio={s}
+                isUpdating={updatingServiceId === s.id}
+                canWrite={canWriteServices}
+                onEdit={onEdit}
+                onToggleActivo={onToggleActivo}
+                onDelete={onDelete}
+              />
+            ))}
           </div>
         </div>
       )}

@@ -29,6 +29,37 @@ export function useCitasNegocio(filtros?: CitasFiltros) {
   });
 }
 
+export interface CreateCitaManualInput {
+  sucursalId: string;
+  servicioId: string;
+  profesionalId: string;
+  fecha: string;
+  hora: string;
+  clienteNombre: string;
+  clienteApellido: string;
+  clientePhone?: string | null;
+  clienteEmail?: string | null;
+  notasCliente?: string | null;
+}
+
+export function useCreateCitaManual() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateCitaManualInput) =>
+      apiFetch<{ cita: Cita }>("/api/negocio/citas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["negocio", "citas"] });
+      queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });
+    },
+  });
+}
+
 export function useUpdateCitaEstado() {
   const queryClient = useQueryClient();
 

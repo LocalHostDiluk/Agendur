@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Términos y Condiciones de Uso | Agendur",
   description:
     "Condiciones legales que regulan el acceso y uso de la plataforma SaaS de gestión de citas, sucursales y reservas en línea de Agendur.",
-  robots: { index: false, follow: false },
+  robots: { index: true, follow: true },
 };
 
 const SECTIONS: LegalSectionItem[] = [

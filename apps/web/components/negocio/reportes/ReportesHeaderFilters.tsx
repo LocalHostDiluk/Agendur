@@ -1,4 +1,4 @@
-import { Download, Building } from "lucide-react";
+import { Building, Clock, Download } from "lucide-react";
 import { Button, PendingBadge } from "@/components/ui";
 import type { RangoRapido } from "@/lib/utils/reportes-data";
 
@@ -45,11 +45,22 @@ export function ReportesHeaderFilters({
             <Download className="w-4 h-4" />
             <span>Exportar reporte</span>
             <span className="sr-only"> (Exportar informe)</span>
-            <PendingBadge
-              label="Pendiente"
-              tooltip="Descarga en PDF/CSV en desarrollo"
-            />
+            <PendingBadge label="Pendiente" tooltip="Descarga en PDF/CSV en desarrollo" />
           </Button>
+        </div>
+      </div>
+
+      {/* Banner Informativo con PendingBadge (INC-02) */}
+      <div className="rounded-2xl border border-dashed border-amber-500/30 bg-amber-500/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <PendingBadge label="Datos Simulados" tooltip="Módulo de analítica avanzada en preparación" />
+          <p className="text-xs text-text-secondary">
+            Las métricas y gráficas mostradas son ilustrativas mientras conectamos la analítica real.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-mono text-amber-700 dark:text-amber-300 bg-amber-500/10 px-3 py-1.5 rounded-lg shrink-0 border border-amber-500/20">
+          <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+          <span>Vista previa con datos simulados — Próximamente</span>
         </div>
       </div>
 
