@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { normalizeSupabaseUrl } from "@/lib/supabase/client";
 
 const PROTECTED_ROUTES = [
   "/dashboard",
@@ -11,11 +12,6 @@ const PROTECTED_ROUTES = [
   "/pagos",
   "/reportes",
 ] as const;
-
-function normalizeSupabaseUrl(url: string | undefined): string | undefined {
-  if (!url) return url;
-  return url.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
-}
 
 function isProtectedPath(pathname: string): boolean {
   return PROTECTED_ROUTES.some(
@@ -131,6 +127,15 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/dashboard/:path*",
+    "/agendas/:path*",
+    "/onboarding/:path*",
+    "/sucursales/:path*",
+    "/personal/:path*",
+    "/configuracion/:path*",
+    "/pagos/:path*",
+    "/reportes/:path*",
+    "/login/:path*",
+    "/register/:path*",
   ],
 };

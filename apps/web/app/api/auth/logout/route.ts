@@ -1,8 +1,11 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { assertTrustedOrigin } from "@/lib/security/origin";
 import { apiError, apiSuccess } from "@/lib/utils/api-error";
 
-export async function POST() {
+export async function POST(request?: Request) {
+  const originError = assertTrustedOrigin(request);
+  if (originError) return originError;
   try {
     const supabase = await createClient();
     const { error } = await supabase.auth.signOut();

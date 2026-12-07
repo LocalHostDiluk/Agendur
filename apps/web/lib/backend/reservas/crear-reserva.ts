@@ -22,6 +22,12 @@ export interface CrearReservaInput {
   aceptaPoliticaCancelacion?: boolean;
 }
 
+const verifiedSubscriptionInputs = new WeakSet<CrearReservaInput>();
+
+export function markSubscriptionVerified(input: CrearReservaInput): void {
+  verifiedSubscriptionInputs.add(input);
+}
+
 function bookingError(message: string, status = 400, code = "INVALID_BOOKING_DATA") {
   return Object.assign(new Error(message), { status, code });
 }
@@ -30,7 +36,10 @@ function isSelectionNotFoundError(error: { code?: string } | null): boolean {
   return Boolean(error && (error.code === "PGRST116" || error.code === "22P02"));
 }
 
-async function cargarContextoNegocio(input: CrearReservaInput) {
+async function cargarContextoYValidar(
+  input: CrearReservaInput,
+  skipSubscriptionCheck: boolean,
+) {
   const { data: sucursal, error: sucErr } = await adminClient
     .from("sucursales")
     .select("id, negocio_id, activa, nombre, zona_horaria")
@@ -47,15 +56,36 @@ async function cargarContextoNegocio(input: CrearReservaInput) {
     throw bookingError("La sucursal seleccionada no existe o no está activa.", 400, "INVALID_BOOKING_SELECTION");
   }
 
-  await assertActiveSubscription(sucursal.negocio_id);
+  if (!skipSubscriptionCheck) {
+    await assertActiveSubscription(sucursal.negocio_id);
+  }
 
-  const { data: negocio, error: negocioError } = await adminClient
-    .from("negocios")
-    .select("telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria")
-    .eq("id", sucursal.negocio_id)
-    .is("desactivado_at", null)
-    .single();
+  const [negocioRes, servRes, profRes, asignacionRes] = await Promise.all([
+    adminClient
+      .from("negocios")
+      .select("telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria")
+      .eq("id", sucursal.negocio_id)
+      .is("desactivado_at", null)
+      .single(),
+    adminClient
+      .from("servicios")
+      .select("id, negocio_id, duracion_minutos, buffer_minutos, precio, activo, nombre")
+      .eq("id", input.servicioId)
+      .single(),
+    adminClient
+      .from("profesionales")
+      .select("id, sucursal_id, activo, nombre")
+      .eq("id", input.profesionalId)
+      .single(),
+    adminClient
+      .from("profesional_servicios")
+      .select("profesional_id")
+      .eq("profesional_id", input.profesionalId)
+      .eq("servicio_id", input.servicioId)
+      .maybeSingle(),
+  ]);
 
+  const { data: negocio, error: negocioError } = negocioRes;
   if (negocioError || !negocio) {
     throw bookingError("No se pudo consultar la configuración de reservas.", 503, "BOOKING_CONFIG_UNAVAILABLE");
   }
@@ -83,21 +113,7 @@ async function cargarContextoNegocio(input: CrearReservaInput) {
     throw bookingError("La fecha y hora de la cita deben ser futuras.", 400, "PAST_BOOKING_DATE");
   }
 
-  return { sucursal, negocio };
-}
-
-async function cargarServicioYProfesional(
-  sucursalId: string,
-  negocioId: string,
-  servicioId: string,
-  profesionalId: string,
-) {
-  const { data: servicio, error: servErr } = await adminClient
-    .from("servicios")
-    .select("id, negocio_id, duracion_minutos, buffer_minutos, precio, activo, nombre")
-    .eq("id", servicioId)
-    .single();
-
+  const { data: servicio, error: servErr } = servRes;
   if (servErr) {
     if (isSelectionNotFoundError(servErr)) {
       throw bookingError("El servicio seleccionado no existe o no está activo.", 400, "INVALID_BOOKING_SELECTION");
@@ -107,16 +123,11 @@ async function cargarServicioYProfesional(
   if (!servicio || !servicio.activo) {
     throw bookingError("El servicio seleccionado no existe o no está activo.", 400, "INVALID_BOOKING_SELECTION");
   }
-  if (servicio.negocio_id !== negocioId) {
+  if (servicio.negocio_id !== sucursal.negocio_id) {
     throw bookingError("El servicio no pertenece al negocio de la sucursal seleccionada.", 400, "INVALID_BOOKING_SELECTION");
   }
 
-  const { data: profesional, error: profErr } = await adminClient
-    .from("profesionales")
-    .select("id, sucursal_id, activo, nombre")
-    .eq("id", profesionalId)
-    .single();
-
+  const { data: profesional, error: profErr } = profRes;
   if (profErr) {
     if (isSelectionNotFoundError(profErr)) {
       throw bookingError("El profesional seleccionado no existe o no está activo.", 400, "INVALID_BOOKING_SELECTION");
@@ -126,17 +137,11 @@ async function cargarServicioYProfesional(
   if (!profesional || !profesional.activo) {
     throw bookingError("El profesional seleccionado no existe o no está activo.", 400, "INVALID_BOOKING_SELECTION");
   }
-  if (profesional.sucursal_id !== sucursalId) {
+  if (profesional.sucursal_id !== input.sucursalId) {
     throw bookingError("El profesional seleccionado no pertenece a esta sucursal.", 400, "INVALID_BOOKING_SELECTION");
   }
 
-  const { data: asignacion, error: asignacionErr } = await adminClient
-    .from("profesional_servicios")
-    .select("profesional_id")
-    .eq("profesional_id", profesionalId)
-    .eq("servicio_id", servicioId)
-    .maybeSingle();
-
+  const { data: asignacion, error: asignacionErr } = asignacionRes;
   if (asignacionErr) {
     if (asignacionErr.code === "22P02") {
       throw bookingError("El profesional seleccionado no ofrece el servicio solicitado.", 400, "INVALID_BOOKING_SELECTION");
@@ -147,7 +152,7 @@ async function cargarServicioYProfesional(
     throw bookingError("El profesional seleccionado no ofrece el servicio solicitado.", 400, "INVALID_BOOKING_SELECTION");
   }
 
-  return servicio;
+  return { sucursal, negocio, servicio };
 }
 
 /**
@@ -155,6 +160,7 @@ async function cargarServicioYProfesional(
  */
 export async function crearReservaCita(
   input: CrearReservaInput,
+  options?: { skipSubscriptionCheck?: boolean },
 ): Promise<Cita> {
   // Sin captura local: `apiError` reporta una sola vez en la frontera HTTP.
   const {
@@ -172,10 +178,8 @@ export async function crearReservaCita(
     throw bookingError("Fecha u hora inválidas.", 400, "INVALID_DATE_TIME");
   }
 
-  const { sucursal, negocio } = await cargarContextoNegocio(input);
-  const servicio = await cargarServicioYProfesional(
-    sucursalId, sucursal.negocio_id, servicioId, profesionalId,
-  );
+  const skipSubscriptionCheck = Boolean(options?.skipSubscriptionCheck || verifiedSubscriptionInputs.has(input));
+  const { sucursal, negocio, servicio } = await cargarContextoYValidar(input, skipSubscriptionCheck);
 
   const horaInicioMin = timeToMinutes(hora);
   const duracionMin = servicio.duracion_minutos || 30;

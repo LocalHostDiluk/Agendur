@@ -38,7 +38,7 @@ function accessFailure(error: unknown): NextResponse | null {
  */
 export async function GET(request: NextRequest | Request): Promise<NextResponse> {
   try {
-    const access = await getAuthenticatedNegocio("appointments:read");
+    const access = await requireNegocioAccess("appointments:read");
     const url = new URL(request.url);
     const result = await consultarCitasNegocio(access, {
       sucursalId: url.searchParams.get("sucursalId"),

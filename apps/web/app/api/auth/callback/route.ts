@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 
 /**
  * Endpoint de intercambio de código PKCE de autenticación.
- * Se ejecuta cuando el usuario hace clic en el enlace de confirmación enviado a su correo por Resend.
+ * Se ejecuta cuando el usuario hace clic en el enlace de confirmación enviado por el servicio de correo configurado en Supabase Auth.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);

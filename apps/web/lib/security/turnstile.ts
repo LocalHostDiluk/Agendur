@@ -16,6 +16,11 @@ interface TurnstileVerifyResponse {
 // Clave oficial de prueba de Cloudflare (solo para development/test)
 export const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
 
+/** Indica si la verificación Turnstile debe exigirse en el entorno actual. */
+export function shouldEnforceTurnstile(): boolean {
+  return process.env.NODE_ENV !== "test" || process.env.AGENDUR_ENFORCE_TURNSTILE === "true";
+}
+
 function resolveTurnstileSecretKey(): string | undefined {
   const configuredSecret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY?.trim();
   if (configuredSecret) return configuredSecret;

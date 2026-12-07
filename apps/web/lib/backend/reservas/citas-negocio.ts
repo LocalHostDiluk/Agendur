@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
-import { apiError } from "@/lib/utils/api-error";
+import { apiError, isValidResourceId } from "@/lib/utils/api-error";
 import { isCalendarDate } from "@/lib/utils/business-date";
 import type { Cita, EstadoCita } from "@/lib/types";
-import { crearReservaCita, type CrearReservaInput } from "./crear-reserva";
+import { crearReservaCita, markSubscriptionVerified, type CrearReservaInput } from "./crear-reserva";
 
-const ESTADOS_CITA: readonly EstadoCita[] = [
-  "pendiente_pago", "confirmada", "completada", "cancelada", "no_asistio",
-] as const;
+const ESTADOS_CITA: readonly EstadoCita[] = ["pendiente_pago", "confirmada", "completada", "cancelada", "no_asistio"] as const;
 
 const ESTADOS_PATCH_PERMITIDOS = ["confirmada", "cancelada", "completada", "no_asistio"] as const;
 type EstadoPatch = (typeof ESTADOS_PATCH_PERMITIDOS)[number];
@@ -22,21 +20,20 @@ const TRANSICIONES_PERMITIDAS: Record<EstadoCita, readonly EstadoPatch[]> = {
 };
 
 const MAX_NOTAS_LENGTH = 2000;
-const CITA_SELECT = "*, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido, telefono, email)";
+const CITA_SELECT =
+  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, hora_fin_buffer, estado, duracion_minutos_snapshot, precio_servicio_snapshot, buffer_minutos_snapshot, notas_cliente, notas_internas, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido, telefono, email)";
 
 interface PatchCitaInput { citaId: string; nuevoEstado?: EstadoPatch; notasInternas?: string | null; }
-type CitaApiRow = Record<string, unknown> & {
-  cliente?: { nombre: string; apellido: string | null; telefono: string | null; email: string | null; } | null;
-};
-export interface ConsultarCitasParams {
-  sucursalId: string | null; fechaInicio: string | null; fechaFin: string | null; estado: string | null;
-}
+type ClienteRel = { nombre: string; apellido: string | null; telefono: string | null; email: string | null };
+type CitaApiRow = Record<string, unknown> & { cliente?: ClienteRel | ClienteRel[] | null };
+export interface ConsultarCitasParams { sucursalId: string | null; fechaInicio: string | null; fechaFin: string | null; estado: string | null; }
 
 export function citaConContratoLegacy({ cliente, ...cita }: CitaApiRow) {
+  const c = Array.isArray(cliente) ? cliente[0] : cliente;
   return {
     ...cita,
-    cliente_nombre: cliente?.nombre ?? "", cliente_apellido: cliente?.apellido ?? "",
-    cliente_telefono: cliente?.telefono ?? null, cliente_email: cliente?.email ?? null,
+    cliente_nombre: c?.nombre ?? "", cliente_apellido: c?.apellido ?? "",
+    cliente_telefono: c?.telefono ?? null, cliente_email: c?.email ?? null,
     hora_fin: cita.hora_fin_servicio, precio_total: cita.precio_servicio_snapshot,
   };
 }
@@ -54,6 +51,9 @@ export async function consultarCitasNegocio(
   params: ConsultarCitasParams,
 ): Promise<{ citas: Array<ReturnType<typeof citaConContratoLegacy>> } | NextResponse> {
   const { sucursalId, fechaInicio, fechaFin, estado } = params;
+  if (sucursalId && !isValidResourceId(sucursalId)) {
+    return apiError("Identificador de sucursal inválido.", undefined, { status: 400, code: "INVALID_UUID", capture: false });
+  }
   const scopeError = assertBranchScope(access, sucursalId);
   if (scopeError) return scopeError;
   if (estado && !ESTADOS_CITA.includes(estado as EstadoCita)) {
@@ -76,10 +76,10 @@ export async function consultarCitasNegocio(
   if (fechaFin) query = query.lte("fecha", fechaFin);
   if (estado) query = query.eq("estado", estado);
 
-  const { data: citas, error: citasError } = await query.order("fecha", { ascending: false });
-  if (citasError) {
-    return apiError(citasError, "Error al obtener las citas del negocio.", { extra: { route: "GET /api/negocio/citas" } });
-  }
+  const ordered = query.order("fecha", { ascending: false });
+  const canLimit = !fechaInicio && !fechaFin && typeof (ordered as { limit?: unknown }).limit === "function";
+  const { data: citas, error: citasError } = await (canLimit ? (ordered as unknown as { limit: (n: number) => typeof ordered }).limit(500) : ordered);
+  if (citasError) return apiError(citasError, "Error al obtener las citas del negocio.", { extra: { route: "GET /api/negocio/citas" } });
   return { citas: (citas || []).map((cita) => citaConContratoLegacy(cita as CitaApiRow)) };
 }
 
@@ -104,15 +104,14 @@ function parsePatchCitaInput(body: unknown): PatchCitaInput | NextResponse {
   if (!citaId || typeof citaId !== "string" || !citaId.trim()) {
     return apiError("El parámetro citaId es requerido.", undefined, { status: 400, code: "MISSING_CITA_ID" });
   }
+  if (!isValidResourceId(citaId)) {
+    return apiError("Identificador de cita inválido.", undefined, { status: 400, code: "INVALID_UUID", capture: false });
+  }
 
   let estadoValidado: EstadoPatch | undefined;
   if (nuevoEstado !== undefined) {
     if (typeof nuevoEstado !== "string" || !ESTADOS_PATCH_PERMITIDOS.includes(nuevoEstado as EstadoPatch)) {
-      return apiError(
-        "Estado inválido. Valores permitidos: confirmada, cancelada, completada, no_asistio.",
-        undefined,
-        { status: 400, code: "INVALID_ESTADO" },
-      );
+      return apiError("Estado inválido. Valores permitidos: confirmada, cancelada, completada, no_asistio.", undefined, { status: 400, code: "INVALID_ESTADO" });
     }
     estadoValidado = nuevoEstado as EstadoPatch;
   }
@@ -122,7 +121,7 @@ function parsePatchCitaInput(body: unknown): PatchCitaInput | NextResponse {
   if (!estadoValidado && notasInternas === undefined) {
     return apiError("Debes enviar nuevoEstado o notas para actualizar la cita.", undefined, { status: 400, code: "MISSING_UPDATE_FIELDS" });
   }
-  return { citaId, nuevoEstado: estadoValidado, notasInternas };
+  return { citaId: citaId.trim(), nuevoEstado: estadoValidado, notasInternas };
 }
 
 function validateEstadoTransition(estadoActual: EstadoCita, nuevoEstado: EstadoPatch): NextResponse | null {
@@ -188,6 +187,9 @@ function parseCreateCitaInput(body: unknown): CrearReservaInput | NextResponse {
   if (reqKeys.some((k) => typeof p[k] !== "string" || !(p[k] as string).trim())) {
     return badInput("Campos requeridos faltantes: sucursalId, servicioId, profesionalId, clienteNombre, clienteApellido, fecha, hora.", "MISSING_REQUIRED_FIELDS");
   }
+  if ([p.sucursalId, p.servicioId, p.profesionalId].some((id) => !isValidResourceId(id))) {
+    return badInput("Identificadores de reserva inválidos.", "INVALID_UUID");
+  }
   const clienteNombre = (p.clienteNombre as string).trim();
   const clienteApellido = (p.clienteApellido as string).trim();
   const hora = (p.hora as string).trim();
@@ -233,6 +235,7 @@ export async function crearCitaManualNegocio(
   if (sucursal.negocio_id !== access.negocioId) return apiError("No tienes acceso a esa sucursal.", undefined, { status: 403, code: "BUSINESS_ACCESS_DENIED" });
 
   try {
+    markSubscriptionVerified(input);
     return { cita: await crearReservaCita(input) };
   } catch (error: unknown) {
     const status = (error as { status?: number })?.status;

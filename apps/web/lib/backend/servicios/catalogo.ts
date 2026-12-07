@@ -1,8 +1,12 @@
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { apiError } from "@/lib/utils/api-error";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { validarNuevoServicio, validarCambiosServicio } from "./validar-servicio";
+
+const SERVICIO_SELECT =
+  "id, negocio_id, nombre, descripcion, duracion_minutos, buffer_minutos, precio, activo, created_at, updated_at";
 
 export async function consultarServicios(access: NegocioAccess) {
   let allowedServiceIds: string[] | null = null;
@@ -19,7 +23,7 @@ export async function consultarServicios(access: NegocioAccess) {
 
   let query = adminClient
     .from("servicios")
-    .select("*")
+    .select(SERVICIO_SELECT)
     .eq("negocio_id", access.negocioId);
 
   if (allowedServiceIds) query = query.in("id", allowedServiceIds);
@@ -32,6 +36,8 @@ export async function consultarServicios(access: NegocioAccess) {
 
   return { servicios: servicios || [] };
 }
+
+export const getCachedServicios = cache(consultarServicios);
 
 export async function crearServicio(access: NegocioAccess, body: unknown) {
   const values = validarNuevoServicio(body);
@@ -49,7 +55,7 @@ export async function crearServicio(access: NegocioAccess, body: unknown) {
       descripcion: cleanDescripcion,
       activo: true,
     })
-    .select()
+    .select(SERVICIO_SELECT)
     .single();
 
   if (insertError || !nuevoServicio) {
@@ -101,7 +107,7 @@ export async function actualizarServicio(access: NegocioAccess, body: unknown) {
     .update(updates)
     .eq("id", servicioId)
     .eq("negocio_id", access.negocioId)
-    .select()
+    .select(SERVICIO_SELECT)
     .single();
 
   if (updateError || !updatedServicio) {

@@ -1,19 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
+import { assertTrustedOrigin } from "@/lib/security/origin";
 import { apiError, apiSuccess } from "@/lib/utils/api-error";
 import { eliminarCuentaPropietario } from "@/lib/backend/auth/eliminar-cuenta";
 
 export async function DELETE(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
-    return apiError("Origen no permitido.", undefined, {
-      status: 403,
-      code: "ORIGIN_MISMATCH",
-      capture: false,
-    });
-  }
+  const originError = assertTrustedOrigin(request, { requireOriginHeader: true });
+  if (originError) return originError;
 
-  if (process.env.NODE_ENV !== "test") {
+  if (shouldEnforceRateLimit()) {
     const rateLimit = await checkRateLimit(request, {
       limit: 3,
       windowMs: 15 * 60 * 1000,

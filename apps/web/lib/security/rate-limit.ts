@@ -209,13 +209,18 @@ export async function checkRateLimit(
   return checkMemoryRateLimit(key, limit, windowMs, now);
 }
 
-/** Aplica rate limit HTTP (omitiendo `NODE_ENV === "test"`) y responde `429` con `Retry-After`. */
+/** Indica si el rate limiting HTTP debe aplicarse en el entorno actual. */
+export function shouldEnforceRateLimit(): boolean {
+  return process.env.NODE_ENV !== "test" || process.env.AGENDUR_ENFORCE_RATE_LIMIT === "true";
+}
+
+/** Aplica rate limit HTTP (omitiendo `NODE_ENV === "test"` salvo opt-in) y responde `429` con `Retry-After`. */
 export async function enforceRateLimitResponse(
   request: Request,
   options: RateLimitOptions,
   errorMessage = "Demasiadas solicitudes. Intenta más tarde.",
 ): Promise<NextResponse | null> {
-  if (process.env.NODE_ENV === "test") return null;
+  if (!shouldEnforceRateLimit()) return null;
 
   const rateLimit = await checkRateLimit(request, options);
   if (rateLimit.success) return null;

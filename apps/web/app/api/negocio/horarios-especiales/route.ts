@@ -73,7 +73,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       : "id, fecha, cerrado, hora_inicio, hora_fin, motivo";
     let query = admin.from(table).select(columns)
       .eq(resourceColumn, input.recursoId).order("fecha", { ascending: true });
-    if (input.fecha) query = query.eq("fecha", input.fecha);
+    if (input.fecha) {
+      query = query.eq("fecha", input.fecha);
+    } else if (typeof (query as { gte?: unknown }).gte === "function") {
+      const fecha30DiasAtras = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+      query = query.gte("fecha", fecha30DiasAtras);
+    }
     const { data, error } = await query;
     if (error) throw error;
     return apiSuccess({

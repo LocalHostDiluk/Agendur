@@ -1,13 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-
-/**
- * Normaliza la URL de Supabase para remover /rest/v1 o trailing slashes si fueron copiados por error.
- */
-function normalizeSupabaseUrl(url: string | undefined): string | undefined {
-  if (!url) return url;
-  return url.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
-}
+import { normalizeSupabaseUrl } from "@/lib/supabase/client";
 
 /**
  * Crea un cliente de Supabase para su uso en Server Components,

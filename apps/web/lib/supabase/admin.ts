@@ -1,17 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
+import { normalizeSupabaseUrl } from "@/lib/supabase/client";
 
 if (typeof window !== "undefined") {
   throw new Error(
     "El cliente administrativo de Supabase no puede ser ejecutado en el navegador.",
   );
-}
-
-/**
- * Normaliza la URL de Supabase para remover /rest/v1 o trailing slashes si fueron copiados por error.
- */
-function normalizeSupabaseUrl(url: string | undefined): string | undefined {
-  if (!url) return url;
-  return url.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
 }
 
 /**

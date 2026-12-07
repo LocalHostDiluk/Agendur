@@ -10,13 +10,13 @@ export interface PerfilUsuario {
   nombres: string;
   apellidos: string;
   telefono: string | null;
-  rol: RegistroRol | null;
+  rol?: RegistroRol | null;
   locale: string;
 }
 
 export interface Negocio {
   id: string;
-  owner_id: string;
+  owner_id: string | null;
   nombre_comercial: string;
   slug: string;
   logo_url: string | null;
@@ -31,6 +31,7 @@ export interface Negocio {
   email_cliente_requerido: boolean;
   notas_cliente_habilitadas: boolean;
   politica_cancelacion: string | null;
+  desactivado_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -264,10 +265,11 @@ export interface AuthMeResponse {
   user: {
     id: string;
     email: string;
-    createdAt: string;
+    createdAt?: string;
   } | null;
   negocio: Negocio | null;
   suscripcion: Suscripcion | null;
+  estaVencida?: boolean;
   perfil?: PerfilUsuario | null;
   sucursalesCount?: number;
   sucursalesActivasCount?: number;
@@ -276,6 +278,8 @@ export interface AuthMeResponse {
     role: "owner" | "manager" | "receptionist" | "professional";
     sucursalId: string | null;
     profesionalId: string | null;
+    profesionalIds?: string[];
+    sucursalIds?: string[];
     capabilities: string[];
   };
   availableBusinesses?: { id: string; nombre: string; role: string }[];

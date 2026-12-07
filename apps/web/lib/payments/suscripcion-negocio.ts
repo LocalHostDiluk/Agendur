@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiSuccess } from "@/lib/utils/api-error";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { resolveRequestOrigin } from "@/lib/security/origin";
+import { checkRateLimit, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   getSubscriptionUsage,
@@ -59,12 +60,17 @@ export async function obtenerNegocioParaSuscripcion(negocioId: string) {
 export async function consultarSuscripcionNegocio(
   negocioId: string,
 ): Promise<NextResponse> {
-  const negocio = await obtenerNegocioParaSuscripcion(negocioId);
+  const negocioPromise = obtenerNegocioParaSuscripcion(negocioId);
+  const usagePromise = getSubscriptionUsage(negocioId);
+  // Evita unhandledRejection si `negocioPromise` falla o devuelve null antes.
+  void usagePromise.catch(() => undefined);
+
+  const negocio = await negocioPromise;
   if (!negocio) {
     return apiError("No se encontró un negocio registrado para esta cuenta.", undefined, { status: 404 });
   }
+  const usage = await usagePromise;
 
-  const usage = await getSubscriptionUsage(negocio.id);
   // `useSuscripcion` lee { data }: no aplanar esta respuesta.
   return apiSuccess({ data: { negocio, ...usage } });
 }
@@ -92,7 +98,7 @@ async function iniciarCheckoutStripe(
     );
   }
 
-  if (process.env.NODE_ENV !== "test") {
+  if (shouldEnforceRateLimit()) {
     const rateLimit = await checkRateLimit(req, {
       limit: 5,
       windowMs: 10 * 60 * 1000,
@@ -119,7 +125,7 @@ async function iniciarCheckoutStripe(
     }
   }
 
-  const origin = req.nextUrl.origin;
+  const origin = resolveRequestOrigin(req);
   const adapter = getPaymentAdapter("stripe");
   const result = await adapter.createCheckoutSession({
     negocioId: params.negocio.id,
@@ -142,6 +148,34 @@ async function iniciarCheckoutStripe(
   return apiSuccess({ checkoutUrl: result.url, sessionId: result.sessionId });
 }
 
+function parseCambioSuscripcionBody(rawBody: unknown) {
+  const body = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+    ? (rawBody as Record<string, unknown>)
+    : {};
+  const { plan_nombre, intervalo = "mensual", pasarela = "manual", notas_admin, successUrl, cancelUrl } = body;
+
+  if (typeof plan_nombre !== "string" || !isValidPlan(plan_nombre)) {
+    return apiError("Selecciona un plan válido: starter, pro o business.", undefined, { status: 400, code: "INVALID_PLAN" });
+  }
+  if (intervalo !== "mensual" && intervalo !== "anual") {
+    return apiError("El periodo de cobro debe ser mensual o anual.", undefined, { status: 400, code: "INVALID_INTERVAL" });
+  }
+  if (typeof pasarela !== "string" || !PASARELAS_VALIDAS.includes(pasarela as PasarelaPago)) {
+    return apiError(`Método de pago no válido. Opciones disponibles: ${PASARELAS_VALIDAS.join(", ")}.`, undefined, { status: 400, code: "INVALID_GATEWAY" });
+  }
+  if (notas_admin !== undefined && notas_admin !== null && (typeof notas_admin !== "string" || notas_admin.trim().length > 1000)) {
+    return apiError("Las notas administrativas no pueden exceder 1000 caracteres.", undefined, { status: 400, code: "INVALID_NOTES" });
+  }
+  return {
+    planNombre: plan_nombre as PlanNombre,
+    intervalo: intervalo as IntervaloPlan,
+    pasarela: pasarela as PasarelaPago,
+    cleanNotas: typeof notas_admin === "string" ? notas_admin.trim() : "",
+    successUrl: typeof successUrl === "string" ? successUrl : undefined,
+    cancelUrl: typeof cancelUrl === "string" ? cancelUrl : undefined,
+  };
+}
+
 export async function procesarCambioSuscripcionNegocio(
   req: NextRequest,
   params: { negocioId: string; userEmail: string },
@@ -151,64 +185,29 @@ export async function procesarCambioSuscripcionNegocio(
     return apiError("No se encontró un negocio registrado para esta cuenta.", undefined, { status: 404 });
   }
 
-  const body = await req.json().catch(() => ({}));
-  const {
-    plan_nombre,
-    intervalo = "mensual",
-    pasarela = "manual",
-    notas_admin,
-    successUrl,
-    cancelUrl,
-  } = body;
-
-  if (!plan_nombre || !isValidPlan(plan_nombre)) {
-    return apiError("Selecciona un plan válido: starter, pro o business.", undefined, {
-      status: 400,
-      code: "INVALID_PLAN",
-    });
-  }
-
-  if (intervalo !== "mensual" && intervalo !== "anual") {
-    return apiError("El periodo de cobro debe ser mensual o anual.", undefined, {
-      status: 400,
-      code: "INVALID_INTERVAL",
-    });
-  }
-
-  if (!PASARELAS_VALIDAS.includes(pasarela)) {
-    return apiError(
-      `Método de pago no válido. Opciones disponibles: ${PASARELAS_VALIDAS.join(", ")}.`,
-      undefined,
-      { status: 400, code: "INVALID_GATEWAY" },
-    );
-  }
+  const parsed = parseCambioSuscripcionBody(await req.json().catch(() => null));
+  if (parsed instanceof NextResponse) return parsed;
+  const { planNombre, intervalo, pasarela, cleanNotas, successUrl, cancelUrl } = parsed;
 
   if (pasarela === "stripe") {
-    return iniciarCheckoutStripe(req, {
-      negocio,
-      userEmail: params.userEmail,
-      planNombre: plan_nombre as PlanNombre,
-      intervalo: intervalo as IntervaloPlan,
-      successUrl,
-      cancelUrl,
-    });
+    return iniciarCheckoutStripe(req, { negocio, userEmail: params.userEmail, planNombre, intervalo, successUrl, cancelUrl });
   }
 
-  const origin = req.nextUrl.origin;
+  const origin = resolveRequestOrigin(req);
   const adapter = getPaymentAdapter(pasarela);
   const result = await adapter.createCheckoutSession({
     negocioId: negocio.id,
     userEmail: params.userEmail,
     userName: negocio.nombre_comercial,
-    planNombre: plan_nombre as PlanNombre,
-    intervalo: intervalo as IntervaloPlan,
+    planNombre,
+    intervalo,
     successUrl: validateRedirectUrl(successUrl, origin, `${origin}/dashboard?subscription=pending`),
     cancelUrl: validateRedirectUrl(cancelUrl, origin, `${origin}/dashboard`),
-    metadata: { notas: notas_admin || `Solicitud de pago pendiente (${pasarela})` },
+    metadata: { notas: cleanNotas || `Solicitud de pago pendiente (${pasarela})` },
   });
 
   return apiSuccess({
-    message: `Solicitud de suscripción al plan ${plan_nombre} registrada. Pendiente de confirmación de pago vía ${pasarela}.`,
+    message: `Solicitud de suscripción al plan ${planNombre} registrada. Pendiente de confirmación de pago vía ${pasarela}.`,
     sessionId: result.sessionId,
     redirectUrl: result.url,
     estado: "pending_confirmation",

@@ -1,5 +1,9 @@
+import { cache } from "react";
 import { adminClient } from "@/lib/supabase/admin";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
+
+const PROFESIONAL_SELECT =
+  "id, sucursal_id, usuario_id, nombre, apellido, cargo, email, telefono, avatar_url, activo, created_at, updated_at";
 
 export async function getNegocioSucursalesIds(negocioId: string): Promise<string[]> {
   const { data: sucursales, error } = await adminClient
@@ -29,10 +33,17 @@ async function enriquecerProfesionales<T extends { id: string }>(profsList: T[])
     serviciosMap.set(rel.profesional_id, current);
   });
 
+  const horariosMap = new Map<string, NonNullable<typeof horarios>>();
+  for (const horario of horarios || []) {
+    const current = horariosMap.get(horario.profesional_id) ?? [];
+    current.push(horario);
+    horariosMap.set(horario.profesional_id, current);
+  }
+
   return profsList.map((p) => ({
     ...p,
     serviciosIds: serviciosMap.get(p.id) || [],
-    horarios: (horarios || []).filter((horario) => horario.profesional_id === p.id),
+    horarios: horariosMap.get(p.id) ?? [],
   }));
 }
 
@@ -60,7 +71,7 @@ export async function consultarProfesionales(
 
   let query = adminClient
     .from("profesionales")
-    .select("*")
+    .select(PROFESIONAL_SELECT)
     .in("sucursal_id", targetSucursalIds)
     .order("nombre", { ascending: true });
 
@@ -77,3 +88,7 @@ export async function consultarProfesionales(
   const resultado = await enriquecerProfesionales(profesionales || []);
   return { profesionales: resultado };
 }
+
+export const getCachedProfesionales = cache((access: NegocioAccess) =>
+  consultarProfesionales(access, null, null),
+);

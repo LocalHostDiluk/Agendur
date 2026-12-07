@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
-import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
-import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import { checkRateLimit, getClientIp, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
+import { shouldEnforceTurnstile, verifyTurnstileToken } from "@/lib/security/turnstile";
+import { resolveRequestOrigin } from "@/lib/security/origin";
 import { validarPayloadRegistro } from "@/lib/backend/auth/validar-registro";
 import { registrarCuenta } from "@/lib/backend/auth/registrar-cuenta";
 
@@ -35,7 +36,7 @@ async function enforceRegisterRateLimit(
 
 export async function POST(request: Request) {
   try {
-    if (process.env.NODE_ENV !== "test") {
+    if (shouldEnforceRateLimit()) {
       const rateLimited = await enforceRegisterRateLimit(request);
       if (rateLimited) return rateLimited;
     }
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (process.env.NODE_ENV !== "test") {
+    if (shouldEnforceTurnstile()) {
       const clientIp = getClientIp(request);
       const rawToken = (body as { turnstileToken?: unknown }).turnstileToken;
       const turnstile = await verifyTurnstileToken(
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
     const validacion = validarPayloadRegistro(body as Record<string, unknown>);
     if (validacion instanceof NextResponse) return validacion;
 
-    const callbackUrl = new URL("/api/auth/callback", request.url).toString();
+    const callbackUrl = new URL("/api/auth/callback", resolveRequestOrigin(request)).toString();
     return await registrarCuenta(validacion, callbackUrl);
   } catch (error) {
     Sentry.captureException(error);

@@ -1,36 +1,14 @@
-import * as Sentry from "@sentry/nextjs";
+import { cache } from "react";
 import { adminClient } from "@/lib/supabase/admin";
 import { getSubscriptionUsage } from "@/lib/payments";
 import type { Sucursal } from "@/lib/types";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { assertActiveSubscription } from "@/lib/payments/guards";
-import { apiError } from "@/lib/utils/api-error";
+import { apiError, isValidResourceId } from "@/lib/utils/api-error";
 
 const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5, 6] as const;
-
-export async function getSucursalesByNegocio(slug: string): Promise<Sucursal[]> {
-  try {
-    const { data: negocio, error: negError } = await adminClient
-      .from("negocios").select("id").eq("slug", slug).is("desactivado_at", null).maybeSingle();
-    if (negError || !negocio) return [];
-
-    const { data: sucursales, error: sucError } = await adminClient
-      .from("sucursales").select("*").eq("negocio_id", negocio.id).eq("activa", true)
-      .order("es_matriz", { ascending: false }).order("created_at", { ascending: true });
-    if (sucError || !sucursales) return [];
-
-    const { data: profs } = await adminClient
-      .from("profesionales").select("id, sucursal_id")
-      .in("sucursal_id", sucursales.map((s) => s.id)).eq("activo", true);
-
-    const countMap: Record<string, number> = {};
-    (profs || []).forEach((p) => { countMap[p.sucursal_id] = (countMap[p.sucursal_id] || 0) + 1; });
-    return sucursales.map((s) => ({ ...s, personalCount: countMap[s.id] || 0 })) as Sucursal[];
-  } catch (error) {
-    Sentry.captureException(error, { extra: { context: "getSucursalesByNegocio", slug } });
-    return [];
-  }
-}
+const SUCURSAL_SELECT =
+  "id, negocio_id, nombre, es_matriz, direccion, ciudad, estado_provincia, codigo_postal, telefono, zona_horaria, activa, created_at, updated_at";
 
 async function rollbackCreatedSucursal(sucursalId: string, negocioId: string, cause: unknown): Promise<never> {
   const { error: rollbackError } = await adminClient
@@ -102,7 +80,7 @@ export async function createSucursal(
       zona_horaria: data.zona_horaria || "America/Mexico_City",
       activa: data.activa !== undefined ? data.activa : true,
     })
-    .select("*").single();
+    .select(SUCURSAL_SELECT).single();
 
   if (insertError || !nuevaSucursal) {
     throw new Error(`Error al registrar sucursal en Supabase: ${insertError?.message || "Sin datos"}`);
@@ -113,7 +91,7 @@ export async function createSucursal(
 }
 
 export async function consultarSucursales(access: NegocioAccess) {
-  let query = adminClient.from("sucursales").select("*").eq("negocio_id", access.negocioId);
+  let query = adminClient.from("sucursales").select(SUCURSAL_SELECT).eq("negocio_id", access.negocioId);
   if (access.sucursalIds) query = query.in("id", access.sucursalIds);
   else if (access.sucursalId) query = query.eq("id", access.sucursalId);
 
@@ -122,6 +100,8 @@ export async function consultarSucursales(access: NegocioAccess) {
   if (sucError) throw sucError;
   return { sucursales: sucursales || [] };
 }
+
+export const getCachedSucursales = cache(consultarSucursales);
 
 function validateSucursalInput(body: unknown, partial = false) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -137,6 +117,10 @@ function validateSucursalInput(body: unknown, partial = false) {
       return apiError("Campos de sucursal inválidos: nombre, dirección, ciudad, teléfono.", undefined, { status: 400, code: "MISSING_REQUIRED_FIELDS" });
     }
   }
+  const cleanPhone = text("telefono").replace(/[\s\-().]/g, "");
+  if ((!partial || has("telefono")) && !/^\+[1-9][0-9]{7,14}$/.test(cleanPhone)) {
+    return apiError("El teléfono de la sucursal debe estar en formato internacional E.164 (ej. +525512345678).", undefined, { status: 400, code: "INVALID_PHONE" });
+  }
   for (const k of ["estado_provincia", "codigo_postal", "zona_horaria"]) {
     if (has(k) && typeof input[k] !== "string") return apiError("Ubicación o código postal inválidos.", undefined, { status: 400 });
   }
@@ -147,7 +131,7 @@ function validateSucursalInput(body: unknown, partial = false) {
   if (zonaHoraria) {
     try { new Intl.DateTimeFormat("en", { timeZone: zonaHoraria }); } catch { return apiError("Zona horaria inválida.", undefined, { status: 400 }); }
   }
-  return { input, has, text, nombre: text("nombre"), direccion: text("direccion"), ciudad: text("ciudad"), telefono: text("telefono"), estadoProvincia, codigoPostal, zonaHoraria };
+  return { input, has, text, nombre: text("nombre"), direccion: text("direccion"), ciudad: text("ciudad"), telefono: cleanPhone, estadoProvincia, codigoPostal, zonaHoraria };
 }
 
 export async function crearSucursalDesdeDatos(access: NegocioAccess, body: unknown) {
@@ -165,7 +149,7 @@ export async function crearSucursalDesdeDatos(access: NegocioAccess, body: unkno
       status: 409, code: "FIRST_BRANCH_EXISTS",
     });
   }
-  if (count === 0 && (!estadoProvincia || !codigoPostal || !zonaHoraria || !/^\+[1-9][0-9]{1,14}$/.test(telefono))) {
+  if (count === 0 && (!estadoProvincia || !codigoPostal || !zonaHoraria)) {
     return apiError("La primera sucursal requiere ubicación, código postal, teléfono internacional y zona horaria reales.", undefined, { status: 400 });
   }
 
@@ -184,6 +168,7 @@ export async function crearSucursalDesdeDatos(access: NegocioAccess, body: unkno
 export async function eliminarSucursal(access: NegocioAccess, id: string | null) {
   const sucursalId = typeof id === "string" ? id.trim() : "";
   if (!sucursalId) return apiError("ID de sucursal requerido.", undefined, { status: 400 });
+  if (!isValidResourceId(sucursalId)) return apiError("ID de sucursal inválido.", undefined, { status: 400, code: "INVALID_UUID", capture: false });
 
   const { data: sucursal, error: findError } = await adminClient
     .from("sucursales").select("id, es_matriz")
@@ -212,9 +197,10 @@ export async function eliminarSucursal(access: NegocioAccess, id: string | null)
 export async function actualizarSucursal(access: NegocioAccess, body: unknown) {
   const parsed = validateSucursalInput(body, true);
   if (!("input" in parsed)) return parsed;
-  const { input, has, text, estadoProvincia, codigoPostal, zonaHoraria } = parsed;
+  const { input, has, text, telefono, estadoProvincia, codigoPostal, zonaHoraria } = parsed;
   const sucursalId = text("id");
   if (!sucursalId) return apiError("ID de sucursal requerido.", undefined, { status: 400 });
+  if (!isValidResourceId(sucursalId)) return apiError("ID de sucursal inválido.", undefined, { status: 400, code: "INVALID_UUID", capture: false });
   if (has("activa") && typeof input.activa !== "boolean") return apiError("activa debe ser booleano.", undefined, { status: 400 });
 
   const allowed = access.sucursalIds ?? (access.sucursalId ? [access.sucursalId] : null);
@@ -226,7 +212,8 @@ export async function actualizarSucursal(access: NegocioAccess, body: unknown) {
   if (!existing) return apiError("Sucursal no encontrada o no pertenece a este negocio.", undefined, { status: 404 });
 
   const updates: Record<string, unknown> = {};
-  for (const key of ["nombre", "direccion", "ciudad", "telefono"]) if (has(key)) updates[key] = text(key);
+  for (const key of ["nombre", "direccion", "ciudad"]) if (has(key)) updates[key] = text(key);
+  if (has("telefono")) updates.telefono = telefono;
   if (has("estado_provincia")) updates.estado_provincia = estadoProvincia || "CDMX";
   if (has("codigo_postal")) updates.codigo_postal = codigoPostal || "00000";
   if (has("zona_horaria")) updates.zona_horaria = zonaHoraria || "America/Mexico_City";
@@ -242,7 +229,7 @@ export async function actualizarSucursal(access: NegocioAccess, body: unknown) {
       return apiError("Has alcanzado el límite de sucursales activas de tu plan.", undefined, { status: 409, code: "LIMIT_EXCEEDED" });
   }
   const { data: sucursal, error: updateError } = await adminClient
-    .from("sucursales").update(updates).eq("id", sucursalId).eq("negocio_id", access.negocioId).select("*").single();
+    .from("sucursales").update(updates).eq("id", sucursalId).eq("negocio_id", access.negocioId).select(SUCURSAL_SELECT).single();
   if (updateError || !sucursal) throw updateError || new Error("No se pudo actualizar la sucursal.");
   return { sucursal };
 }
