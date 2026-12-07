@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import "@/app/(landing)/landing.css";
 
 export interface LegalSectionItem {
   id: string;

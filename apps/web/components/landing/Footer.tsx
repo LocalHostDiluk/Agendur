@@ -1,25 +1,24 @@
-"use client";
-
 import Link from "next/link";
-import { useLandingLanguage } from "./LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
+import { FooterLanguageSwitch } from "./FooterLanguageSwitch";
 
-export function Footer() {
-  const { lang, setLang, t } = useLandingLanguage();
+export function Footer({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
   const sections = [
     [
       t.footer.columns.product.title,
       t.footer.columns.product.links,
-      "#diferenciadores",
+      "/#diferenciadores",
     ],
     [
       t.footer.columns.industries.title,
       t.footer.columns.industries.links,
-      "#como-funciona",
+      "/#como-funciona",
     ],
     [
       t.footer.columns.company.title,
       t.footer.columns.company.links,
-      "#contacto",
+      "/#contacto",
     ],
   ] as const;
   return (
@@ -39,24 +38,9 @@ export function Footer() {
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/60 text-pretty">
               {t.footer.tagline}
             </p>
-            <div
-              className="mt-6 inline-flex border border-paper/40"
-              aria-label={t.footer.langLabel}
-            >
-              {(["es", "en"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setLang(option)}
-                  aria-pressed={lang === option}
-                  className={`px-3 py-2 text-xs font-bold ${lang === option ? "bg-paper text-ink" : "text-paper hover:text-flame"}`}
-                >
-                  {option.toUpperCase()}
-                </button>
-              ))}
-            </div>
+            <FooterLanguageSwitch />
           </div>
-          {sections.map(([heading, links, href]) => (
+          {sections.map(([heading, links, href], index) => (
             <div key={heading}>
               <h3 className="font-bricolage text-lg font-semibold">
                 {heading}
@@ -64,11 +48,18 @@ export function Footer() {
               <ul className="mt-4 space-y-3 text-sm text-paper/60">
                 {links.map((link) => (
                   <li key={link}>
-                    <a href={href} className="hover:text-flame">
+                    <Link href={href} className="hover:text-flame">
                       {link}
-                    </a>
+                    </Link>
                   </li>
                 ))}
+                {index === 0 && (
+                  <li>
+                    <Link href="/beneficios" className="hover:text-flame">
+                      {t.nav.benefits}
+                    </Link>
+                  </li>
+                )}
               </ul>
             </div>
           ))}
@@ -82,20 +73,10 @@ export function Footer() {
                   {t.footer.columns.legal.links[0]}
                 </Link>
               </li>
-              
-              <li>
-                <Link href="/beneficios" className="hover:text-flame">
-                  {t.nav.benefits}
-                </Link>
-              </li>
-              
               <li>
                 <Link href="/legal/terminos" className="hover:text-flame">
                   {t.footer.columns.legal.links[1]}
                 </Link>
-              </li>
-              <li>
-                <span>{t.footer.columns.legal.links[2]}</span>
               </li>
             </ul>
           </div>

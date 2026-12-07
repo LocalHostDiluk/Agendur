@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { preconnect } from "react-dom";
 import { ArrowLeft } from "lucide-react";
-import { AuthBentoGrid } from "@/components/auth/AuthBentoGrid";
+import { AuthBentoDesktopSlot } from "@/components/auth/AuthBentoDesktopSlot";
 import { AuthBrandProvider } from "@/components/auth/AuthBrandContext";
 
 export default function AuthLayout({
@@ -8,6 +9,8 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
+  preconnect("https://challenges.cloudflare.com");
+
   return (
     <AuthBrandProvider>
       <div className="min-h-screen flex w-full">
@@ -39,7 +42,7 @@ export default function AuthLayout({
 
         {/* Right Column - Brand Panel */}
         <div className="hidden lg:flex lg:w-1/2 flex-col bg-[#17121B] relative overflow-hidden border-l border-white/5">
-          <AuthBentoGrid />
+          <AuthBentoDesktopSlot />
         </div>
       </div>
     </AuthBrandProvider>

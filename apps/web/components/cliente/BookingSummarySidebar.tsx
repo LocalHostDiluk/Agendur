@@ -31,6 +31,10 @@ export function BookingSummarySidebar({
             <img
               src={negocio.logo_url}
               alt={negocio.nombre_comercial}
+              width={48}
+              height={48}
+              loading="lazy"
+              decoding="async"
               className="h-12 w-auto max-w-[200px] object-contain rounded-xl mb-3"
             />
           ) : null}

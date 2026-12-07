@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLoginForm } from "@/lib/hooks/use-login-form";
 import { LoginFormFields } from "@/components/auth/LoginFormFields";
-import { PendingBadge } from "@/components/ui";
+import { PendingBadge } from "@/components/ui/PendingBadge";
 
 export default function LoginPage() {
   const {

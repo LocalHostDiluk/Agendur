@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { Building2, MapPin, Loader2, ArrowLeft } from "lucide-react";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { RegisterSucursalesSelector } from "./RegisterSucursalesSelector";
@@ -8,12 +7,6 @@ import { RegisterSucursalesSelector } from "./RegisterSucursalesSelector";
 export const GIROS_PREDEFINIDOS = [
   "Clínica", "Barbería", "Spa", "Nutriólogo", "Salón de belleza", "Consultorio", "Otro",
 ];
-
-const stepVariants = {
-  enter: (dir: number) => ({ x: dir > 0 ? 30 : -30, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir > 0 ? -30 : 30, opacity: 0 }),
-};
 
 interface RegisterStepBusinessProps {
   direction: number;
@@ -50,12 +43,7 @@ export function RegisterStepBusiness(props: RegisterStepBusinessProps) {
   } = props;
 
   return (
-    <motion.div
-      key="step-3" custom={direction} variants={stepVariants}
-      initial="enter" animate="center" exit="exit"
-      transition={{ duration: 0.28, ease: "easeOut" }}
-      className="w-full space-y-4"
-    >
+    <div className={`w-full space-y-4 ${direction >= 0 ? "auth-step-enter-next" : "auth-step-enter-prev"}`}>
       <div className="space-y-1.5 text-center sm:text-left">
         <h1 className="text-[26px] sm:text-[28px] font-bricolage font-semibold text-text-primary tracking-tight">Datos de tu negocio</h1>
         <p className="text-[14px] text-text-secondary">Personaliza tu negocio en menos de 2 minutos.</p>
@@ -139,6 +127,6 @@ export function RegisterStepBusiness(props: RegisterStepBusinessProps) {
           )}
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import "@/app/(landing)/landing.css";
 import { LandingLanguageProvider } from "@/components/landing/LandingLanguageContext";
 import { Navbar } from "@/components/landing/Navbar";
 import { HeroSection } from "@/components/landing/HeroSection";
@@ -9,42 +10,39 @@ import { FAQSection } from "@/components/landing/FAQSection";
 import { CTASection } from "@/components/landing/CTASection";
 import { Footer } from "@/components/landing/Footer";
 import { BenefitsSection } from "@/components/beneficios";
+import type { Language } from "@/lib/landing-i18n";
+import { getRequestCookiesOrNull } from "@/lib/query/ssr-prefetch";
 
-export default function LandingPage() {
+function LandingShell({ lang }: { lang: Language }) {
   return (
-    <LandingLanguageProvider>
+    <LandingLanguageProvider initialLang={lang}>
       <div className="min-h-screen bg-paper text-ink selection:bg-grape selection:text-paper font-sans">
-        {/* 1. NAV */}
         <Navbar />
-
-        <main>
-          {/* 2. HERO (Fondo --ink) */}
-          <HeroSection />
-
-          {/* 3. CÓMO FUNCIONA (Fondo --paper, 1-2-3 con industrias) */}
-          <HowItWorksSection />
-
-          {/* 4. DIFERENCIADORES CLAVE (Bento asimétrico con esquinas no convencionales) */}
-          <FeaturesSection />
-
-          {/* 4.5 BENEFICIOS (Fondo --paper, cards dark con esquinas clip) */}
-          <BenefitsSection />
-
-          {/* 5. PRUEBA SOCIAL COMBINADA (Métricas + 3 Testimonios en tickets + Logos) */}
-          <SocialProofMarquee />
-
-          {/* 6. PRECIOS (Fondo --paper, 3 tickets con perforación punteada) */}
+        <main id="main-content">
+          <HeroSection lang={lang} />
+          <HowItWorksSection lang={lang} />
+          <FeaturesSection lang={lang} />
+          <BenefitsSection lang={lang} />
+          <SocialProofMarquee lang={lang} />
           <PricingSection />
-
-          {/* 7. FAQ (Acordeón con marcador sello rotatorio) */}
-          <FAQSection />
-
-          {/* 8. CTA FINAL (Fondo --ink) */}
-          <CTASection />
+          <FAQSection lang={lang} />
+          <CTASection lang={lang} />
         </main>
-
-        <Footer />
+        <Footer lang={lang} />
       </div>
     </LandingLanguageProvider>
   );
+}
+
+async function LandingHydratedPage() {
+  const cookieStore = await getRequestCookiesOrNull();
+  const lang: Language = cookieStore?.get("agendur_lang")?.value === "en" ? "en" : "es";
+  return <LandingShell lang={lang} />;
+}
+
+export default function LandingPage() {
+  if (!getRequestCookiesOrNull()) {
+    return <LandingShell lang="es" />;
+  }
+  return <LandingHydratedPage />;
 }

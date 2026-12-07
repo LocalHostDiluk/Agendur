@@ -1,9 +1,7 @@
-"use client";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 
-import { useLandingLanguage } from "@/components/landing/LandingLanguageContext";
-
-export function BenefitsHeader() {
-  const { t } = useLandingLanguage();
+export function BenefitsHeader({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
 
   return (
     <div className="mb-10 max-w-3xl md:mb-14">

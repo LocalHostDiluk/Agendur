@@ -1,10 +1,8 @@
-"use client";
-
 import Link from "next/link";
-import { useLandingLanguage } from "@/components/landing/LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 
-export function BenefitsCTA() {
-  const { t } = useLandingLanguage();
+export function BenefitsCTA({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
 
   return (
     <div className="mt-14 border-t-2 border-dashed border-ink/40 pt-10 text-center">

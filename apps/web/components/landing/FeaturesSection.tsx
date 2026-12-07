@@ -1,8 +1,6 @@
-"use client";
-
 import React from "react";
 import { Building2, CalendarCheck, CircleDollarSign, MessageCircleMore } from "lucide-react";
-import { useLandingLanguage } from "./LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 
 const shapes = [
   "lg:row-span-2 [clip-path:polygon(0_0,100%_0,100%_calc(100%_-_42px),calc(100%_-_42px)_100%,0_100%)]",
@@ -11,8 +9,8 @@ const shapes = [
   "lg:col-span-2 [clip-path:polygon(32px_0,100%_0,100%_100%,0_100%,0_32px)]",
 ];
 
-export function FeaturesSection() {
-  const { lang, t } = useLandingLanguage();
+export function FeaturesSection({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
   const cards = [
     [t.features.big.title, t.features.big.subtitle, CalendarCheck],
     [t.features.cards[0].title, t.features.cards[0].desc, Building2],

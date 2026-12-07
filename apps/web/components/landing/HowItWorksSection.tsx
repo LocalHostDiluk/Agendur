@@ -1,10 +1,8 @@
-"use client";
-
 import { Apple, BellRing, Building2, Scissors, Share2, Sparkles, Stethoscope, Store } from "lucide-react";
-import { useLandingLanguage } from "./LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 
-export function HowItWorksSection() {
-  const { lang, t } = useLandingLanguage();
+export function HowItWorksSection({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
   const industryIcons = [Stethoscope, Scissors, Sparkles, Apple, Store, Building2];
   const copy =
     lang === "es"

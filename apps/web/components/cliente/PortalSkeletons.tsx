@@ -69,8 +69,8 @@ export function PortalSkeletons() {
         </p>
       </aside>
 
-      <main className="flex-1 p-4 sm:p-8 lg:p-12 max-w-4xl flex flex-col justify-between">
-        <div className="space-y-8">
+      <main className="flex-1 p-4 sm:p-8 lg:p-12 flex flex-col justify-between">
+        <div className="max-w-[560px] w-full mx-auto space-y-8">
           <div className="border-b border-border pb-4">
             <div className="flex items-center justify-between">
               {[1, 2, 3, 4].map((step, idx) => (

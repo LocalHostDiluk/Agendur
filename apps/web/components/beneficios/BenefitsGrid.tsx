@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import {
   CalendarRange,
@@ -8,7 +6,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
-import { useLandingLanguage } from "@/components/landing/LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 import { BenefitCard } from "./BenefitCard";
 
 const icons = [CalendarRange, ClipboardList, Users, UserCog, History];
@@ -19,8 +17,8 @@ const shapes = [
   "[clip-path:polygon(0_0,calc(100%_-_28px)_0,100%_28px,100%_100%,0_100%)]",
 ];
 
-export function BenefitsGrid() {
-  const { t } = useLandingLanguage();
+export function BenefitsGrid({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
   const cards = t.benefits.cards;
 
   return (

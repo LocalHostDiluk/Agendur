@@ -1,20 +1,9 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Clock3, Sparkles } from "lucide-react";
-import { useLandingLanguage } from "./LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 
-export function HeroSection() {
-  const { lang, t } = useLandingLanguage();
-  const [ticketNumber, setTicketNumber] = useState("047");
-
-  useEffect(() => {
-    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850;
-    const timer = window.setTimeout(() => setTicketNumber("048"), delay);
-    return () => window.clearTimeout(timer);
-  }, []);
-
+export function HeroSection({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
   const copy =
     lang === "es"
       ? { eyebrow: "Agendur · citas sin vueltas", nowServing: "Ahora atendiendo", yourTurn: "Tu turno", specialist: "Especialista", status: "Confirmado" }
@@ -27,11 +16,7 @@ export function HeroSection() {
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-flame">
             {copy.eyebrow}
           </p>
-          <h1
-            id="main-content"
-            tabIndex={-1}
-            className="mt-5 font-bricolage text-5xl font-bold leading-[0.98] tracking-tight text-balance sm:text-6xl lg:text-7xl"
-          >
+          <h1 className="mt-5 font-bricolage text-5xl font-bold leading-[0.98] tracking-tight text-balance sm:text-6xl lg:text-7xl">
             {t.hero.h1}
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-paper/75 text-pretty md:text-xl">
@@ -69,7 +54,12 @@ export function HeroSection() {
             </div>
             <div className="my-8 border-t-2 border-dashed border-ink/35" />
             <p className="text-center text-sm font-semibold">{copy.yourTurn}</p>
-            <p className="mt-2 text-center font-mono text-7xl font-bold leading-none tracking-tight sm:text-8xl">{ticketNumber}</p>
+            <p className="mt-2 text-center font-mono text-7xl font-bold leading-none tracking-tight sm:text-8xl">
+              <span className="relative inline-block">
+                <span aria-hidden="true" className="hero-ticket-prev">047</span>
+                <span className="hero-ticket-next">048</span>
+              </span>
+            </p>
             <div className="my-8 border-t-2 border-dashed border-ink/35" />
             <p className="text-sm font-semibold">{t.hero.ticketService}</p>
             <div className="mt-4 flex items-center justify-between gap-3 text-sm">

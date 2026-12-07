@@ -6,6 +6,7 @@ import React, {
   useEffect,
   useSyncExternalStore,
 } from "react";
+import { useRouter } from "next/navigation";
 import { Language, landingCopy } from "@/lib/landing-i18n";
 
 interface LandingLanguageContextType {
@@ -20,9 +21,12 @@ const LandingLanguageContext = createContext<
 
 export function LandingLanguageProvider({
   children,
+  initialLang = "es",
 }: {
   children: React.ReactNode;
+  initialLang?: Language;
 }) {
+  const router = useRouter();
   const lang = useSyncExternalStore<Language>(
     (onChange) => {
       window.addEventListener("storage", onChange);
@@ -33,10 +37,13 @@ export function LandingLanguageProvider({
       };
     },
     () => {
-      const saved = localStorage.getItem("agendur_lang");
-      return saved === "en" ? "en" : "es";
+      try {
+        const saved = localStorage.getItem("agendur_lang");
+        if (saved === "en" || saved === "es") return saved;
+      } catch {}
+      return initialLang;
     },
-    () => "es",
+    () => initialLang,
   );
 
   useEffect(() => {
@@ -46,7 +53,9 @@ export function LandingLanguageProvider({
   const setLang = (newLang: Language) => {
     try {
       localStorage.setItem("agendur_lang", newLang);
+      document.cookie = `agendur_lang=${newLang}; path=/; max-age=31536000; SameSite=Lax`;
       window.dispatchEvent(new Event("agendur-language"));
+      router.refresh();
     } catch {}
   };
 

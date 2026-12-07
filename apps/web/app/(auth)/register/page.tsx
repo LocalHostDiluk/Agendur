@@ -1,12 +1,13 @@
 "use client";
 
-import { AnimatePresence } from "motion/react";
-import { RegisterConfirmation } from "@/components/auth/RegisterConfirmation";
+import dynamic from "next/dynamic";
 import { RegisterStepper } from "@/components/auth/RegisterStepper";
 import { RegisterStepAccount } from "@/components/auth/RegisterStepAccount";
-import { RegisterStepProfile } from "@/components/auth/RegisterStepProfile";
-import { RegisterStepBusiness } from "@/components/auth/RegisterStepBusiness";
-import { useRegisterForm } from "@/lib/hooks";
+import { useRegisterForm } from "@/lib/hooks/use-register-form";
+
+const RegisterConfirmation = dynamic(() => import("@/components/auth/RegisterConfirmation").then((m) => m.RegisterConfirmation), { ssr: false });
+const RegisterStepProfile = dynamic(() => import("@/components/auth/RegisterStepProfile").then((m) => m.RegisterStepProfile), { ssr: false });
+const RegisterStepBusiness = dynamic(() => import("@/components/auth/RegisterStepBusiness").then((m) => m.RegisterStepBusiness), { ssr: false });
 
 export default function RegisterPage() {
   const {
@@ -38,54 +39,52 @@ export default function RegisterPage() {
       )}
 
       <form onSubmit={handleSubmit} className="w-full">
-        <AnimatePresence mode="wait" custom={direction}>
-          {step === 1 && (
-            <RegisterStepAccount
-              direction={direction}
-              email={email} setEmail={setEmail}
-              emailError={emailError} setEmailError={setEmailError}
-              password={password} setPassword={setPassword}
-              passwordError={passwordError} setPasswordError={setPasswordError}
-              showPassword={showPassword} setShowPassword={setShowPassword}
-              aceptaTerminosYPrivacidad={aceptaTerminosYPrivacidad}
-              setAceptaTerminosYPrivacidad={setAceptaTerminosYPrivacidad}
-              legalError={legalError} setLegalError={setLegalError}
-              onNext={handleStep1Next}
-            />
-          )}
+        {step === 1 && (
+          <RegisterStepAccount
+            direction={direction}
+            email={email} setEmail={setEmail}
+            emailError={emailError} setEmailError={setEmailError}
+            password={password} setPassword={setPassword}
+            passwordError={passwordError} setPasswordError={setPasswordError}
+            showPassword={showPassword} setShowPassword={setShowPassword}
+            aceptaTerminosYPrivacidad={aceptaTerminosYPrivacidad}
+            setAceptaTerminosYPrivacidad={setAceptaTerminosYPrivacidad}
+            legalError={legalError} setLegalError={setLegalError}
+            onNext={handleStep1Next}
+          />
+        )}
 
-          {step === 2 && (
-            <RegisterStepProfile
-              direction={direction}
-              nombres={nombres} setNombres={setNombres}
-              nombresError={nombresError} setNombresError={setNombresError}
-              apellidos={apellidos} setApellidos={setApellidos}
-              apellidosError={apellidosError} setApellidosError={setApellidosError}
-              codigoPais={codigoPais} setCodigoPais={setCodigoPais}
-              telefono={telefono} setTelefono={setTelefono}
-              phoneError={phoneError} setPhoneError={setPhoneError}
-              rol={rol} setRol={setRol}
-              onPrev={handlePrevStep} onNext={handleStep2Next}
-            />
-          )}
+        {step === 2 && (
+          <RegisterStepProfile
+            direction={direction}
+            nombres={nombres} setNombres={setNombres}
+            nombresError={nombresError} setNombresError={setNombresError}
+            apellidos={apellidos} setApellidos={setApellidos}
+            apellidosError={apellidosError} setApellidosError={setApellidosError}
+            codigoPais={codigoPais} setCodigoPais={setCodigoPais}
+            telefono={telefono} setTelefono={setTelefono}
+            phoneError={phoneError} setPhoneError={setPhoneError}
+            rol={rol} setRol={setRol}
+            onPrev={handlePrevStep} onNext={handleStep2Next}
+          />
+        )}
 
-          {step === 3 && (
-            <RegisterStepBusiness
-              direction={direction}
-              nombreComercial={nombreComercial} setNombreComercial={setNombreComercial}
-              nombreComercialError={nombreComercialError} setNombreComercialError={setNombreComercialError}
-              giroComercial={giroComercial} setGiroComercial={setGiroComercial}
-              otroGiro={otroGiro} setOtroGiro={setOtroGiro}
-              otroGiroError={otroGiroError} setOtroGiroError={setOtroGiroError}
-              sucursales={sucursales} setSucursales={setSucursales}
-              ciudad={ciudad} setCiudad={setCiudad}
-              ciudadError={ciudadError} setCiudadError={setCiudadError}
-              turnstileKey={turnstileKey} setTurnstileToken={setTurnstileToken}
-              turnstileError={turnstileError} setTurnstileError={setTurnstileError}
-              loading={loading} onPrev={handlePrevStep}
-            />
-          )}
-        </AnimatePresence>
+        {step === 3 && (
+          <RegisterStepBusiness
+            direction={direction}
+            nombreComercial={nombreComercial} setNombreComercial={setNombreComercial}
+            nombreComercialError={nombreComercialError} setNombreComercialError={setNombreComercialError}
+            giroComercial={giroComercial} setGiroComercial={setGiroComercial}
+            otroGiro={otroGiro} setOtroGiro={setOtroGiro}
+            otroGiroError={otroGiroError} setOtroGiroError={setOtroGiroError}
+            sucursales={sucursales} setSucursales={setSucursales}
+            ciudad={ciudad} setCiudad={setCiudad}
+            ciudadError={ciudadError} setCiudadError={setCiudadError}
+            turnstileKey={turnstileKey} setTurnstileToken={setTurnstileToken}
+            turnstileError={turnstileError} setTurnstileError={setTurnstileError}
+            loading={loading} onPrev={handlePrevStep}
+          />
+        )}
       </form>
     </div>
   );
