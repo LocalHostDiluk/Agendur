@@ -26,9 +26,13 @@ function subscribe(callback: () => void) {
 }
 
 function getSnapshot(): Theme {
-  return (localStorage.getItem(THEME_KEY) as Theme) === "dark"
-    ? "dark"
-    : "light";
+  try {
+    return (localStorage.getItem(THEME_KEY) as Theme) === "dark"
+      ? "dark"
+      : "light";
+  } catch {
+    return "light";
+  }
 }
 
 function getServerSnapshot(): Theme {
@@ -49,7 +53,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
-    localStorage.setItem(THEME_KEY, newTheme);
+    try {
+      localStorage.setItem(THEME_KEY, newTheme);
+    } catch {}
     if (typeof document !== "undefined") {
       applyDocumentTheme(newTheme);
     }

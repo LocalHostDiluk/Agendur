@@ -84,20 +84,22 @@ export default function TurnstileWidget({
         // Ignorar si el contenedor ya tenía un widget
       }
     };
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-    if (window.turnstile) {
+    const handleLoad = () => {
+      script?.setAttribute("data-loaded", "true");
+      checkAndRender();
+    };
+    const handleError = () => {
+      callbacksRef.current.onError?.("Error al cargar el widget anti-spam.");
+    };
+    if (window.turnstile || script.getAttribute("data-loaded") === "true") {
       checkAndRender();
     } else {
-      intervalId = setInterval(() => {
-        if (window.turnstile) {
-          clearInterval(intervalId);
-          intervalId = undefined;
-          checkAndRender();
-        }
-      }, 100);
+      script.addEventListener("load", handleLoad);
+      script.addEventListener("error", handleError);
     }
     return () => {
-      if (intervalId) clearInterval(intervalId);
+      script?.removeEventListener("load", handleLoad);
+      script?.removeEventListener("error", handleError);
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);

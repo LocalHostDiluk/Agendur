@@ -1,5 +1,5 @@
 {
-  "name": "my-app",
+  "name": "agendur",
   "version": "0.1.0",
   "private": true,
   "workspaces": [
@@ -18,10 +18,6 @@
     "turbo": "^2.11.11"
   },
   "packageManager": "bun@1.4.2",
-  "ignoreScripts": [
-    "sharp",
-    "unrs-resolver"
-  ],
   "trustedDependencies": [
     "sharp",
     "unrs-resolver"

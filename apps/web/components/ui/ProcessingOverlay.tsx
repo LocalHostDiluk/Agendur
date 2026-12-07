@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CircleCheck, CircleAlert } from "lucide-react";
 
 export type ProcessType = "pago" | "reporte" | "reserva";
@@ -144,7 +143,6 @@ export function ProcessingOverlay({
   className = "",
 }: ProcessingOverlayProps) {
   const dialogId = useId();
-  const shouldReduceMotion = useReducedMotion();
 
   // Tipo de proceso activo
   const activeProcess: ProcessType = process || processType || "pago";
@@ -221,207 +219,152 @@ export function ProcessingOverlay({
     ? TAKING_LONGER_MESSAGE[lang]
     : baseMessage;
 
+  if (!isOpen) return null;
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div
-          id={dialogId}
-          role="dialog"
-          aria-modal="true"
-          aria-live="polite"
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 select-none ${
-            variant === "fullscreen"
-              ? "bg-[var(--ink,#1d1720)]"
-              : "bg-[rgba(29,23,32,0.85)] backdrop-blur-xs"
-          }`}
-          onClick={() => {
-            // El overlay de procesamiento es modal y no permite descarte accidental durante carga
-            if (status === "error" && onClose) {
-              onClose();
+    <div
+      id={dialogId}
+      role="dialog"
+      aria-modal="true"
+      aria-live="polite"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 select-none ${
+        variant === "fullscreen"
+          ? "bg-[var(--ink,#1d1720)]"
+          : "bg-[rgba(29,23,32,0.85)] backdrop-blur-xs"
+      }`}
+      onClick={() => {
+        // El overlay de procesamiento es modal y no permite descarte accidental durante carga
+        if (status === "error" && onClose) {
+          onClose();
+        }
+      }}
+    >
+      {/* Estilos locales para los 3 cuadrados de actividad (opt-in en movimiento) */}
+      <style>{`
+        .agendur-pulse-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 3px;
+          background-color: var(--grape, #6e49a6);
+          opacity: 0.6;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          @keyframes agendur-square-pulse {
+            0%, 100% {
+              opacity: 0.3;
             }
-          }}
-        >
-          {/* Estilos locales para los 3 cuadrados de actividad (opt-in en movimiento) */}
-          <style>{`
-            .agendur-pulse-dot {
-              width: 8px;
-              height: 8px;
-              border-radius: 3px;
-              background-color: var(--grape, #6e49a6);
-              opacity: 0.6;
+            50% {
+              opacity: 1;
             }
-            @media (prefers-reduced-motion: no-preference) {
-              @keyframes agendur-square-pulse {
-                0%, 100% {
-                  opacity: 0.3;
-                }
-                50% {
-                  opacity: 1;
-                }
-              }
-              .agendur-pulse-dot {
-                opacity: 1;
-                animation: agendur-square-pulse 900ms ease-in-out infinite;
-              }
-              .agendur-pulse-dot-0 {
-                animation-delay: 0ms;
-              }
-              .agendur-pulse-dot-1 {
-                animation-delay: 200ms;
-              }
-              .agendur-pulse-dot-2 {
-                animation-delay: 400ms;
-              }
+          }
+          @keyframes agendur-overlay-in {
+            from {
+              opacity: 0;
+              transform: scale(0.96);
             }
-          `}</style>
-
-          <motion.div
-            initial={
-              shouldReduceMotion
-                ? false
-                : variant === "modal"
-                  ? { opacity: 0, scale: 0.95 }
-                  : { opacity: 0 }
+            to {
+              opacity: 1;
+              transform: scale(1);
             }
-            animate={{ opacity: 1, scale: 1 }}
-            exit={
-              shouldReduceMotion
-                ? undefined
-                : variant === "modal"
-                  ? { opacity: 0, scale: 0.95 }
-                  : { opacity: 0 }
-            }
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.2,
-              ease: [0.16, 1, 0.3, 1],
-            }}
-            className={`ticket ticket-on-ink w-[320px] max-w-[320px] bg-[var(--paper-pure,#ffffff)] rounded-[var(--radius-lg,16px)] p-6 shadow-2xl relative ${
-              variant === "fullscreen"
-                ? "[&::before]:!bg-[var(--ink,#1d1720)] [&::after]:!bg-[var(--ink,#1d1720)]"
-                : "[&::before]:!bg-[rgba(29,23,32,0.85)] [&::after]:!bg-[rgba(29,23,32,0.85)]"
-            } ${className}`.trim()}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <AnimatePresence mode="wait">
-              {status === "loading" && (
-                <motion.div
-                  key="status-loading"
-                  initial={shouldReduceMotion ? false : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-                  className="flex flex-col items-center"
-                >
-                  {/* Indicador de actividad: 3 cuadrados redondeados de 8x8px con gap 6px */}
-                  <div
-                    className="flex items-center justify-center gap-[6px]"
-                    role="status"
-                    aria-label={lang === "en" ? "Loading" : "Cargando"}
-                  >
-                    {[0, 1, 2].map((idx) => (
-                      <div
-                        key={idx}
-                        className={`agendur-pulse-dot agendur-pulse-dot-${idx} ${
-                          shouldReduceMotion ? "!opacity-60 !animate-none" : ""
-                        }`}
-                        style={
-                          shouldReduceMotion
-                            ? undefined
-                            : { animationDelay: `${idx * 200}ms` }
-                        }
-                      />
-                    ))}
-                  </div>
+          }
+          .agendur-overlay-enter {
+            animation: agendur-overlay-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+          }
+          .agendur-pulse-dot {
+            opacity: 1;
+            animation: agendur-square-pulse 900ms ease-in-out infinite;
+          }
+          .agendur-pulse-dot-0 {
+            animation-delay: 0ms;
+          }
+          .agendur-pulse-dot-1 {
+            animation-delay: 200ms;
+          }
+          .agendur-pulse-dot-2 {
+            animation-delay: 400ms;
+          }
+        }
+      `}</style>
 
-                  {/* Texto de estado: Inter 14px, --text-secondary */}
-                  <div className="mt-4 min-h-[44px] flex items-center justify-center text-center px-1 w-full">
-                    <AnimatePresence mode="wait">
-                      <motion.p
-                        key={currentMessage}
-                        initial={shouldReduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : 0.2,
-                          ease: [0.16, 1, 0.3, 1],
-                        }}
-                        className="prose-pretty text-[14px] leading-snug text-center text-[var(--text-secondary,#6b6355)] font-sans"
-                      >
-                        {currentMessage}
-                      </motion.p>
-                    </AnimatePresence>
-                  </div>
+      <div
+        className={`agendur-overlay-enter ticket ticket-on-ink w-[320px] max-w-[320px] bg-[var(--paper-pure,#ffffff)] rounded-[var(--radius-lg,16px)] p-6 shadow-2xl relative ${
+          variant === "fullscreen"
+            ? "[&::before]:!bg-[var(--ink,#1d1720)] [&::after]:!bg-[var(--ink,#1d1720)]"
+            : "[&::before]:!bg-[rgba(29,23,32,0.85)] [&::after]:!bg-[rgba(29,23,32,0.85)]"
+        } ${className}`.trim()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {status === "loading" && (
+          <div className="flex flex-col items-center">
+            {/* Indicador de actividad: 3 cuadrados redondeados de 8x8px con gap 6px */}
+            <div
+              className="flex items-center justify-center gap-[6px]"
+              role="status"
+              aria-label={lang === "en" ? "Loading" : "Cargando"}
+            >
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className={`agendur-pulse-dot agendur-pulse-dot-${idx}`}
+                />
+              ))}
+            </div>
 
-                  {/* Separador risográfico */}
-                  <div className="perforacion my-4" />
+            {/* Texto de estado: Inter 14px, --text-secondary */}
+            <div className="mt-4 min-h-[44px] flex items-center justify-center text-center px-1 w-full">
+              <p
+                key={currentMessage}
+                className="prose-pretty text-[14px] leading-snug text-center text-[var(--text-secondary,#6b6355)] font-sans"
+              >
+                {currentMessage}
+              </p>
+            </div>
 
-                  {/* Texto de ayuda fijo: Inter 12px, --text-muted */}
-                  <p className="prose-pretty text-[12px] text-center text-[var(--text-muted,#a39c8c)] font-sans">
-                    {HELP_TEXT[lang]}
-                  </p>
-                </motion.div>
-              )}
+            {/* Separador risográfico */}
+            <div className="perforacion my-4" />
 
-              {status === "success" && (
-                <motion.div
-                  key="status-success"
-                  initial={
-                    shouldReduceMotion
-                      ? false
-                      : { opacity: 0, scale: 0.95 }
-                  }
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-                  className="flex flex-col items-center justify-center py-3 text-center"
-                >
-                  <CircleCheck
-                    className="w-10 h-10 text-[var(--success-text)] mb-3"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <h3 className="heading-balance text-[16px] font-semibold text-[var(--text-primary,#211a26)] font-sans">
-                    {SUCCESS_TEXT[lang]}
-                  </h3>
-                </motion.div>
-              )}
+            {/* Texto de ayuda fijo: Inter 12px, --text-muted */}
+            <p className="prose-pretty text-[12px] text-center text-[var(--text-muted,#a39c8c)] font-sans">
+              {HELP_TEXT[lang]}
+            </p>
+          </div>
+        )}
 
-              {status === "error" && (
-                <motion.div
-                  key="status-error"
-                  initial={
-                    shouldReduceMotion
-                      ? false
-                      : { opacity: 0, scale: 0.95 }
-                  }
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-                  className="flex flex-col items-center justify-center py-2 text-center"
-                >
-                  <CircleAlert
-                    className="w-10 h-10 text-[var(--danger-text)] mb-3"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <p className="prose-pretty text-[14px] text-[var(--text-secondary,#6b6355)] font-sans px-2 mb-4 leading-relaxed">
-                    {errorMessage || DEFAULT_ERROR_MESSAGE[lang]}
-                  </p>
-                  {onRetry && (
-                    <button
-                      type="button"
-                      onClick={handleRetry}
-                      className="inline-flex items-center justify-center px-4 py-2 text-xs font-medium bg-[var(--action-bg)] text-[var(--action-fg)] hover:bg-[var(--action-hover)] motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape rounded-[var(--radius-md,10px)] transition-colors cursor-pointer shadow-xs"
-                    >
-                      {RETRY_TEXT[lang]}
-                    </button>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+        {status === "success" && (
+          <div className="flex flex-col items-center justify-center py-3 text-center">
+            <CircleCheck
+              className="w-10 h-10 text-[var(--success-text)] mb-3"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <h3 className="heading-balance text-[16px] font-semibold text-[var(--text-primary,#211a26)] font-sans">
+              {SUCCESS_TEXT[lang]}
+            </h3>
+          </div>
+        )}
+
+        {status === "error" && (
+          <div className="flex flex-col items-center justify-center py-2 text-center">
+            <CircleAlert
+              className="w-10 h-10 text-[var(--danger-text)] mb-3"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p className="prose-pretty text-[14px] text-[var(--text-secondary,#6b6355)] font-sans px-2 mb-4 leading-relaxed">
+              {errorMessage || DEFAULT_ERROR_MESSAGE[lang]}
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="inline-flex items-center justify-center px-4 py-2 text-xs font-medium bg-[var(--action-bg)] text-[var(--action-fg)] hover:bg-[var(--action-hover)] motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape rounded-[var(--radius-md,10px)] transition-colors cursor-pointer shadow-xs"
+              >
+                {RETRY_TEXT[lang]}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
