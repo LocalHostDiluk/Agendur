@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -18,6 +19,9 @@ mock.module("next/navigation", () => ({
 
 import DashboardPage from "@/app/(negocio)/dashboard/page";
 import OnboardingPage from "@/app/(negocio)/onboarding/page";
+import { DashboardSubscriptionCard } from "@/components/negocio/dashboard/DashboardSubscriptionCard";
+import { DashboardWelcomeCard } from "@/components/negocio/dashboard/DashboardWelcomeCard";
+import { useSelectedBranchId } from "@/lib/hooks/use-shell-branch";
 
 const activeOwner = {
   user: { id: "owner-1", email: "ana@example.com" },
@@ -169,6 +173,7 @@ function renderWithClient(
   }
   if (data?.citas !== undefined) {
     client.setQueryData(["negocio", "citas"], data.citas);
+    client.setQueryData(["negocio", "citas", undefined], data.citas);
   }
 
   const html = renderToStaticMarkup(
@@ -271,6 +276,23 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
       expect(html).toContain('href="/configuracion?tab=suscripcion"');
     });
 
+    it("muestra 'Prueba vencida' y aviso accesible role='status' cuando estaVencida=true con estado='trialing'", () => {
+      const expiredTrialCardHtml = renderToStaticMarkup(
+        React.createElement(DashboardSubscriptionCard, {
+          suscripcion: { estado: "trialing", intervalo: "mensual" },
+          estaVencida: true,
+          planNombre: "Starter",
+          sucursalesUsadas: 1,
+          sucursalesLimite: 1,
+        }),
+      );
+      expect(expiredTrialCardHtml).toContain("Prueba vencida");
+      expect(expiredTrialCardHtml).toContain('role="status"');
+      expect(expiredTrialCardHtml).toContain(
+        "Tu periodo de prueba o plan venció. Renueva para agendar o editar citas."
+      );
+    });
+
     it("redirige los accesos de facturación a /configuracion?tab=suscripcion y retira promesas 'en tiempo real' de citas", () => {
       const htmlWithCitas = renderWithClient(React.createElement(DashboardPage), {
         auth: activeOwner,
@@ -299,6 +321,133 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
       expect(htmlSinIngresos).toMatch(
         /href="\/configuracion\?tab=suscripcion"[^>]*>(?:(?!<\/a>)[\s\S])*?Ver Pagos y Facturación/
       );
+    });
+
+    it("deshabilita 'Ver portal público' sin href='/' en DashboardWelcomeCard cuando falta negocioSlug", () => {
+      const noSlugHtml = renderToStaticMarkup(
+        React.createElement(DashboardWelcomeCard, {
+          sucursalesCount: 1,
+          nombreNegocio: "Studio Spa",
+          negocioSlug: undefined,
+          copyBookingUrl: () => {},
+          copied: false,
+        }),
+      );
+      expect(noSlugHtml).toContain("Ver portal público");
+      expect(noSlugHtml).toContain("disabled");
+      expect(noSlugHtml).toContain('aria-disabled="true"');
+      expect(noSlugHtml).not.toContain('href="/"');
+
+      const withSlugHtml = renderToStaticMarkup(
+        React.createElement(DashboardWelcomeCard, {
+          sucursalesCount: 1,
+          nombreNegocio: "Studio Spa",
+          negocioSlug: "studio-spa",
+          copyBookingUrl: () => {},
+          copied: false,
+        }),
+      );
+      expect(withSlugHtml).toContain('href="/reserva/studio-spa"');
+      expect(withSlugHtml).not.toContain('aria-disabled="true"');
+    });
+
+    it("filtra citas del Dashboard según agendur_selected_sucursal_id y escucha cambios globales de sede", async () => {
+      const g = globalThis as unknown as Record<string, unknown>;
+      const listeners = new Map<string, Set<(evt: Event) => void>>();
+      const storage = new Map<string, string>([["agendur_selected_sucursal_id", "branch-2"]]);
+      const makeNode = (nodeType: number, name: string) => {
+        const n = {
+          nodeType, nodeName: name, tagName: nodeType === 1 ? name : undefined,
+          childNodes: [] as unknown[], parentNode: null as unknown, ownerDocument: null as unknown,
+          style: {}, nodeValue: "", textContent: "", data: "",
+          appendChild(c: unknown) { n.childNodes.push(c); return c; },
+          insertBefore(c: unknown) { n.childNodes.push(c); return c; },
+          removeChild(c: unknown) { n.childNodes = n.childNodes.filter((x) => x !== c); return c; },
+          addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+        };
+        return n;
+      };
+      const fakeDoc = {
+        nodeType: 9, defaultView: globalThis, activeElement: null, body: makeNode(1, "BODY"),
+        createElement: (t: string) => Object.assign(makeNode(1, t.toUpperCase()), { ownerDocument: fakeDoc }),
+        createElementNS: (_ns: string, t: string) => Object.assign(makeNode(1, t.toUpperCase()), { ownerDocument: fakeDoc }),
+        createTextNode: (t: string) => Object.assign(makeNode(3, "#text"), { nodeValue: t, textContent: t, data: t, ownerDocument: fakeDoc }),
+        createComment: (t: string) => Object.assign(makeNode(8, "#comment"), { nodeValue: t, data: t, ownerDocument: fakeDoc }),
+        addEventListener() {}, removeEventListener() {},
+      };
+      const prev = {
+        document: g.document, window: g.window, localStorage: g.localStorage,
+        CustomEvent: g.CustomEvent, HTMLIFrameElement: g.HTMLIFrameElement,
+        HTMLElement: g.HTMLElement, IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+      };
+      g.document = fakeDoc;
+      g.HTMLIFrameElement = function FakeHTMLIFrameElement() {};
+      g.HTMLElement = class {};
+      g.IS_REACT_ACT_ENVIRONMENT = true;
+      g.localStorage = {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v),
+        removeItem: (k: string) => storage.delete(k),
+      };
+      g.CustomEvent = class<T> {
+        type: string; detail: T | undefined;
+        constructor(type: string, init?: { detail?: T }) { this.type = type; this.detail = init?.detail; }
+      };
+      g.window = {
+        addEventListener: (t: string, cb: (e: Event) => void) => {
+          const s = listeners.get(t) ?? new Set(); s.add(cb); listeners.set(t, s);
+        },
+        removeEventListener: (t: string, cb: (e: Event) => void) => listeners.get(t)?.delete(cb),
+        dispatchEvent: (e: Event) => { for (const cb of listeners.get(e.type) ?? []) cb(e); return true; },
+      };
+
+      const multiBranches = [
+        ...activeBranches,
+        { id: "branch-2", nombre: "Sucursal Norte", direccion: "Av. Norte 200", ciudad: "Monterrey", telefono: "+528112345679" },
+      ];
+      const multiCitas = {
+        citas: [
+          { ...activeCitas.citas[0], sucursal_id: "branch-1" },
+          { ...activeCitas.citas[1], sucursal_id: "branch-2" },
+        ],
+      };
+
+      try {
+        const filteredHtml = renderWithClient(React.createElement(DashboardPage), {
+          auth: activeOwner, branches: multiBranches, config: activeConfig,
+          subscription: activeSubscription, citas: multiCitas,
+        });
+        expect(filteredHtml).toContain("María Santos");
+        expect(filteredHtml).not.toContain("Carlos García");
+
+        storage.set("agendur_selected_sucursal_id", "todas");
+        const allHtml = renderWithClient(React.createElement(DashboardPage), {
+          auth: activeOwner, branches: multiBranches, config: activeConfig,
+          subscription: activeSubscription, citas: multiCitas,
+        });
+        expect(allHtml).toContain("Carlos García");
+        expect(allHtml).toContain("María Santos");
+
+        let branchId = "";
+        function BranchHarness() { branchId = useSelectedBranchId(); return null; }
+        const root = createRoot(fakeDoc.createElement("DIV") as unknown as Element);
+        await act(async () => { root.render(React.createElement(BranchHarness)); });
+        expect(branchId).toBe("");
+
+        await act(async () => {
+          (g.window as { dispatchEvent: (e: Event) => boolean }).dispatchEvent(
+            new CustomEvent("agendur:branch-change", { detail: { sucursalId: "branch-2" } }) as unknown as Event,
+          );
+        });
+        expect(branchId).toBe("branch-2");
+
+        await act(async () => { root.unmount(); });
+      } finally {
+        for (const [k, v] of Object.entries(prev)) {
+          if (v === undefined) delete g[k];
+          else g[k] = v;
+        }
+      }
     });
   });
 

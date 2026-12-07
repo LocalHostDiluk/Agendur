@@ -106,7 +106,11 @@ test("registro, onboarding, configuración y reserva tras conflicto", async ({ p
 
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    if (!["127.0.0.1", "localhost"].includes(url.hostname)) {
+      return route.abort("blockedbyclient");
+    }
+    const path = url.pathname;
     const method = request.method();
     const body = method === "GET" ? null : request.postDataJSON();
     if (body) requests.push({ path, method, body });
@@ -188,7 +192,7 @@ test("registro, onboarding, configuración y reserva tras conflicto", async ({ p
 
   // Con 1 sola sucursal el wizard inicia en #paso-fecha: seleccionar fecha y continuar a #paso-servicio.
   await expect(page.locator("#paso-fecha")).toBeVisible();
-  await page.getByLabel("Fecha").fill("2098-01-01");
+  await page.getByLabel("Fecha", { exact: true }).fill("2098-01-01");
   await page.locator("#paso-fecha").getByRole("button", { name: "Continuar" }).click();
 
   // Seleccionar servicio "Corte" y continuar a #paso-hora.

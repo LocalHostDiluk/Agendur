@@ -290,16 +290,18 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
       expect(json.error).toContain("no tiene acceso");
     });
 
-    it("debería retornar 402 si la suscripción del negocio ha expirado", async () => {
+    it("debería retornar 200 en modo lectura incluso si la suscripción del negocio ha expirado", async () => {
       assertSubSpy.mockRejectedValue(new guards.SubscriptionExpiredError());
 
       const req = new NextRequest("http://localhost:3000/api/negocio/citas");
       const res = await getCitasHandler(req);
       const json = await res.json();
 
-      expect(res.status).toBe(402);
-      expect(json.success).toBe(false);
-      expect(json.code).toBe("SUBSCRIPTION_EXPIRED");
+      expect(res.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.ok).toBe(true);
+      expect(Array.isArray(json.citas)).toBe(true);
+      expect(assertSubSpy).not.toHaveBeenCalled();
     });
 
     it("debería retornar 400 si el filtro de estado contiene un valor no reconocido", async () => {
@@ -823,6 +825,18 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
       const res = await postCitasHandler(postReq(validPayload));
       expect(res.status).toBe(401);
       expect((await res.json()).code).toBe("AUTH_REQUIRED");
+    });
+
+    it("debería retornar 402 SUBSCRIPTION_EXPIRED si la suscripción del negocio ha expirado", async () => {
+      assertSubSpy.mockRejectedValue(new guards.SubscriptionExpiredError());
+
+      const res = await postCitasHandler(postReq(validPayload));
+      const json = await res.json();
+
+      expect(res.status).toBe(402);
+      expect(json.success).toBe(false);
+      expect(json.code).toBe("SUBSCRIPTION_EXPIRED");
+      expect(crearReservaSpy).not.toHaveBeenCalled();
     });
 
     it("debería retornar 403 si professional intenta crear cita sin appointments:write", async () => {

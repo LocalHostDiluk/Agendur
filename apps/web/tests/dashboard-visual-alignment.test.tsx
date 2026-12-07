@@ -12,7 +12,6 @@ import {
   CardFooter,
   Table,
   TableHeader,
-  TableBody,
   TableRow,
   TableHead,
   TableCell,

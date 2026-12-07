@@ -26,6 +26,7 @@ import {
   HeaderNotifications,
   MobileNavigation,
   SidebarBranchDropdown,
+  NegocioShell,
 } from "@/components/negocio";
 import { filterShellSearch } from "@/lib/utils/shell-navigation";
 import { useShellHeader } from "@/lib/hooks/use-shell-header";
@@ -202,6 +203,17 @@ describe("Shell & Navigation Alignment — Agendur Design System (§5.1, §5.2, 
       expect(html).toContain('aria-label="Nueva cita"'); // FAB de MobileNavigation
       expect(html).toContain("pb-24 sm:pb-6"); // Padding inferior responsivo para la tab bar
       expect(html).toContain('id="dashboard-main-content"');
+    });
+
+    it("hidrata initialCollapsed desde SSR en NegocioShell evitando salto horizontal", () => {
+      const html = renderWithProviders(
+        <NegocioShell initialCollapsed={true}>
+          <div>Contenido</div>
+        </NegocioShell>
+      );
+
+      expect(html).toContain("md:w-[72px]");
+      expect(html).toContain("Contenido");
     });
   });
 

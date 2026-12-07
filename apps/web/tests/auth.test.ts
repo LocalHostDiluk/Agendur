@@ -7,12 +7,21 @@ import { POST as loginHandler } from "@/app/api/auth/login/route";
 import { GET as meHandler } from "@/app/api/auth/me/route";
 import { POST as logoutHandler } from "@/app/api/auth/logout/route";
 import { GET as callbackHandler } from "@/app/api/auth/callback/route";
+import { DELETE as deleteAccountHandler } from "@/app/api/auth/account/route";
+import { POST as switchBusinessHandler } from "@/app/api/auth/business/route";
+import { PUT as updateProfileHandler } from "@/app/api/auth/profile/route";
 import * as nextHeaders from "next/headers";
 import * as supabaseServer from "@/lib/supabase/server";
 import * as supabaseAdmin from "@/lib/supabase/admin";
 import * as ssr from "@supabase/ssr";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import {
+  assertTrustedOrigin,
+  isTrustedOrigin,
+  resolveRequestOrigin,
+} from "@/lib/security/origin";
+import { validateRegisterStep3 } from "@/lib/utils/register-validation";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { resolveNegocioAccess } from "@/lib/auth/negocio-access";
 import { NextRequest } from "next/server";
@@ -414,14 +423,24 @@ describe("Auth Route Handlers - Validaciones y Manejo de Errores", () => {
     });
 
     it("debería redirigir a /login?error=auth-code-error si el código es inválido o no existe en Supabase", async () => {
-      const request = new Request(
-        "http://localhost:3000/api/auth/callback?code=codigo_falso_invalido",
-      );
-      const response = await callbackHandler(request);
+      const spy = spyOn(supabaseServer, "createClient").mockResolvedValue({
+        auth: {
+          exchangeCodeForSession: async () => ({ error: new Error("invalid grant") }),
+        },
+      } as unknown as Awaited<ReturnType<typeof supabaseServer.createClient>>);
 
-      expect([302, 307, 308]).toContain(response.status);
-      const location = response.headers.get("location");
-      expect(location).toContain("/login?error=auth-code-error");
+      try {
+        const request = new Request(
+          "http://localhost:3000/api/auth/callback?code=codigo_falso_invalido",
+        );
+        const response = await callbackHandler(request);
+
+        expect([302, 307, 308]).toContain(response.status);
+        const location = response.headers.get("location");
+        expect(location).toContain("/login?error=auth-code-error");
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it("debería redirigir de forma segura sin aceptar open redirect malicious", async () => {
@@ -856,6 +875,425 @@ describe("Auth Route Handlers - Validaciones y Manejo de Errores", () => {
       } finally {
         adminSpy.mockRestore();
         cookiesSpy.mockRestore();
+        serverSpy.mockRestore();
+      }
+    });
+  });
+
+  describe("MEJ-01: Integración de Rate Limit (429) y Turnstile (400/503) en Route Handlers", () => {
+    it("POST /api/auth/register rechaza Turnstile ausente/inválido (400), falla de siteverify (503) y exceso de intentos (429)", async () => {
+      const env = process.env as Record<string, string | undefined>;
+      const prevRate = env.AGENDUR_ENFORCE_RATE_LIMIT;
+      const prevTurnstile = env.AGENDUR_ENFORCE_TURNSTILE;
+      const prevSecret = env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
+      const originalFetch = globalThis.fetch;
+
+      env.AGENDUR_ENFORCE_RATE_LIMIT = "true";
+      env.AGENDUR_ENFORCE_TURNSTILE = "true";
+      env.CLOUDFLARE_TURNSTILE_SECRET_KEY = "test-secret";
+
+      try {
+        const missingToken = await registerHandler(
+          new Request("http://localhost:3000/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.231" },
+            body: JSON.stringify({ email: "a@example.com" }),
+          }),
+        );
+        expect(missingToken.status).toBe(400);
+        expect((await missingToken.json()).error).toContain("anti-spam");
+
+        globalThis.fetch = (async () =>
+          new Response(
+            JSON.stringify({ success: false, "error-codes": ["invalid-input-response"] }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          )) as unknown as typeof fetch;
+
+        const invalidToken = await registerHandler(
+          new Request("http://localhost:3000/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.232" },
+            body: JSON.stringify({ turnstileToken: "bad-token" }),
+          }),
+        );
+        expect(invalidToken.status).toBe(400);
+        expect((await invalidToken.json()).error).toContain("invalid-input-response");
+
+        globalThis.fetch = (async () =>
+          new Response("upstream error", { status: 500 })) as unknown as typeof fetch;
+
+        const unavailable = await registerHandler(
+          new Request("http://localhost:3000/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.233" },
+            body: JSON.stringify({ turnstileToken: "ok-token" }),
+          }),
+        );
+        expect(unavailable.status).toBe(503);
+        expect((await unavailable.json()).error).toContain("comunicarse");
+
+        globalThis.fetch = (async () =>
+          new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })) as unknown as typeof fetch;
+
+        for (let i = 0; i < 5; i++) {
+          const allowed = await registerHandler(
+            new Request("http://localhost:3000/api/auth/register", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.234" },
+              body: JSON.stringify({ turnstileToken: "ok-token" }),
+            }),
+          );
+          expect(allowed.status).toBe(400);
+        }
+
+        const limited = await registerHandler(
+          new Request("http://localhost:3000/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.234" },
+            body: JSON.stringify({ turnstileToken: "ok-token" }),
+          }),
+        );
+        expect(limited.status).toBe(429);
+        expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+        expect(limited.headers.get("X-RateLimit-Limit")).toBe("5");
+        expect(limited.headers.get("X-RateLimit-Remaining")).toBe("0");
+      } finally {
+        globalThis.fetch = originalFetch;
+        if (prevRate === undefined) delete env.AGENDUR_ENFORCE_RATE_LIMIT;
+        else env.AGENDUR_ENFORCE_RATE_LIMIT = prevRate;
+        if (prevTurnstile === undefined) delete env.AGENDUR_ENFORCE_TURNSTILE;
+        else env.AGENDUR_ENFORCE_TURNSTILE = prevTurnstile;
+        if (prevSecret === undefined) delete env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
+        else env.CLOUDFLARE_TURNSTILE_SECRET_KEY = prevSecret;
+      }
+    });
+
+    it("POST /api/auth/login responde 429 al superar 10 intentos desde la misma IP", async () => {
+      const env = process.env as Record<string, string | undefined>;
+      const prevRate = env.AGENDUR_ENFORCE_RATE_LIMIT;
+      env.AGENDUR_ENFORCE_RATE_LIMIT = "true";
+
+      try {
+        for (let i = 0; i < 10; i++) {
+          const res = await loginHandler(
+            new Request("http://localhost:3000/api/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.235" },
+              body: JSON.stringify({ email: "", password: "" }),
+            }),
+          );
+          expect(res.status).toBe(400);
+        }
+
+        const blocked = await loginHandler(
+          new Request("http://localhost:3000/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.235" },
+            body: JSON.stringify({ email: "", password: "" }),
+          }),
+        );
+        expect(blocked.status).toBe(429);
+        expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+        expect(blocked.headers.get("X-RateLimit-Limit")).toBe("10");
+        expect(blocked.headers.get("X-RateLimit-Remaining")).toBe("0");
+      } finally {
+        if (prevRate === undefined) delete env.AGENDUR_ENFORCE_RATE_LIMIT;
+        else env.AGENDUR_ENFORCE_RATE_LIMIT = prevRate;
+      }
+    });
+
+    it("DELETE /api/auth/account responde 429 RATE_LIMITED al superar 3 intentos", async () => {
+      const env = process.env as Record<string, string | undefined>;
+      const prevRate = env.AGENDUR_ENFORCE_RATE_LIMIT;
+      env.AGENDUR_ENFORCE_RATE_LIMIT = "true";
+      const serverSpy = spyOn(supabaseServer, "createClient").mockResolvedValue({
+        auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+      } as unknown as Awaited<ReturnType<typeof supabaseServer.createClient>>);
+
+      try {
+        for (let i = 0; i < 3; i++) {
+          const res = await deleteAccountHandler(
+            new Request("http://localhost:3000/api/auth/account", {
+              method: "DELETE",
+              headers: {
+                "Content-Type": "application/json",
+                origin: "http://localhost:3000",
+                "x-real-ip": "198.51.100.236",
+              },
+              body: JSON.stringify({ email: "owner@example.com" }),
+            }),
+          );
+          expect(res.status).toBe(401);
+        }
+
+        const blocked = await deleteAccountHandler(
+          new Request("http://localhost:3000/api/auth/account", {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json",
+              origin: "http://localhost:3000",
+              "x-real-ip": "198.51.100.236",
+            },
+            body: JSON.stringify({ email: "owner@example.com" }),
+          }),
+        );
+        expect(blocked.status).toBe(429);
+        expect((await blocked.json()).code).toBe("RATE_LIMITED");
+      } finally {
+        serverSpy.mockRestore();
+        if (prevRate === undefined) delete env.AGENDUR_ENFORCE_RATE_LIMIT;
+        else env.AGENDUR_ENFORCE_RATE_LIMIT = prevRate;
+      }
+    });
+
+    it("validateRegisterStep3 exige turnstileToken cuando AGENDUR_ENFORCE_TURNSTILE === 'true'", () => {
+      const env = process.env as Record<string, string | undefined>;
+      const prevTurnstile = env.AGENDUR_ENFORCE_TURNSTILE;
+      const baseInput = {
+        nombreComercial: "Barbería Centro",
+        giroComercial: "Barbería",
+        otroGiro: "",
+        ciudad: "Monterrey",
+      };
+
+      try {
+        delete env.AGENDUR_ENFORCE_TURNSTILE;
+        expect(validateRegisterStep3({ ...baseInput, turnstileToken: null }).isValid).toBe(true);
+
+        env.AGENDUR_ENFORCE_TURNSTILE = "true";
+        const missing = validateRegisterStep3({ ...baseInput, turnstileToken: null });
+        expect(missing.isValid).toBe(false);
+        expect(missing.errors.turnstileToken).toContain("anti-spam");
+
+        const valid = validateRegisterStep3({ ...baseInput, turnstileToken: "cf-token" });
+        expect(valid.isValid).toBe(true);
+      } finally {
+        if (prevTurnstile === undefined) delete env.AGENDUR_ENFORCE_TURNSTILE;
+        else env.AGENDUR_ENFORCE_TURNSTILE = prevTurnstile;
+      }
+    });
+  });
+
+  describe("MEJ-10: Validación de Origin y Reverse Proxy TLS (resolveRequestOrigin / assertTrustedOrigin)", () => {
+    it("resolveRequestOrigin respeta x-forwarded-* solo bajo proxy confiable y register construye callbackUrl público", async () => {
+      const env = process.env as Record<string, string | undefined>;
+      const prevProxy = env.TRUST_PROXY_HEADERS;
+      const prevCf = env.TRUST_CF_HEADERS;
+      const prevTermsUrl = env.NEXT_PUBLIC_TERMS_URL;
+      const prevTermsVer = env.NEXT_PUBLIC_TERMS_VERSION;
+      const prevPrivacyUrl = env.NEXT_PUBLIC_PRIVACY_URL;
+      const prevPrivacyVer = env.NEXT_PUBLIC_PRIVACY_VERSION;
+
+      let capturedCallbackUrl = "";
+      const serverSpy = spyOn(supabaseServer, "createClient").mockResolvedValue({
+        auth: {
+          signUp: async ({ options }: { options: { emailRedirectTo: string } }) => {
+            capturedCallbackUrl = options.emailRedirectTo;
+            return { data: { user: { id: "u1", email: "proxy@example.com", user_metadata: {}, identities: [] }, session: null }, error: null };
+          },
+        },
+      } as unknown as Awaited<ReturnType<typeof supabaseServer.createClient>>);
+      const adminSpy = spyOn(supabaseAdmin, "createAdminClient").mockReturnValue({
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+      } as unknown as ReturnType<typeof supabaseAdmin.createAdminClient>);
+
+      try {
+        delete env.TRUST_PROXY_HEADERS;
+        delete env.TRUST_CF_HEADERS;
+        const proxiedReq = new Request("http://127.0.0.1:3000/api/auth/register", {
+          headers: {
+            "x-forwarded-proto": "https",
+            "x-forwarded-host": "app.agendur.com, proxy.internal",
+          },
+        });
+        expect(resolveRequestOrigin(proxiedReq)).toBe("http://127.0.0.1:3000");
+
+        env.TRUST_PROXY_HEADERS = "true";
+        expect(resolveRequestOrigin(proxiedReq)).toBe("https://app.agendur.com");
+        expect(
+          resolveRequestOrigin(
+            new Request("http://127.0.0.1:3000/api/auth/register", {
+              headers: { "x-forwarded-proto": "https", "x-forwarded-host": "evil.example/path" },
+            }),
+          ),
+        ).toBe("http://127.0.0.1:3000");
+
+        env.NEXT_PUBLIC_TERMS_URL = "/legal/terminos";
+        env.NEXT_PUBLIC_TERMS_VERSION = "v1";
+        env.NEXT_PUBLIC_PRIVACY_URL = "/legal/privacidad";
+        env.NEXT_PUBLIC_PRIVACY_VERSION = "v1";
+        const regRes = await registerHandler(
+          new Request("http://127.0.0.1:3000/api/auth/register", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-forwarded-proto": "https",
+              "x-forwarded-host": "app.agendur.com",
+            },
+            body: JSON.stringify({
+              email: "proxy@example.com",
+              password: "una-clave-segura-123",
+              confirmarPassword: "una-clave-segura-123",
+              nombres: "Ana",
+              apellidos: "López",
+              nombreComercial: "Salón Norte",
+              giroComercial: "Salón",
+              telefono: "+52 55 1234 5678",
+              rol: "Dueño",
+              sucursales: "1",
+              ciudad: "Monterrey",
+              aceptaTerminos: true,
+              aceptaPrivacidad: true,
+              termsVersionAccepted: "v1",
+              privacyVersionAccepted: "v1",
+            }),
+          }),
+        );
+        expect(regRes.status).toBe(400);
+        expect(capturedCallbackUrl).toBe("https://app.agendur.com/api/auth/callback");
+        expect(assertTrustedOrigin(undefined)).toBeNull();
+      } finally {
+        adminSpy.mockRestore();
+        serverSpy.mockRestore();
+        if (prevProxy === undefined) delete env.TRUST_PROXY_HEADERS;
+        else env.TRUST_PROXY_HEADERS = prevProxy;
+        if (prevCf === undefined) delete env.TRUST_CF_HEADERS;
+        else env.TRUST_CF_HEADERS = prevCf;
+        if (prevTermsUrl === undefined) delete env.NEXT_PUBLIC_TERMS_URL;
+        else env.NEXT_PUBLIC_TERMS_URL = prevTermsUrl;
+        if (prevTermsVer === undefined) delete env.NEXT_PUBLIC_TERMS_VERSION;
+        else env.NEXT_PUBLIC_TERMS_VERSION = prevTermsVer;
+        if (prevPrivacyUrl === undefined) delete env.NEXT_PUBLIC_PRIVACY_URL;
+        else env.NEXT_PUBLIC_PRIVACY_URL = prevPrivacyUrl;
+        if (prevPrivacyVer === undefined) delete env.NEXT_PUBLIC_PRIVACY_VERSION;
+        else env.NEXT_PUBLIC_PRIVACY_VERSION = prevPrivacyVer;
+      }
+    });
+
+    it("DELETE /api/auth/account y POST /api/auth/business aceptan reverse proxy TLS y rechazan cross-site con 403", async () => {
+      const env = process.env as Record<string, string | undefined>;
+      const prevProxy = env.TRUST_PROXY_HEADERS;
+      env.TRUST_PROXY_HEADERS = "true";
+      const serverSpy = spyOn(supabaseServer, "createClient").mockResolvedValue({
+        auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+      } as unknown as Awaited<ReturnType<typeof supabaseServer.createClient>>);
+
+      try {
+        const proxyHeaders = {
+          "Content-Type": "application/json",
+          "x-forwarded-proto": "https",
+          "x-forwarded-host": "app.agendur.com",
+          origin: "https://app.agendur.com",
+        };
+        const accountOkOrigin = await deleteAccountHandler(
+          new Request("http://127.0.0.1:3000/api/auth/account", {
+            method: "DELETE",
+            headers: proxyHeaders,
+            body: JSON.stringify({ email: "owner@example.com" }),
+          }),
+        );
+        expect(accountOkOrigin.status).toBe(401);
+
+        const businessOkOrigin = await switchBusinessHandler(
+          new Request("http://127.0.0.1:3000/api/auth/business", {
+            method: "POST",
+            headers: proxyHeaders,
+            body: JSON.stringify({ negocioId: "neg-1" }),
+          }),
+        );
+        expect(businessOkOrigin.status).toBe(401);
+
+        const accountEvil = await deleteAccountHandler(
+          new Request("http://127.0.0.1:3000/api/auth/account", {
+            method: "DELETE",
+            headers: { ...proxyHeaders, origin: "https://evil.example" },
+            body: JSON.stringify({ email: "owner@example.com" }),
+          }),
+        );
+        expect(accountEvil.status).toBe(403);
+        expect((await accountEvil.json()).code).toBe("ORIGIN_MISMATCH");
+
+        const businessEvil = await switchBusinessHandler(
+          new Request("http://127.0.0.1:3000/api/auth/business", {
+            method: "POST",
+            headers: { ...proxyHeaders, origin: "https://evil.example" },
+            body: JSON.stringify({ negocioId: "neg-1" }),
+          }),
+        );
+        expect(businessEvil.status).toBe(403);
+        expect((await businessEvil.json()).error).toBe("Origen no permitido.");
+      } finally {
+        serverSpy.mockRestore();
+        if (prevProxy === undefined) delete env.TRUST_PROXY_HEADERS;
+        else env.TRUST_PROXY_HEADERS = prevProxy;
+      }
+    });
+
+    it("PUT /api/auth/profile y POST /api/auth/logout rechazan cross-site (Origin o Sec-Fetch-Site) con 403", async () => {
+      const serverSpy = spyOn(supabaseServer, "createClient").mockResolvedValue({
+        auth: {
+          getUser: async () => ({ data: { user: null }, error: null }),
+          signOut: async () => ({ error: null }),
+        },
+      } as unknown as Awaited<ReturnType<typeof supabaseServer.createClient>>);
+
+      try {
+        const profileEvilOrigin = await updateProfileHandler(
+          new Request("http://localhost:3000/api/auth/profile", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", origin: "https://evil.example" },
+            body: JSON.stringify({ nombres: "Ana", apellidos: "López" }),
+          }),
+        );
+        expect(profileEvilOrigin.status).toBe(403);
+        expect((await profileEvilOrigin.json()).code).toBe("ORIGIN_MISMATCH");
+
+        const profileCrossFetch = await updateProfileHandler(
+          new Request("http://localhost:3000/api/auth/profile", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "sec-fetch-site": "cross-site" },
+            body: JSON.stringify({ nombres: "Ana", apellidos: "López" }),
+          }),
+        );
+        expect(profileCrossFetch.status).toBe(403);
+        expect((await profileCrossFetch.json()).code).toBe("ORIGIN_MISMATCH");
+
+        const logoutEvilOrigin = await logoutHandler(
+          new Request("http://localhost:3000/api/auth/logout", {
+            method: "POST",
+            headers: { origin: "https://evil.example" },
+          }),
+        );
+        expect(logoutEvilOrigin.status).toBe(403);
+        expect((await logoutEvilOrigin.json()).code).toBe("ORIGIN_MISMATCH");
+
+        const logoutCrossFetch = await logoutHandler(
+          new Request("http://localhost:3000/api/auth/logout", {
+            method: "POST",
+            headers: { "sec-fetch-site": "cross-site" },
+          }),
+        );
+        expect(logoutCrossFetch.status).toBe(403);
+        expect((await logoutCrossFetch.json()).code).toBe("ORIGIN_MISMATCH");
+
+        const logoutSameOrigin = await logoutHandler(
+          new Request("http://localhost:3000/api/auth/logout", {
+            method: "POST",
+            headers: { "sec-fetch-site": "same-origin" },
+          }),
+        );
+        expect(logoutSameOrigin.status).toBe(200);
+        expect(
+          isTrustedOrigin(
+            new Request("http://localhost:3000/api/auth/logout", {
+              headers: { "sec-fetch-site": "same-site" },
+            }),
+          ),
+        ).toBe(false);
+      } finally {
         serverSpy.mockRestore();
       }
     });

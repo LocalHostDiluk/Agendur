@@ -1,14 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PersonalPage from "@/app/(negocio)/personal/PersonalView";
 import ConfiguracionView from "@/app/(negocio)/configuracion/ConfiguracionView";
 import { ModalEditarColaborador } from "@/components/negocio/modales/ModalEditarColaborador";
+import { PersonalColaboradorActions } from "@/components/negocio/personal/PersonalColaboradorActions";
 import { PersonalHorarioRow } from "@/components/negocio/personal/PersonalHorarioRow";
 import { PersonalHorarios } from "@/components/negocio/personal/PersonalHorarios";
+import { PersonalRolesModal } from "@/components/negocio/personal/PersonalRolesModal";
 import { SidebarNav } from "@/components/negocio/shell/SidebarNav";
+import { useModalColaboradorCreate } from "@/lib/hooks/use-modal-colaborador-create";
 import { useModalColaboradorEdit } from "@/lib/hooks/use-modal-colaborador-edit";
+import { usePersonalActions } from "@/lib/hooks/use-personal-actions";
 import {
   useBranchWeeklySchedule,
   useProfessionalWeeklySchedule,
@@ -603,5 +608,183 @@ describe("Horarios semanales en PersonalHorarios, ModalEditarColaborador y hooks
     expect(calls[1]?.body).toEqual({ profesionalId: "prof-1", horarios: expectedHorarios });
     expect(updatedColab?.horarios).toEqual(expectedHorarios);
     client.clear();
+  });
+});
+
+describe("Edición rápida de horarios, backdrop de roles y sincronización de sucursal en Personal (T5)", () => {
+  it("render('owner', 'horarios') muestra 'Editar horario' y oculta el botón para receptionist", () => {
+    const ownerHtml = render("owner", "horarios");
+    expect(ownerHtml).toContain("Editar horario");
+
+    const recepHtml = render("receptionist", "horarios");
+    expect(recepHtml).not.toContain("Editar horario");
+  });
+
+  it("usePersonalActions expone openEditarModal y PersonalColaboradorActions abre edición al pulsar 'Ver horarios'", () => {
+    let edited: unknown = null;
+    let isOpen = false;
+    let tab = "directorio";
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const actions = renderHook(
+      () =>
+        usePersonalActions({
+          setColaboradoresLocales: () => {},
+          refetchProfesionales: () => {},
+          refetchCatalogo: () => {},
+          refetchSucursales: () => {},
+          setColaboradorAEditar: (c) => { edited = c; },
+          setIsEditModalOpen: (open) => { isOpen = open; },
+        }),
+      client,
+    );
+    actions.openEditarModal(mockProfesionales[0]);
+    expect((edited as { id: string } | null)?.id).toBe("prof-1");
+    expect(isOpen).toBe(true);
+
+    edited = null;
+    isOpen = false;
+    const actionsEl = PersonalColaboradorActions({
+      colab: mockProfesionales[1],
+      esActivo: true,
+      setActiveTab: (nextTab) => { tab = nextTab; },
+      setColaboradorAEditar: (c) => { edited = c; },
+      setIsEditModalOpen: (open) => { isOpen = open; },
+      handleToggleActivo: async () => {},
+      handleEliminarColaborador: async () => {},
+    });
+    const firstBtn = (actionsEl.props as { children: React.ReactElement[] }).children[0];
+    (firstBtn.props as { onClick: () => void }).onClick();
+    expect(tab).toBe("horarios");
+    expect((edited as { id: string } | null)?.id).toBe("prof-2");
+    expect(isOpen).toBe(true);
+    client.clear();
+  });
+
+  it("PersonalRolesModal cierra al hacer clic en el backdrop exterior pero no en el contenido interno", async () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const makeNode = (nodeType: number, name: string) => {
+      const n = {
+        nodeType, nodeName: name, tagName: nodeType === 1 ? name : undefined,
+        childNodes: [] as unknown[], parentNode: null as unknown, ownerDocument: null as unknown,
+        style: {}, nodeValue: "", textContent: "", data: "",
+        appendChild(c: unknown) { n.childNodes.push(c); return c; },
+        insertBefore(c: unknown) { n.childNodes.push(c); return c; },
+        removeChild(c: unknown) { n.childNodes = n.childNodes.filter((x) => x !== c); return c; },
+        addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+      };
+      return n;
+    };
+    const fakeDoc = {
+      nodeType: 9, defaultView: globalThis, activeElement: null, body: makeNode(1, "BODY"),
+      createElement: (t: string) => Object.assign(makeNode(1, t.toUpperCase()), { ownerDocument: fakeDoc }),
+      createElementNS: (_ns: string, t: string) => Object.assign(makeNode(1, t.toUpperCase()), { ownerDocument: fakeDoc }),
+      createTextNode: (t: string) => Object.assign(makeNode(3, "#text"), { nodeValue: t, textContent: t, data: t, ownerDocument: fakeDoc }),
+      createComment: (t: string) => Object.assign(makeNode(8, "#comment"), { nodeValue: t, data: t, ownerDocument: fakeDoc }),
+      addEventListener() {}, removeEventListener() {},
+    };
+    const prev = {
+      document: g.document, window: g.window, HTMLIFrameElement: g.HTMLIFrameElement,
+      HTMLElement: g.HTMLElement, IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+    };
+    g.document = fakeDoc;
+    g.window = { addEventListener() {}, removeEventListener() {} };
+    g.HTMLIFrameElement = function FakeHTMLIFrameElement() {};
+    g.HTMLElement = class {};
+    g.IS_REACT_ACT_ENVIRONMENT = true;
+
+    try {
+      let closedCount = 0;
+      const container = fakeDoc.createElement("DIV");
+      const root = createRoot(container as unknown as Element);
+      await act(async () => {
+        root.render(React.createElement(PersonalRolesModal, { isOpen: true, onClose: () => { closedCount += 1; } }));
+      });
+      const dialogNode = container.childNodes[0] as Record<string, unknown>;
+      const innerCard = (dialogNode.childNodes as unknown[])[0];
+      const propsKey = Object.keys(dialogNode).find((k) => k.startsWith("__reactProps$"));
+      expect(propsKey).toBeDefined();
+      const reactProps = dialogNode[propsKey!] as { onClick: (e: { target: unknown; currentTarget: unknown }) => void };
+
+      reactProps.onClick({ target: innerCard, currentTarget: dialogNode });
+      expect(closedCount).toBe(0);
+
+      reactProps.onClick({ target: dialogNode, currentTarget: dialogNode });
+      expect(closedCount).toBe(1);
+
+      await act(async () => { root.unmount(); });
+    } finally {
+      for (const [k, v] of Object.entries(prev)) {
+        if (v === undefined) delete g[k];
+        else g[k] = v;
+      }
+    }
+  });
+
+  it("useModalColaboradorCreate sincroniza sucursalId con defaultSucursalId cuando sucursales cargan después del montaje", async () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const makeNode = (nodeType: number, name: string) => {
+      const n = {
+        nodeType, nodeName: name, tagName: nodeType === 1 ? name : undefined,
+        childNodes: [] as unknown[], parentNode: null as unknown, ownerDocument: null as unknown,
+        style: {}, nodeValue: "", textContent: "", data: "",
+        appendChild(c: unknown) { n.childNodes.push(c); return c; },
+        insertBefore(c: unknown) { n.childNodes.push(c); return c; },
+        removeChild(c: unknown) { n.childNodes = n.childNodes.filter((x) => x !== c); return c; },
+        addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+      };
+      return n;
+    };
+    const fakeDoc = {
+      nodeType: 9, defaultView: globalThis, activeElement: null, body: makeNode(1, "BODY"),
+      createElement: (t: string) => Object.assign(makeNode(1, t.toUpperCase()), { ownerDocument: fakeDoc }),
+      createElementNS: (_ns: string, t: string) => Object.assign(makeNode(1, t.toUpperCase()), { ownerDocument: fakeDoc }),
+      createTextNode: (t: string) => Object.assign(makeNode(3, "#text"), { nodeValue: t, textContent: t, data: t, ownerDocument: fakeDoc }),
+      createComment: (t: string) => Object.assign(makeNode(8, "#comment"), { nodeValue: t, data: t, ownerDocument: fakeDoc }),
+      addEventListener() {}, removeEventListener() {},
+    };
+    const prev = {
+      document: g.document, window: g.window, HTMLIFrameElement: g.HTMLIFrameElement,
+      HTMLElement: g.HTMLElement, IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+    };
+    g.document = fakeDoc;
+    g.window = { addEventListener() {}, removeEventListener() {} };
+    g.HTMLIFrameElement = function FakeHTMLIFrameElement() {};
+    g.HTMLElement = class {};
+    g.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    try {
+      let form!: ReturnType<typeof useModalColaboradorCreate>;
+      function Harness({ sucursales }: { sucursales: typeof mockSucursales }) {
+        form = useModalColaboradorCreate({ sucursales, servicios: mockServicios, onClose: () => {} });
+        return null;
+      }
+      const root = createRoot(fakeDoc.createElement("DIV") as unknown as Element);
+      const wrap = (sucursales: typeof mockSucursales) =>
+        React.createElement(QueryClientProvider, { client }, React.createElement(Harness, { sucursales }));
+
+      await act(async () => { root.render(wrap([])); });
+      expect(form.sucursalId).toBe("");
+
+      await act(async () => {
+        root.render(wrap([
+          { ...mockSucursales[1], es_matriz: false },
+          { ...mockSucursales[0], es_matriz: true },
+        ]));
+      });
+      expect(form.sucursalId).toBe("suc-1");
+
+      await act(async () => { form.setSucursalId("suc-2"); });
+      expect(form.sucursalId).toBe("suc-2");
+
+      await act(async () => { root.unmount(); });
+    } finally {
+      client.clear();
+      for (const [k, v] of Object.entries(prev)) {
+        if (v === undefined) delete g[k];
+        else g[k] = v;
+      }
+    }
   });
 });

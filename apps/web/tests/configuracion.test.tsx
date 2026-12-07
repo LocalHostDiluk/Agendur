@@ -475,6 +475,35 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
       );
       expect(badgeHtml).toContain(expectedLabel);
     }
+
+    const expiredTrialHtml = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Starter"
+        estadoSuscripcion="trialing"
+        estaVencida={true}
+        sucursalesUsadas={1}
+        sucursalesLimite={1}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+      />,
+    );
+    expect(expiredTrialHtml).toContain("Prueba vencida");
+    expect(expiredTrialHtml).toContain('role="status"');
+    expect(expiredTrialHtml).toContain("Tu suscripción o periodo de prueba ha expirado.");
+
+    const expiredActiveHtml = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Pro"
+        estadoSuscripcion="active"
+        estaVencida={true}
+        sucursalesUsadas={1}
+        sucursalesLimite={3}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+      />,
+    );
+    expect(expiredActiveHtml).toContain("Suscripción vencida");
+    expect(expiredActiveHtml).toContain('role="status"');
   });
 
   it("debe mostrar el esqueleto de carga cuando la consulta está en progreso", () => {

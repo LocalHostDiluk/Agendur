@@ -15,15 +15,28 @@ import {
   buildSubscriptionCheckoutLineItem,
   getStripeClient,
 } from "@/lib/payments/stripe-client";
+import * as Sentry from "@sentry/nextjs";
 import * as negocioAccessModule from "@/lib/auth/negocio-access";
 import * as supabaseAdminModule from "@/lib/supabase/admin";
-import { apiError } from "@/lib/utils/api-error";
+import * as guardsModule from "@/lib/payments/guards";
+import { apiError, isValidResourceId, isValidUuid } from "@/lib/utils/api-error";
 import nextConfig from "@/next.config";
 import {
   GET as getSuscripcionHandler,
   POST as postSuscripcionHandler,
 } from "@/app/api/negocio/suscripcion/route";
 import { POST as portalHandler } from "@/app/api/negocio/suscripcion/portal/route";
+import { POST as postClienteReservaHandler } from "@/app/api/cliente/reservas/route";
+import {
+  GET as getCitasHandler,
+  PATCH as patchCitasHandler,
+  POST as postCitasHandler,
+} from "@/app/api/negocio/citas/route";
+import {
+  DELETE as deleteSucursalHandler,
+  PATCH as patchSucursalHandler,
+  POST as postSucursalHandler,
+} from "@/app/api/negocio/sucursales/route";
 import { POST as webhookHandler } from "@/app/api/webhooks/stripe/route";
 import type { PlanNombre, Suscripcion } from "@/lib/types";
 
@@ -385,12 +398,25 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
         headerMap[h.key] = h.value;
       });
 
+      expect(nextConfig.poweredByHeader).toBe(false);
       expect(headerMap["X-Frame-Options"]).toBe("DENY");
       expect(headerMap["X-Content-Type-Options"]).toBe("nosniff");
       expect(headerMap["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
       expect(headerMap["Strict-Transport-Security"]).toBe(
         "max-age=31536000; includeSubDomains"
       );
+      expect(headerMap["Permissions-Policy"]).toBe(
+        "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+      );
+      expect(headerMap["Content-Security-Policy"]).toContain("default-src 'self'");
+      expect(headerMap["Content-Security-Policy"]).toContain(
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://js.stripe.com"
+      );
+      expect(headerMap["Content-Security-Policy"]).toContain("https://*.supabase.co wss://*.supabase.co");
+      expect(headerMap["Content-Security-Policy"]).toContain("https://*.ingest.sentry.io https://*.ingest.us.sentry.io");
+      expect(headerMap["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
+      expect(headerMap["Content-Security-Policy"]).toContain("base-uri 'self'");
+      expect(headerMap["Content-Security-Policy"]).toContain("form-action 'self' https://checkout.stripe.com");
     });
   });
 
@@ -1279,6 +1305,94 @@ describe("URG-03 — Blindaje de Plan Business, ManualGatewayAdapter y Errores D
     }
   });
 
+  it("getSubscriptionUsage unifica esta_vencida con isSubscriptionActive y fuerza dias_restantes=0 en trial o active expirados", async () => {
+    const client = supabaseAdminModule.getAdminClient();
+    const originalFrom = client.from;
+    const pastDate = new Date(Date.now() - 86400 * 1000 * 2).toISOString();
+    const futureDate = new Date(Date.now() + 86400 * 1000 * 5).toISOString();
+    let mockSubRow: Record<string, unknown> = {
+      id: "sub-1",
+      negocio_id: "neg-1",
+      estado: "trialing",
+      plan_nombre: "starter",
+      intervalo: "mensual",
+      limite_sucursales: 1,
+      limite_profesionales: 3,
+      pasarela: "manual",
+      trial_ends_at: pastDate,
+      current_period_start: pastDate,
+      current_period_end: futureDate,
+    };
+
+    try {
+      (client as unknown as Record<string, unknown>).from = (table: string) => {
+        if (table === "suscripciones") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: mockSubRow, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === "sucursales") {
+          return {
+            select: (_cols: string, opts?: { head?: boolean }) => {
+              if (opts?.head) {
+                return {
+                  eq: () => ({
+                    count: 1,
+                    error: null,
+                    eq: () => ({ count: 1, error: null }),
+                  }),
+                };
+              }
+              return {
+                eq: async () => ({ data: [{ id: "suc-1" }], error: null }),
+              };
+            },
+          };
+        }
+        return {
+          select: () => ({
+            in: () => ({
+              eq: async () => ({ count: 2, error: null }),
+            }),
+          }),
+        };
+      };
+
+      // 1. trialing con trial_ends_at vencido (incluso si current_period_end es futuro)
+      const expiredTrialUsage = await getSubscriptionUsage("neg-1");
+      expect(expiredTrialUsage.esta_vencida).toBe(true);
+      expect(expiredTrialUsage.dias_restantes).toBe(0);
+
+      // 2. active con current_period_end vencido
+      mockSubRow = {
+        ...mockSubRow,
+        estado: "active",
+        trial_ends_at: null,
+        current_period_end: pastDate,
+      };
+      const expiredActiveUsage = await getSubscriptionUsage("neg-1");
+      expect(expiredActiveUsage.esta_vencida).toBe(true);
+      expect(expiredActiveUsage.dias_restantes).toBe(0);
+
+      // 3. trialing vigente con trial_ends_at futuro
+      mockSubRow = {
+        ...mockSubRow,
+        estado: "trialing",
+        trial_ends_at: futureDate,
+        current_period_end: futureDate,
+      };
+      const activeTrialUsage = await getSubscriptionUsage("neg-1");
+      expect(activeTrialUsage.esta_vencida).toBe(false);
+      expect(activeTrialUsage.dias_restantes).toBeGreaterThan(0);
+    } finally {
+      (client as unknown as Record<string, unknown>).from = originalFrom;
+    }
+  });
+
   it("GET /api/negocio/suscripcion y POST /api/negocio/suscripcion/portal propagan errores DB con 500 y uniformizan respuestas", async () => {
     const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
       user: { id: "u-1", email: "owner@example.com" },
@@ -1363,6 +1477,488 @@ describe("URG-03 — Blindaje de Plan Business, ManualGatewayAdapter y Errores D
       accessSpy.mockRestore();
       adminSpy.mockRestore();
       (client as unknown as Record<string, unknown>).from = originalFrom;
+    }
+  });
+});
+
+describe("MEJ-09 / MEJ-10 / MEJ-01 — Validación UUID/22P02, E.164 Sucursales, notas_admin y Rate Limit 429", () => {
+  it("isValidUuid e isValidResourceId validan UUIDs, fixtures en test y rechazan entradas malformadas", () => {
+    const validUuid = "11111111-1111-4111-8111-111111111111";
+    expect(isValidUuid(validUuid)).toBe(true);
+    expect(isValidUuid(` ${validUuid} `)).toBe(true);
+    expect(isValidUuid("suc-1")).toBe(false);
+    expect(isValidUuid("no-es-uuid")).toBe(false);
+    expect(isValidUuid("")).toBe(false);
+    expect(isValidUuid(null)).toBe(false);
+
+    expect(isValidResourceId(validUuid)).toBe(true);
+    expect(isValidResourceId("suc-1")).toBe(true);
+    expect(isValidResourceId("branch-2")).toBe(true);
+    expect(isValidResourceId("foreign")).toBe(true);
+    for (const bad of ["no-es-uuid", "123", "invalid!", "   ", "suc 1", "suc-1; DROP TABLE", 123]) {
+      expect(isValidResourceId(bad)).toBe(false);
+    }
+
+    const env = process.env as Record<string, string | undefined>;
+    const originalNodeEnv = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      expect(isValidResourceId("suc-1")).toBe(false);
+      expect(isValidResourceId(validUuid)).toBe(true);
+    } finally {
+      if (originalNodeEnv === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = originalNodeEnv;
+    }
+  });
+
+  it("apiError mapea código PostgreSQL 22P02 a HTTP 400 INVALID_UUID sin reportar a Sentry", async () => {
+    const sentrySpy = spyOn(Sentry, "captureException").mockImplementation(() => "" as never);
+    try {
+      const res = apiError({ code: "22P02", message: "invalid input syntax for type uuid" });
+      const json = await res.json();
+      expect(res.status).toBe(400);
+      expect(json.success).toBe(false);
+      expect(json.ok).toBe(false);
+      expect(json.code).toBe("INVALID_UUID");
+      expect(sentrySpy).not.toHaveBeenCalled();
+
+      const customRes = apiError({ code: "22P02" }, "Ruta inválida.", {
+        status: 400,
+        code: "INVALID_PATH",
+      });
+      expect(customRes.status).toBe(400);
+      expect((await customRes.json()).code).toBe("INVALID_PATH");
+    } finally {
+      sentrySpy.mockRestore();
+    }
+  });
+
+  it("rechaza IDs malformados antes de consultar Supabase en citas, sucursales y cliente/reservas", async () => {
+    const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "u-1", email: "owner@example.com" },
+      negocioId: "11111111-1111-4111-8111-111111111111",
+      role: "owner",
+      sucursalId: null,
+      profesionalId: null,
+    });
+    const subSpy = spyOn(guardsModule, "assertActiveSubscription").mockResolvedValue({
+      id: "sub-1",
+      negocio_id: "11111111-1111-4111-8111-111111111111",
+      estado: "active",
+      plan_nombre: "pro",
+    } as never);
+    const dbTrap = {
+      from: () => {
+        throw new Error("DB must not be consulted with invalid resource ID");
+      },
+    };
+    const createAdminSpy = spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue(dbTrap as never);
+    const getAdminSpy = spyOn(supabaseAdminModule, "getAdminClient").mockReturnValue(dbTrap as never);
+
+    try {
+      const getCitasBad = await getCitasHandler(
+        new NextRequest("http://localhost:3000/api/negocio/citas?sucursalId=no-es-uuid"),
+      );
+      expect(getCitasBad.status).toBe(400);
+      expect((await getCitasBad.json()).code).toBe("INVALID_UUID");
+
+      const patchCitaBad = await patchCitasHandler(
+        new NextRequest("http://localhost:3000/api/negocio/citas", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ citaId: "no-es-uuid", nuevoEstado: "confirmada" }),
+        }),
+      );
+      expect(patchCitaBad.status).toBe(400);
+      expect((await patchCitaBad.json()).code).toBe("INVALID_UUID");
+
+      const postCitaBad = await postCitasHandler(
+        new NextRequest("http://localhost:3000/api/negocio/citas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sucursalId: "no-es-uuid",
+            servicioId: "serv-1",
+            profesionalId: "prof-1",
+            fecha: "2098-01-01",
+            hora: "10:00",
+            clienteNombre: "Ana",
+            clienteApellido: "Ruiz",
+          }),
+        }),
+      );
+      expect(postCitaBad.status).toBe(400);
+      expect((await postCitaBad.json()).code).toBe("INVALID_UUID");
+
+      const delSucBad = await deleteSucursalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/sucursales?id=no-es-uuid", { method: "DELETE" }),
+      );
+      expect(delSucBad.status).toBe(400);
+      expect((await delSucBad.json()).code).toBe("INVALID_UUID");
+
+      const patchSucBad = await patchSucursalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/sucursales", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "no-es-uuid", nombre: "Sucursal" }),
+        }),
+      );
+      expect(patchSucBad.status).toBe(400);
+      expect((await patchSucBad.json()).code).toBe("INVALID_UUID");
+
+      const clienteReservaBad = await postClienteReservaHandler(
+        new NextRequest("http://localhost:3000/api/cliente/reservas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sucursalId: "no-es-uuid",
+            servicioId: "serv-1",
+            profesionalId: "prof-1",
+            clienteNombre: "Ana",
+            clienteApellido: "Ruiz",
+            clientePhone: "+525512345678",
+            fecha: "2098-01-01",
+            hora: "10:00",
+            aceptaPrivacidad: true,
+          }),
+        }),
+      );
+      expect(clienteReservaBad.status).toBe(400);
+      expect((await clienteReservaBad.json()).code).toBe("INVALID_BOOKING_DATA");
+    } finally {
+      getAdminSpy.mockRestore();
+      createAdminSpy.mockRestore();
+      subSpy.mockRestore();
+      accessSpy.mockRestore();
+    }
+  });
+
+  it("rechaza con 400 INVALID_NOTES cuando notas_admin supera 1000 chars y respeta resolveRequestOrigin en suscripción", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const originalTrustProxy = env.TRUST_PROXY_HEADERS;
+    env.TRUST_PROXY_HEADERS = "true";
+
+    const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "u-1", email: "owner@example.com" },
+      negocioId: "neg-notes-1",
+      role: "owner",
+      sucursalId: null,
+      profesionalId: null,
+    });
+    const adminSpy = spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: { id: "neg-notes-1", nombre_comercial: "Mi Negocio", slug: "mi-negocio" },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    } as never);
+    const getAdminSpy = spyOn(supabaseAdminModule, "getAdminClient").mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
+        upsert: () => ({
+          select: () => ({
+            single: async () => ({ data: { id: "sub-manual-1" }, error: null }),
+          }),
+        }),
+      }),
+    } as never);
+
+    try {
+      const tooLongRes = await postSuscripcionHandler(
+        new NextRequest("http://127.0.0.1:3000/api/negocio/suscripcion", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            plan_nombre: "pro",
+            intervalo: "mensual",
+            pasarela: "manual",
+            notas_admin: "x".repeat(1001),
+          }),
+        }),
+      );
+      expect(tooLongRes.status).toBe(400);
+      expect((await tooLongRes.json()).code).toBe("INVALID_NOTES");
+
+      const nonStringRes = await postSuscripcionHandler(
+        new NextRequest("http://127.0.0.1:3000/api/negocio/suscripcion", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            plan_nombre: "pro",
+            intervalo: "mensual",
+            pasarela: "manual",
+            notas_admin: 12345,
+          }),
+        }),
+      );
+      expect(nonStringRes.status).toBe(400);
+      expect((await nonStringRes.json()).code).toBe("INVALID_NOTES");
+
+      const proxyOkRes = await postSuscripcionHandler(
+        new NextRequest("http://127.0.0.1:3000/api/negocio/suscripcion", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-host": "app.agendur.com",
+            "x-forwarded-proto": "https",
+          },
+          body: JSON.stringify({
+            plan_nombre: "pro",
+            intervalo: "mensual",
+            pasarela: "manual",
+            notas_admin: "  Pago SPEI válido  ",
+            successUrl: "https://app.agendur.com/pagos?ok=1",
+          }),
+        }),
+      );
+      const proxyJson = await proxyOkRes.json();
+      expect(proxyOkRes.status).toBe(200);
+      expect(proxyJson.redirectUrl).toBe("https://app.agendur.com/pagos?ok=1");
+    } finally {
+      getAdminSpy.mockRestore();
+      adminSpy.mockRestore();
+      accessSpy.mockRestore();
+      if (originalTrustProxy === undefined) delete env.TRUST_PROXY_HEADERS;
+      else env.TRUST_PROXY_HEADERS = originalTrustProxy;
+    }
+  });
+
+  it("exige teléfono E.164 en sucursal secundaria y PATCH con 400 INVALID_PHONE, y normaliza espacios", async () => {
+    const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "u-1", email: "owner@example.com" },
+      negocioId: "neg-1",
+      role: "owner",
+      sucursalId: null,
+      profesionalId: null,
+    });
+    let insertedPhone: unknown = null;
+    const getAdminSpy = spyOn(supabaseAdminModule, "getAdminClient").mockReturnValue({
+      from: (table: string) => {
+        if (table === "suscripciones") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: "sub-1",
+                    negocio_id: "neg-1",
+                    estado: "active",
+                    plan_nombre: "pro",
+                    limite_sucursales: 3,
+                    limite_profesionales: 10,
+                    current_period_end: new Date(Date.now() + 86400000).toISOString(),
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "sucursales") {
+          return {
+            select: (_cols?: string, opts?: { head?: boolean }) => {
+              if (opts?.head) {
+                return {
+                  eq: () => ({
+                    count: 1,
+                    error: null,
+                    eq: () => ({ count: 1, error: null }),
+                  }),
+                };
+              }
+              return {
+                eq: () => ({
+                  data: [{ id: "branch-1" }],
+                  error: null,
+                }),
+              };
+            },
+            insert: (payload: Record<string, unknown>) => {
+              insertedPhone = payload.telefono;
+              return {
+                select: () => ({
+                  single: async () => ({ data: { id: "branch-2", ...payload }, error: null }),
+                }),
+              };
+            },
+          };
+        }
+        if (table === "profesionales") {
+          return {
+            select: () => ({
+              in: () => ({
+                eq: async () => ({ count: 0, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === "horarios_sucursal") {
+          return {
+            select: () => ({ eq: async () => ({ data: [], error: null }) }),
+            insert: async () => ({ data: null, error: null }),
+          };
+        }
+        throw new Error(`Tabla inesperada: ${table}`);
+      },
+    } as never);
+
+    try {
+      const badSecondaryRes = await postSucursalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/sucursales", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: "Sede Norte",
+            direccion: "Av. Norte 200",
+            ciudad: "Monterrey",
+            telefono: "5512345678",
+          }),
+        }),
+      );
+      expect(badSecondaryRes.status).toBe(400);
+      expect((await badSecondaryRes.json()).code).toBe("INVALID_PHONE");
+
+      const badPatchRes = await patchSucursalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/sucursales", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "branch-2", telefono: "12345" }),
+        }),
+      );
+      expect(badPatchRes.status).toBe(400);
+      expect((await badPatchRes.json()).code).toBe("INVALID_PHONE");
+
+      const okSecondaryRes = await postSucursalHandler(
+        new NextRequest("http://localhost:3000/api/negocio/sucursales", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: "Sede Norte",
+            direccion: "Av. Norte 200",
+            ciudad: "Monterrey",
+            telefono: "+52 (55) 1234-5678",
+          }),
+        }),
+      );
+      expect(okSecondaryRes.status).toBe(201);
+      expect(insertedPhone).toBe("+525512345678");
+    } finally {
+      getAdminSpy.mockRestore();
+      accessSpy.mockRestore();
+    }
+  });
+
+  it("aplica rate-limit 429 en POST /api/negocio/suscripcion y POST /api/cliente/reservas con AGENDUR_ENFORCE_RATE_LIMIT=true", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const origEnforce = env.AGENDUR_ENFORCE_RATE_LIMIT;
+    const origStripeKey = env.STRIPE_SECRET_KEY;
+    env.AGENDUR_ENFORCE_RATE_LIMIT = "true";
+    env.STRIPE_SECRET_KEY = origStripeKey ?? "sk_test_ratelimit";
+
+    const uniqueNegocioId = `neg-rl-${Date.now()}`;
+    const accessSpy = spyOn(negocioAccessModule, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "u-rl", email: "owner@example.com" },
+      negocioId: uniqueNegocioId,
+      role: "owner",
+      sucursalId: null,
+      profesionalId: null,
+    });
+    const adminSpy = spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: { id: uniqueNegocioId, nombre_comercial: "Negocio RL", slug: "negocio-rl" },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    } as never);
+    const getAdminSpy = spyOn(supabaseAdminModule, "getAdminClient").mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: { id: "sub-rl", customer_external_id: "cus_rl" },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    } as never);
+    const stripe = getStripeClient();
+    const stripeSpy = spyOn(stripe.checkout.sessions, "create").mockResolvedValue({
+      id: "cs_rl_1",
+      url: "https://checkout.stripe.com/c/pay/cs_rl_1",
+    } as never);
+
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        const res = await postSuscripcionHandler(
+          new NextRequest("http://localhost:3000/api/negocio/suscripcion", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.240" },
+            body: JSON.stringify({ plan_nombre: "pro", intervalo: "mensual", pasarela: "stripe" }),
+          }),
+        );
+        expect(res.status).toBe(200);
+      }
+
+      const sub429 = await postSuscripcionHandler(
+        new NextRequest("http://localhost:3000/api/negocio/suscripcion", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-real-ip": "198.51.100.240" },
+          body: JSON.stringify({ plan_nombre: "pro", intervalo: "mensual", pasarela: "stripe" }),
+        }),
+      );
+      expect(sub429.status).toBe(429);
+      expect(Number(sub429.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+      expect(sub429.headers.get("X-RateLimit-Limit")).toBe("5");
+      expect(sub429.headers.get("X-RateLimit-Remaining")).toBe("0");
+
+      const bookingIp = `198.51.100.${(Date.now() % 200) + 10}`;
+      for (let i = 0; i < 20; i += 1) {
+        const res = await postClienteReservaHandler(
+          new NextRequest("http://localhost:3000/api/cliente/reservas", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-real-ip": bookingIp },
+            body: JSON.stringify({}),
+          }),
+        );
+        expect(res.status).toBe(400);
+      }
+
+      const booking429 = await postClienteReservaHandler(
+        new NextRequest("http://localhost:3000/api/cliente/reservas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-real-ip": bookingIp },
+          body: JSON.stringify({}),
+        }),
+      );
+      expect(booking429.status).toBe(429);
+      expect((await booking429.json()).code).toBe("RATE_LIMITED");
+      expect(Number(booking429.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+      expect(booking429.headers.get("X-RateLimit-Limit")).toBe("20");
+      expect(booking429.headers.get("X-RateLimit-Remaining")).toBe("0");
+    } finally {
+      stripeSpy.mockRestore();
+      getAdminSpy.mockRestore();
+      adminSpy.mockRestore();
+      accessSpy.mockRestore();
+      if (origEnforce === undefined) delete env.AGENDUR_ENFORCE_RATE_LIMIT;
+      else env.AGENDUR_ENFORCE_RATE_LIMIT = origEnforce;
+      if (origStripeKey === undefined) delete env.STRIPE_SECRET_KEY;
+      else env.STRIPE_SECRET_KEY = origStripeKey;
     }
   });
 });

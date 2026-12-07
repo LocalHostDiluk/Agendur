@@ -55,8 +55,21 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       expect(html).toContain("Agendur");
       expect(html).toContain("Producto");
       expect(html).toContain("Precios");
+      expect(html).toContain("Beneficios");
       expect(html).toContain("Para tu negocio");
       expect(html).toContain("Contacto");
+      expect(html).toContain('href="#main-content"');
+      expect(html).toContain('href="/#como-funciona"');
+      expect(html).toContain('href="/#precios"');
+      expect(html).toContain('href="/beneficios"');
+      expect(html).toContain('href="/#diferenciadores"');
+      expect(html).toContain('href="/#contacto"');
+
+      const navbarSource = readFileSync(
+        new URL("../components/landing/Navbar.tsx", import.meta.url),
+        "utf8",
+      );
+      expect(navbarSource).not.toContain("FloatingNavbarWithCta");
     });
 
     it("incluye selector de idioma ES/EN y enlace a iniciar sesión", () => {
@@ -157,18 +170,37 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
   });
 
   describe("5. SocialProofMarquee Component", () => {
-    it("renderiza métricas destacadas y testimonios", () => {
+    it("renderiza capacidades verificables y tickets risográficos sin placeholder de foto", () => {
       const html = renderWithTheme(React.createElement(SocialProofMarquee));
-      expect(html).toContain("+500");
-      expect(html).toContain("negocios ya usan Agendur");
-      expect(html).toContain("-30%");
-      expect(html).toContain("12,000+");
-      expect(html).toContain("Foto pendiente");
+      expect(html).toContain("24/7");
+      expect(html).toContain("portal de reservas en línea");
+      expect(html).toContain("Multi-sede");
+      expect(html).toContain("horarios y equipo por sucursal");
+      expect(html).toContain("0 empalmes");
+      expect(html).toContain("bloqueo automático de turnos");
+      expect(html).toContain("#AG-01");
+      expect(html).toContain("#AG-02");
+      expect(html).toContain("#AG-03");
       expect(html).toContain("Mariana Torres");
       expect(html).toContain("Iván Salas");
       expect(html).toContain("Sofía Méndez");
       expect(html).toContain("Clínica San Lucas");
       expect(html).toContain("Barbería El Galgo");
+      expect(html).not.toContain("+500");
+      expect(html).not.toContain("-30%");
+      expect(html).not.toContain("12,000+");
+      expect(html).not.toContain("Foto pendiente");
+      expect(html).not.toContain("Photo pending");
+
+      expect(landingCopy.en.socialProof.metrics.map((m) => m.value)).toEqual([
+        "24/7",
+        "Multi-branch",
+        "0 overlaps",
+      ]);
+      expect("pricing" in landingCopy.es).toBe(false);
+      expect("pricing" in landingCopy.en).toBe(false);
+      expect("testimonials" in landingCopy.es.socialProof).toBe(false);
+      expect("testimonials" in landingCopy.en.socialProof).toBe(false);
     });
   });
 
@@ -223,6 +255,14 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const html = renderWithTheme(React.createElement(Footer));
       expect(html).toContain("Agendur");
       expect(html).toContain('id="contacto"');
+      expect(html).toContain('href="/#diferenciadores"');
+      expect(html).toContain('href="/#como-funciona"');
+      expect(html).toContain('href="/#contacto"');
+      expect(html).toContain('href="/beneficios"');
+      expect(html).toContain('href="/legal/privacidad"');
+      expect(html).toContain('href="/legal/terminos"');
+      expect(html.indexOf('href="/beneficios"')).toBeLessThan(html.indexOf("Legal"));
+      expect(html).not.toContain("Seguridad");
       expect(html).toContain("Idioma:");
       expect(html).toContain("ES");
       expect(html).toContain("EN");
@@ -235,6 +275,7 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const html = renderWithTheme(React.createElement(LandingPage));
 
       const posNav = html.indexOf("<header");
+      const posMain = html.indexOf('<main id="main-content">');
       const posHero = html.indexOf("Deja de perseguir citas");
       const posHow = html.indexOf("Cómo funciona");
       const posFeatures = html.indexOf('id="diferenciadores"');
@@ -244,13 +285,15 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const posFooter = html.indexOf("<footer");
 
       expect(posNav).toBeGreaterThan(-1);
-      expect(posHero).toBeGreaterThan(posNav);
+      expect(posMain).toBeGreaterThan(posNav);
+      expect(posHero).toBeGreaterThan(posMain);
       expect(posHow).toBeGreaterThan(posHero);
       expect(posFeatures).toBeGreaterThan(posHow);
       expect(posProof).toBeGreaterThan(posFeatures);
       expect(posPricing).toBeGreaterThan(posProof);
       expect(posFaq).toBeGreaterThan(posPricing);
       expect(posFooter).toBeGreaterThan(posFaq);
+      expect(html).not.toContain("Foto pendiente");
     });
   });
 
