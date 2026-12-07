@@ -6,8 +6,8 @@ import { validarVisitaFidelidad } from "@/lib/backend/fidelidad/servicio";
 export async function POST(request: NextRequest) {
   try {
     const access = await requireNegocioAccess("appointments:write");
-    const body = (await request.json().catch(() => null)) as { token?: string; citaId?: string } | null;
-    const result = await validarVisitaFidelidad(access, { token: body?.token, citaId: body?.citaId });
+    const body = (await request.json().catch(() => null)) as { token?: string; codigo?: string; citaId?: string } | null;
+    const result = await validarVisitaFidelidad(access, { token: body?.token, codigo: body?.codigo, citaId: body?.citaId });
     if (result instanceof Response) return result;
     return apiSuccess(result);
   } catch (error: unknown) {

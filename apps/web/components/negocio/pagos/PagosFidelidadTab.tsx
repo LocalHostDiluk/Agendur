@@ -3,16 +3,22 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useAuthMe } from "@/lib/hooks/use-auth-me";
-import { useAsegurarTarjetaFidelidad, useFidelidadNegocio, useValidarVisitaFidelidad } from "@/lib/hooks/use-negocio-fidelidad";
+import {
+  useAsegurarTarjetaFidelidad,
+  useFidelidadNegocio,
+  useRegenerarCodigoFidelidad,
+  useValidarVisitaFidelidad,
+} from "@/lib/hooks/use-negocio-fidelidad";
 import { FidelidadClienteBar } from "./FidelidadClienteBar";
 import { FidelidadQrCard } from "./FidelidadQrCard";
 import { notify } from "@/lib/utils/toast";
 
 export function PagosFidelidadTab() {
   const { data: auth } = useAuthMe();
-  const { data, isLoading, isError, refetch } = useFidelidadNegocio();
+  const { data, isLoading, isError, error, refetch } = useFidelidadNegocio();
   const validar = useValidarVisitaFidelidad();
   const asegurar = useAsegurarTarjetaFidelidad();
+  const regenerar = useRegenerarCodigoFidelidad();
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [clienteId, setClienteId] = useState("");
@@ -34,18 +40,21 @@ export function PagosFidelidadTab() {
       if (result.alreadyCounted) {
         notify.info("Visita ya registrada", "Esta tarjeta ya tenía un registro para esa cita.");
       } else {
-        notify.success("Visita registrada", "El contador de fidelidad se actualizó.");
+        notify.success("Visita registrada", "Se marcó una visita pagada/completada en la tarjeta.");
       }
-    } catch (error) {
-      notify.error(error, "No se pudo validar la visita.");
+    } catch (err) {
+      notify.error(err, "No se pudo validar la visita.");
     }
   };
 
   if (isLoading) return <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-text-secondary">Cargando fidelidad...</div>;
   if (isError) {
+    const message = error instanceof Error ? error.message : "No se pudo cargar fidelidad.";
     return (
       <div className="rounded-2xl border border-border bg-surface p-6 space-y-2">
         <p className="text-sm text-text-primary font-medium">No se pudo cargar fidelidad.</p>
+        <p className="text-sm text-text-secondary break-words">{message}</p>
+        <p className="text-xs text-text-muted">Si falta migración, aplica <code>supabase/migrations/20261206120000_fidelity_loyalty_card.sql</code> (y la de código) en el mismo proyecto Supabase del entorno.</p>
         <button type="button" onClick={() => refetch()} className="text-sm text-grape font-medium hover:underline">Reintentar</button>
       </div>
     );
@@ -55,8 +64,18 @@ export function PagosFidelidadTab() {
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
       <FidelidadQrCard
         token={selected?.tarjeta.token ?? null}
+        codigo={selected?.tarjeta.codigo ?? null}
         clienteNombre={selected ? `${selected.cliente_nombre} ${selected.cliente_apellido ?? ""}`.trim() : null}
         negocioSlug={slug}
+        regenerando={regenerar.isPending}
+        onRegenerarCodigo={selected ? async () => {
+          try {
+            await regenerar.mutateAsync({ tarjetaId: selected.tarjeta.id });
+            notify.success("Código regenerado", "Comparte el nuevo código con el cliente.");
+          } catch (err) {
+            notify.error(err, "No se pudo regenerar el código.");
+          }
+        } : undefined}
       />
 
       <div className="space-y-4">
@@ -64,7 +83,7 @@ export function PagosFidelidadTab() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-text-primary">Clientes frecuentes</h3>
-              <p className="text-sm text-text-secondary">Valida visitas completadas. Cada 5: 5%, cada 7: 15%, a las 10: sesión gratis.</p>
+              <p className="text-sm text-text-secondary">Registra visitas pagadas/completadas. Cada 5: 5%, 7: 15%, 10: sesión gratis y reinicio.</p>
             </div>
             <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -95,8 +114,8 @@ export function PagosFidelidadTab() {
               try {
                 const res = await asegurar.mutateAsync({ clienteId });
                 setSelectedToken(res.tarjeta.token);
-                notify.success(res.created ? "Tarjeta creada" : "Tarjeta lista", "Ya puedes mostrar el QR al cliente.");
-              } catch (error) { notify.error(error, "No se pudo crear la tarjeta."); }
+                notify.success(res.created ? "Tarjeta creada" : "Tarjeta lista", "Ya puedes mostrar el QR o compartir el código.");
+              } catch (err) { notify.error(err, "No se pudo crear la tarjeta."); }
             }}
             className="px-4 py-2 rounded-[var(--radius-sm)] bg-grape text-white text-sm font-medium disabled:opacity-50"
           >
@@ -106,7 +125,7 @@ export function PagosFidelidadTab() {
 
         {filtered.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-text-secondary">
-            Aún no hay tarjetas de fidelidad. Crea una tarjeta para un cliente y comparte su QR.
+            Aún no hay tarjetas de fidelidad. Crea una tarjeta para un cliente y comparte su QR o código.
           </div>
         ) : (
           <div className="space-y-3">
@@ -114,6 +133,7 @@ export function PagosFidelidadTab() {
               <FidelidadClienteBar
                 key={item.tarjeta.id}
                 nombre={`${item.cliente_nombre} ${item.cliente_apellido ?? ""}`.trim() || "Cliente"}
+                codigo={item.tarjeta.codigo ?? null}
                 visitas={item.tarjeta.visitas_ciclo}
                 descuento={item.descuento_porcentaje}
                 recompensa={item.recompensa_label}

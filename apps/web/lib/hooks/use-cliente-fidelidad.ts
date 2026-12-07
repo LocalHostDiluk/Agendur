@@ -5,6 +5,7 @@ export interface ClienteFidelidadData {
   negocio: { nombre: string; slug: string };
   cliente_nombre: string;
   cliente_apellido: string | null;
+  codigo?: string | null;
   visitas_ciclo: number;
   total_visitas_acumuladas: number;
   ultima_visita_at: string | null;
@@ -14,15 +15,19 @@ export interface ClienteFidelidadData {
   meta_maxima: number;
 }
 
-export function useClienteFidelidad(slug: string, token: string | null) {
+export function useClienteFidelidad(slug: string, credential: string | null) {
   return useQuery({
-    enabled: Boolean(slug && token),
-    queryKey: ["cliente", "fidelidad", slug, token],
-    queryFn: ({ signal }) =>
-      apiFetch<{ fidelidad: ClienteFidelidadData }>(
-        `/api/cliente/fidelidad?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token ?? "")}`,
+    enabled: Boolean(slug && credential),
+    queryKey: ["cliente", "fidelidad", slug, credential],
+    queryFn: ({ signal }) => {
+      const value = credential ?? "";
+      const isTokenLike = value.length > 20;
+      const param = isTokenLike ? "token" : "code";
+      return apiFetch<{ fidelidad: ClienteFidelidadData }>(
+        `/api/cliente/fidelidad?slug=${encodeURIComponent(slug)}&${param}=${encodeURIComponent(value)}`,
         { signal },
-      ),
+      );
+    },
     staleTime: 60_000,
   });
 }

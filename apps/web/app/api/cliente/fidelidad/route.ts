@@ -6,11 +6,13 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get("slug")?.trim();
   const token = searchParams.get("token")?.trim();
-  if (!slug || !token) {
-    return apiError("slug y token son requeridos.", undefined, { status: 400, code: "MISSING_PARAMS" });
+  const code = searchParams.get("code")?.trim();
+  const credential = token || code;
+  if (!slug || !credential) {
+    return apiError("slug y token/código son requeridos.", undefined, { status: 400, code: "MISSING_PARAMS" });
   }
   try {
-    const result = await consultarFidelidadPublica(slug, token);
+    const result = await consultarFidelidadPublica(slug, credential);
     if (result instanceof Response) return result;
     return apiSuccess(result);
   } catch (error: unknown) {

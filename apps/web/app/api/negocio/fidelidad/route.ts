@@ -6,7 +6,9 @@ import { asegurarTarjetaFidelidad, listarFidelidadNegocio } from "@/lib/backend/
 export async function GET() {
   try {
     const access = await requireNegocioAccess("billing:read");
-    return apiSuccess(await listarFidelidadNegocio(access));
+    const result = await listarFidelidadNegocio(access);
+    if (result instanceof NextResponse) return result;
+    return apiSuccess(result);
   } catch (error: unknown) {
     if (error instanceof NegocioAccessError) {
       return apiError(error.message, undefined, { status: error.status, code: error.code });

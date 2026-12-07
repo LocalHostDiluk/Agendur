@@ -33,8 +33,21 @@ export function useAsegurarTarjetaFidelidad() {
 export function useValidarVisitaFidelidad() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { token: string; citaId?: string }) =>
+    mutationFn: (payload: { token?: string; codigo?: string; citaId?: string }) =>
       apiFetch<{ tarjeta: FidelidadTarjeta; alreadyCounted: boolean }>("/api/negocio/fidelidad/validar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["negocio", "fidelidad"] }); },
+  });
+}
+
+export function useRegenerarCodigoFidelidad() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { tarjetaId: string }) =>
+      apiFetch<{ tarjeta: FidelidadTarjeta }>("/api/negocio/fidelidad/codigo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

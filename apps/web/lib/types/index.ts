@@ -327,6 +327,7 @@ export interface FidelidadTarjeta {
   negocio_id: string;
   cliente_id: string;
   token: string;
+  codigo?: string | null;
   visitas_ciclo: number;
   total_visitas_acumuladas: number;
   ultima_visita_at: string | null;
