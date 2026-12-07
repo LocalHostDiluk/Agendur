@@ -19,7 +19,11 @@ export function PersonalColaboradorActions({ colab, esActivo, setActiveTab, setC
                             type="button"
                             variant="secondary"
                             size="sm"
-                            onClick={() => setActiveTab("horarios")}
+                            onClick={() => {
+                              setActiveTab("horarios");
+                              setColaboradorAEditar(colab);
+                              setIsEditModalOpen(true);
+                            }}
                             className="gap-1 text-xs"
                           >
                             <CalendarDays className="w-3.5 h-3.5 text-grape" />

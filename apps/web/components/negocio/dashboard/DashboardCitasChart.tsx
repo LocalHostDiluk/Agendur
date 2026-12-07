@@ -1,27 +1,38 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Button } from "@/components/ui";
 import { DashboardChartFrame } from "./DashboardChartFrame";
 import { DashboardChartOverlay } from "./DashboardChartOverlay";
 import { ArrowUpRight, Clock, RefreshCw } from "lucide-react";
 import type { getDashboardDailySeries } from "@/lib/utils/dashboard-series";
+import { useDeferredChartMount } from "@/lib/hooks/use-deferred-chart-mount";
 import { DashboardChartRange } from "./DashboardChartRange";
-import { DashboardCitasPlot } from "./DashboardCitasPlot";
+
+const DashboardCitasPlot = dynamic(
+  () => import("./DashboardCitasPlot").then((mod) => mod.DashboardCitasPlot),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full bg-surface-alt/40 rounded-lg" />,
+  },
+);
 
 interface DashboardCitasChartProps {
   rangoCitas: "30d" | "mes";
   setRangoCitas: (range: "30d" | "mes") => void;
   citasPorDia: ReturnType<typeof getDashboardDailySeries>;
   totalCitasMostradas: number;
-  mounted: boolean;
+  mounted?: boolean;
   isSyncError: boolean;
   citasError: boolean;
   handleRetryAll: () => Promise<void>;
   isRetrying: boolean;
 }
 
-export function DashboardCitasChart({ rangoCitas, setRangoCitas, citasPorDia, totalCitasMostradas, mounted, isSyncError, citasError, handleRetryAll, isRetrying }: DashboardCitasChartProps) {
+export function DashboardCitasChart({ rangoCitas, setRangoCitas, citasPorDia, totalCitasMostradas, mounted = true, isSyncError, citasError, handleRetryAll, isRetrying }: DashboardCitasChartProps) {
+  const showEmptyOverlay = isSyncError || citasError || totalCitasMostradas === 0;
+  const { containerRef, shouldMount } = useDeferredChartMount(0);
   return (
     <DashboardChartFrame
       ariaLabel="Citas por día (últimos 30 días)"
@@ -34,15 +45,15 @@ export function DashboardCitasChart({ rangoCitas, setRangoCitas, citasPorDia, to
       }
       description={<>Gráfica de línea mostrando la cantidad de citas registradas por día en los últimos 30 días.</>}
     >
-          <div className="relative h-[260px] w-full">
-            {mounted ? (
+          <div ref={containerRef} className="relative h-[260px] w-full">
+            {mounted && shouldMount && !showEmptyOverlay ? (
               <DashboardCitasPlot citasPorDia={citasPorDia} rangoCitas={rangoCitas} />
-            ) : (
-              <div className="h-full w-full bg-surface-alt/40 rounded-lg animate-pulse" />
-            )}
+            ) : !showEmptyOverlay ? (
+              <div className="h-full w-full bg-surface-alt/40 rounded-lg" />
+            ) : null}
 
             {/* Tarjeta flotante traslúcida cuando no hay datos sincronizados */}
-            {(isSyncError || citasError || totalCitasMostradas === 0) && (
+            {showEmptyOverlay && (
               <DashboardChartOverlay>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-grape-soft text-grape text-[11px] font-mono font-medium">
                     <Clock className="w-3 h-3" />

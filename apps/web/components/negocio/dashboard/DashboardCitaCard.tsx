@@ -4,6 +4,8 @@ import { getDashboardAppointmentLabels } from "@/lib/utils/dashboard-appointment
 import { DashboardClienteAvatar } from "./DashboardClienteAvatar";
 import { DashboardStatusBadge } from "./DashboardStatusBadge";
 
+const MX_NUMBER_FMT = new Intl.NumberFormat("es-MX");
+
 interface DashboardCitaCardProps {
   cita: Cita;
   sucursalNombre?: string;
@@ -80,7 +82,7 @@ export function DashboardCitaCard({ cita, sucursalNombre, servicioNombre }: Dash
           <span className="font-mono tabular-nums font-bold text-text-primary">
             {cita.precio_total === undefined
               ? "—"
-              : `$${Number(cita.precio_total).toLocaleString("es-MX")} MXN`}
+              : `$${MX_NUMBER_FMT.format(Number(cita.precio_total))} MXN`}
           </span>
         </div>
       </div>

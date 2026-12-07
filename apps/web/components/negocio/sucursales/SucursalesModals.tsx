@@ -1,10 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
 import type { Servicio, Sucursal } from "@/lib/types";
-import { ModalNuevaSucursal } from "../modales/ModalNuevaSucursal";
-import { ModalNuevoServicio } from "../modales/ModalNuevoServicio";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+
+const ModalNuevaSucursal = dynamic(
+  () => import("../modales/ModalNuevaSucursal").then((mod) => mod.ModalNuevaSucursal),
+  { ssr: false },
+);
+
+const ModalNuevoServicio = dynamic(
+  () => import("../modales/ModalNuevoServicio").then((mod) => mod.ModalNuevoServicio),
+  { ssr: false },
+);
 
 interface SucursalesModalsProps {
   modalSucursalOpen: boolean;
@@ -27,19 +36,23 @@ export function SucursalesModals({
 }: SucursalesModalsProps) {
   return (
     <>
-      <ModalNuevaSucursal
-        key={sucursalToEdit?.id ?? "new-sucursal"}
-        isOpen={modalSucursalOpen}
-        onClose={onCloseModalSucursal}
-        sucursalToEdit={sucursalToEdit}
-      />
+      {modalSucursalOpen ? (
+        <ModalNuevaSucursal
+          key={sucursalToEdit?.id ?? "new-sucursal"}
+          isOpen={modalSucursalOpen}
+          onClose={onCloseModalSucursal}
+          sucursalToEdit={sucursalToEdit}
+        />
+      ) : null}
 
-      <ModalNuevoServicio
-        key={servicioToEdit?.id ?? "new-servicio"}
-        isOpen={modalServicioOpen}
-        onClose={onCloseModalServicio}
-        servicioToEdit={servicioToEdit}
-      />
+      {modalServicioOpen ? (
+        <ModalNuevoServicio
+          key={servicioToEdit?.id ?? "new-servicio"}
+          isOpen={modalServicioOpen}
+          onClose={onCloseModalServicio}
+          servicioToEdit={servicioToEdit}
+        />
+      ) : null}
 
       <ConfirmDialog {...dialogProps} />
     </>

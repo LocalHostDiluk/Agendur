@@ -10,6 +10,7 @@ interface DashboardCitasViewsProps {
 }
 
 export function DashboardCitasViews({ citas, sucursales = [], servicios = [] }: DashboardCitasViewsProps) {
+  const visibleCitas = citas.slice(0, 10);
   const sucursalMap = new Map(sucursales.map((s) => [s.id, s.nombre]));
   const servicioMap = new Map(servicios.map((s) => [s.id, s.nombre]));
   const getSucursalNombre = (cita: Cita) => {
@@ -38,7 +39,7 @@ export function DashboardCitasViews({ citas, sucursales = [], servicios = [] }: 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {citas.map((cita) => (
+            {visibleCitas.map((cita) => (
               <DashboardCitaRow
                 key={cita.id}
                 cita={cita}
@@ -52,7 +53,7 @@ export function DashboardCitasViews({ citas, sucursales = [], servicios = [] }: 
 
       {/* Mobile Cards view (Section 8) */}
       <div className="sm:hidden space-y-3">
-        {citas.map((cita) => (
+        {visibleCitas.map((cita) => (
           <DashboardCitaCard
             key={cita.id}
             cita={cita}

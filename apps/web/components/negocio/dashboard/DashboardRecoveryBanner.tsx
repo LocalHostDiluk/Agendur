@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "motion/react";
 import { CheckCircle2, CircleDot, Sparkles, Store } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { DashboardRecoveryActions } from "./DashboardRecoveryActions";
@@ -19,12 +16,9 @@ export function DashboardRecoveryBanner({
   isRetrying,
 }: DashboardRecoveryBannerProps) {
   return (
-    <motion.div
+    <div
       role="alert"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="relative overflow-hidden bg-surface border border-border rounded-2xl shadow-xs"
+      className="banner-enter relative overflow-hidden bg-surface border border-border rounded-2xl shadow-xs"
     >
       {/* Barra superior de acento semántico */}
       <div className="h-1 w-full bg-gradient-to-r from-danger via-warning to-grape" />
@@ -122,6 +116,6 @@ export function DashboardRecoveryBanner({
           <DashboardRecoveryActions handleRetryAll={handleRetryAll} isRetrying={isRetrying} />
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

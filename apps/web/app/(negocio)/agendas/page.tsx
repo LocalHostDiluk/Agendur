@@ -1,99 +1,66 @@
-"use client";
-
+import { NextResponse } from "next/server";
+import { HydrationBoundary } from "@tanstack/react-query";
 import {
-  useAuthMe, useSucursales, useServicios, useCatalogo, useCitasNegocio,
-  useAgendaUi, useAgendaRange, useAgendaDerived,
-} from "@/lib/hooks";
-import {
-  AgendaHeader, AgendaControls, AgendaViews, CitaDetailDrawer, ModalNuevaCitaManual,
-} from "@/components/negocio";
+  getRequestCookiesOrNull,
+  resolveNegocioSsrContext,
+  hasActiveNegocioSubscription,
+  buildDehydratedState,
+  wrapQueryPayload,
+} from "@/lib/query/ssr-prefetch";
+import { consultarServicios } from "@/lib/backend/servicios/catalogo";
+import { consultarProfesionales } from "@/lib/backend/profesionales/consultar-profesionales";
+import { consultarCitasNegocio } from "@/lib/backend/reservas/citas-negocio";
+import { getTodayString } from "@/lib/utils/agenda-date";
+import AgendasView from "./AgendasView";
 
-export default function AgendasPage() {
-  const { data: auth } = useAuthMe();
-  const ui = useAgendaUi(auth?.negocio?.zona_horaria);
-  const { data: sucursalesData } = useSucursales();
-  const { data: serviciosData } = useServicios();
-  const { data: catalogoData } = useCatalogo(auth?.negocio?.slug);
-  const sucursales = sucursalesData?.sucursales ?? [];
-  const servicios = serviciosData?.servicios ?? [];
-  const profesionales = catalogoData?.data?.profesionales ?? [];
-  const range = useAgendaRange({
-    selectedDate: ui.selectedDate, viewMode: ui.viewMode,
-    filterSucursal: ui.filterSucursal, filterEstado: ui.filterEstado,
-  });
-  const {
-    data: citasData,
-    isLoading: loadingCitas,
-    isError: errorCitas,
-    refetch: refetchCitas,
-  } = useCitasNegocio(range.filtrosQuery);
-  const derived = useAgendaDerived({
-    citasData, filterProfesional: ui.filterProfesional,
-    mondayYMD: range.mondayYMD, todayStr: ui.todayStr, selectedDate: ui.selectedDate,
+async function AgendasHydratedPage() {
+  const ctx = await resolveNegocioSsrContext();
+  if (!ctx) return <AgendasView />;
+
+  const initialDate = getTodayString(ctx.me?.negocio?.zona_horaria);
+  const dehydratedState = await buildDehydratedState(async (queryClient) => {
+    const [serviciosRes, profesionalesRes, citasRes] = await Promise.all([
+      consultarServicios(ctx.access).catch(() => null),
+      consultarProfesionales(ctx.access, null, null).catch(() => null),
+      hasActiveNegocioSubscription(ctx.access.negocioId, ctx.me).then((active) =>
+        active
+          ? consultarCitasNegocio(ctx.access, {
+              sucursalId: null,
+              fechaInicio: initialDate,
+              fechaFin: initialDate,
+              estado: null,
+            }).catch(() => null)
+          : null,
+      ),
+    ]);
+
+    if (serviciosRes) {
+      queryClient.setQueryData(["negocio", "servicios"], wrapQueryPayload(serviciosRes));
+    }
+    if (profesionalesRes) {
+      queryClient.setQueryData(
+        ["negocio", "profesionales", undefined],
+        wrapQueryPayload(profesionalesRes),
+      );
+    }
+    if (citasRes && !(citasRes instanceof NextResponse)) {
+      queryClient.setQueryData(
+        ["negocio", "citas", { fechaInicio: initialDate, fechaFin: initialDate }],
+        wrapQueryPayload(citasRes),
+      );
+    }
   });
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <AgendaHeader onCreateCita={() => ui.setIsManualModalOpen(true)} />
-      <AgendaControls
-        selectedDate={ui.selectedDate}
-        todayStr={ui.todayStr}
-        mondayYMD={range.mondayYMD}
-        sundayYMD={range.sundayYMD}
-        viewMode={ui.viewMode}
-        setSelectedDate={ui.setSelectedDate}
-        setViewMode={ui.setViewMode}
-        handleToday={ui.handleToday}
-        handlePrev={ui.handlePrev}
-        handleNext={ui.handleNext}
-        sucursales={sucursales}
-        profesionales={profesionales}
-        filterSucursal={ui.filterSucursal}
-        filterProfesional={ui.filterProfesional}
-        filterEstado={ui.filterEstado}
-        setFilterSucursal={ui.setFilterSucursal}
-        setFilterProfesional={ui.setFilterProfesional}
-        setFilterEstado={ui.setFilterEstado}
-      />
-      <AgendaViews
-        loadingCitas={loadingCitas}
-        errorCitas={errorCitas}
-        refetchCitas={refetchCitas}
-        citas={derived.citas}
-        viewMode={ui.viewMode}
-        weekDays={derived.weekDays}
-        monthDays={derived.monthDays}
-        citasByDay={derived.citasByDay}
-        sucursales={sucursales}
-        servicios={servicios}
-        profesionales={profesionales}
-        todayStr={ui.todayStr}
-        selectedDate={ui.selectedDate}
-        setSelectedDate={ui.setSelectedDate}
-        setViewMode={ui.setViewMode}
-        setSelectedCita={ui.setSelectedCita}
-        onCreateCita={() => ui.setIsManualModalOpen(true)}
-      />
-      <CitaDetailDrawer
-        isOpen={Boolean(ui.selectedCita)}
-        onClose={() => ui.setSelectedCita(null)}
-        cita={ui.selectedCita}
-        sucursales={sucursales}
-        servicios={servicios}
-        profesionales={profesionales}
-        onCitaUpdated={(updatedCita) => {
-          ui.setSelectedCita((prev) => (prev?.id === updatedCita.id ? updatedCita : prev));
-          void refetchCitas();
-        }}
-      />
-      <ModalNuevaCitaManual
-        isOpen={ui.isManualModalOpen}
-        onClose={() => ui.setIsManualModalOpen(false)}
-        initialFecha={ui.selectedDate}
-        sucursales={sucursales}
-        servicios={servicios}
-        onSuccess={() => refetchCitas()}
-      />
-    </div>
+    <HydrationBoundary state={dehydratedState}>
+      <AgendasView initialDate={initialDate} />
+    </HydrationBoundary>
   );
+}
+
+export default function AgendasPage() {
+  if (!getRequestCookiesOrNull()) {
+    return <AgendasView />;
+  }
+  return <AgendasHydratedPage />;
 }

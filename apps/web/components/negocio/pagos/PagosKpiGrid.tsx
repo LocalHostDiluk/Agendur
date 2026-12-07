@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   CreditCard,
   DollarSign,
@@ -7,7 +8,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-export function PagosKpiGrid() {
+export const PagosKpiGrid = memo(function PagosKpiGrid() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
       {/* KPI 1: Destacada (Fondo --grape-soft sutil) */}
@@ -74,4 +75,4 @@ export function PagosKpiGrid() {
       </div>
     </div>
   );
-}
+});

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Plus, Users } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
+import { SkeletonBlock, SkeletonCircle, SkeletonText } from "@/components/ui/Skeleton";
 import type { CreatePersonalPayload, PersonalRol, UpdatePersonalPayload } from "@/lib/hooks/use-negocio-mutations";
 import type { PersonalMiembro } from "@/lib/hooks/use-negocio-queries";
 import type { Profesional, Sucursal } from "@/lib/types";
@@ -10,7 +11,8 @@ import { ConfiguracionRolesMatrix } from "./ConfiguracionRolesMatrix";
 
 export interface ConfiguracionTabUsuariosProps {
   ownerNombres?: string | null; ownerApellidos?: string | null; ownerEmail?: string | null;
-  profesionales?: Profesional[]; personal?: PersonalMiembro[]; sucursales?: Sucursal[]; canWriteStaff?: boolean;
+  profesionales?: Profesional[]; personal?: PersonalMiembro[]; sucursales?: Sucursal[];
+  canWriteStaff?: boolean; isLoading?: boolean;
   onAddPersonal?: (payload: CreatePersonalPayload) => Promise<void>;
   onUpdatePersonal?: (payload: UpdatePersonalPayload) => Promise<void>;
 }
@@ -27,8 +29,8 @@ function buildStaffRows(personal?: PersonalMiembro[], profesionales?: Profesiona
   }));
 }
 
-export function ConfiguracionTabUsuarios({
-  ownerNombres, ownerApellidos, ownerEmail, profesionales, personal, sucursales, canWriteStaff = false, onAddPersonal, onUpdatePersonal,
+export const ConfiguracionTabUsuarios = memo(function ConfiguracionTabUsuarios({
+  ownerNombres, ownerApellidos, ownerEmail, profesionales, personal, sucursales, canWriteStaff = false, isLoading = false, onAddPersonal, onUpdatePersonal,
 }: ConfiguracionTabUsuariosProps) {
   const [invite, setInvite] = useState(INITIAL_INVITE);
   const setField = <K extends keyof typeof INITIAL_INVITE>(key: K, value: (typeof INITIAL_INVITE)[K]) => setInvite((p) => ({ ...p, [key]: value }));
@@ -54,7 +56,7 @@ export function ConfiguracionTabUsuarios({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
           <div>
@@ -98,9 +100,7 @@ export function ConfiguracionTabUsuarios({
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-surface-alt border-b border-border text-xs font-medium text-text-secondary">
-                <th className="py-3 px-4">Usuario o colaborador</th><th className="py-3 px-4">Rol asignado</th><th className="py-3 px-4">Sucursal</th><th className="py-3 px-4">Estado</th><th className="py-3 px-4 text-right">Acciones</th>
-              </tr>
+              <tr className="bg-surface-alt border-b border-border text-xs font-medium text-text-secondary"><th className="py-3 px-4">Usuario o colaborador</th><th className="py-3 px-4">Rol asignado</th><th className="py-3 px-4">Sucursal</th><th className="py-3 px-4">Estado</th><th className="py-3 px-4 text-right">Acciones</th></tr>
             </thead>
             <tbody className="divide-y divide-border">
               <tr className="hover:bg-surface-alt/50 transition-colors">
@@ -130,12 +130,17 @@ export function ConfiguracionTabUsuarios({
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={5} className="py-4 px-4 text-center text-xs text-text-muted">Aún no hay especialistas adicionales registrados en el equipo.</td></tr>}
+              {isLoading && rows.length === 0 && [1, 2].map((skeletonRow) => (
+                <tr key={`skeleton-${skeletonRow}`}>
+                  <td className="py-3 px-4"><div className="flex items-center gap-3"><SkeletonCircle className="size-9 shrink-0" /><div className="space-y-1.5"><SkeletonText className="w-32 h-3.5" /><SkeletonText className="w-40 h-3" /></div></div></td>
+                  <td className="py-3 px-4"><SkeletonBlock className="w-24 h-5 rounded-full" /></td>
+                  <td className="py-3 px-4"><SkeletonText className="w-24 h-3.5" /></td>
+                  <td className="py-3 px-4"><SkeletonBlock className="w-16 h-5 rounded-full" /></td>
+                  <td className="py-3 px-4 text-right"><SkeletonText className="w-16 h-3.5 ml-auto" /></td>
+                </tr>
+              ))}
+              {!isLoading && rows.length === 0 && <tr><td colSpan={5} className="py-4 px-4 text-center text-xs text-text-muted">Aún no hay especialistas adicionales registrados en el equipo.</td></tr>}
             </tbody>
           </table>
         </div>
-        <ConfiguracionRolesMatrix />
-      </div>
-    </div>
-  );
-}
+        <ConfiguracionRolesMatrix /></div></div>);});

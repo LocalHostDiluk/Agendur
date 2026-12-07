@@ -1,13 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Save } from "lucide-react";
-import { useAuthMe, useCreatePersonal, usePersonal, useProfesionales, useSucursales, useSuscripcion, useUpdatePersonal } from "@/lib/hooks";
+import { useAuthMe } from "@/lib/hooks/use-auth-me";
+import { useCreatePersonal, useUpdatePersonal } from "@/lib/hooks/use-negocio-mutations";
+import { usePersonal, useProfesionales, useSucursales, useSuscripcion } from "@/lib/hooks/use-negocio-queries";
 import { useConfiguracionForm } from "@/lib/hooks/use-configuracion-form";
 import { useConfiguracionPortal } from "@/lib/hooks/use-configuracion-portal";
 import type { ConfigTab, ConfigType } from "@/lib/utils/configuracion-constants";
 import { notify } from "@/lib/utils/toast";
-import { Button } from "@/components/ui";
-import { ConfiguracionDeleteAccountModal } from "./ConfiguracionDeleteAccountModal";
+import { Button } from "@/components/ui/Button";
 import { ConfiguracionHeader } from "./ConfiguracionHeader";
 import { ConfiguracionTabNegocio } from "./ConfiguracionTabNegocio";
 import { ConfiguracionTabPoliticas } from "./ConfiguracionTabPoliticas";
@@ -18,14 +20,16 @@ import { ConfiguracionTabSeguridad } from "./ConfiguracionTabSeguridad";
 import { ConfiguracionTabSuscripcion } from "./ConfiguracionTabSuscripcion";
 import { ConfiguracionTabUsuarios, type ConfiguracionTabUsuariosProps } from "./ConfiguracionTabUsuarios";
 
-export interface ConfiguracionFormProps {
-  configuracion: ConfigType;
-  initialTab?: ConfigTab;
-}
+const ConfiguracionDeleteAccountModal = dynamic(
+  () => import("./ConfiguracionDeleteAccountModal").then((mod) => mod.ConfiguracionDeleteAccountModal),
+  { ssr: false },
+);
+
+export interface ConfiguracionFormProps { configuracion: ConfigType; initialTab?: ConfigTab; }
 
 function ConfiguracionUsuariosConPermiso(props: ConfiguracionTabUsuariosProps) {
-  const { data: personalData } = usePersonal(true);
-  const { data: profData } = useProfesionales();
+  const { data: personalData, isLoading: personalLoading } = usePersonal(true);
+  const { data: profData, isLoading: profLoading } = useProfesionales();
   const createPersonal = useCreatePersonal();
   const updatePersonal = useUpdatePersonal();
 
@@ -38,7 +42,6 @@ function ConfiguracionUsuariosConPermiso(props: ConfiguracionTabUsuariosProps) {
       throw err;
     }
   };
-
   const handleUpdate: ConfiguracionTabUsuariosProps["onUpdatePersonal"] = async (payload) => {
     try {
       await updatePersonal.mutateAsync(payload);
@@ -53,6 +56,7 @@ function ConfiguracionUsuariosConPermiso(props: ConfiguracionTabUsuariosProps) {
       {...props}
       personal={personalData?.personal}
       profesionales={profData?.profesionales}
+      isLoading={Boolean(personalLoading && profLoading && !personalData && !profData)}
       onAddPersonal={handleAdd}
       onUpdatePersonal={handleUpdate}
     />
@@ -66,17 +70,16 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
   const canReadStaff = capabilities.includes("staff:read");
   const canWriteStaff = capabilities.includes("staff:write");
 
-  const { data: suscripcionData } = useSuscripcion(canReadBilling);
+  const form = useConfiguracionForm(configuracion, initialTab);
+  const { data: suscripcionData } = useSuscripcion(canReadBilling && form.activeTab === "suscripcion");
   const { data: sucursalesData } = useSucursales();
   const accountEmail = authData?.user?.email ?? "";
-  const form = useConfiguracionForm(configuracion, initialTab);
   const portal = useConfiguracionPortal(configuracion.slug, accountEmail);
 
   const isEditableTab = form.activeTab === "perfil" || form.activeTab === "politicas" || form.activeTab === "plantillas";
   const suscripcion = suscripcionData?.data.suscripcion ?? authData?.suscripcion;
   const sucursalesUsadas = suscripcionData?.data.sucursales_usadas ?? 1;
   const sucursalesLimite = suscripcionData?.data.sucursales_limite ?? suscripcion?.limite_sucursales ?? 1;
-  const planNombre = suscripcion?.plan_nombre || "Gratuito";
   const usuariosProps: ConfiguracionTabUsuariosProps = {
     ownerNombres: authData?.perfil?.nombres,
     ownerApellidos: authData?.perfil?.apellidos,
@@ -92,7 +95,7 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
 
       <form onSubmit={isEditableTab ? form.handleSave : (e) => e.preventDefault()} className="space-y-6">
         {form.activeTab === "perfil" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6">
             <ConfiguracionTabPortal slug={configuracion.slug} copied={portal.copied} onCopyLink={portal.handleCopyLink} />
             <ConfiguracionTabNegocio negocioId={authData?.negocio?.id} {...form} />
             <ConfiguracionTabSeguridad accountEmail={accountEmail} deletingAccount={portal.deletingAccount} onRequestDelete={() => portal.setDeleteDialogOpen(true)} />
@@ -107,8 +110,9 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
         )}
         {form.activeTab === "suscripcion" && (
           <ConfiguracionTabSuscripcion
-            planNombre={planNombre}
+            planNombre={suscripcion?.plan_nombre || "Gratuito"}
             estadoSuscripcion={suscripcion?.estado}
+            estaVencida={suscripcionData?.data.esta_vencida}
             customerExternalId={suscripcion?.customer_external_id}
             sucursalesUsadas={sucursalesUsadas}
             sucursalesLimite={sucursalesLimite}
@@ -130,13 +134,15 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
           </div>
         )}
       </form>
-      <ConfiguracionDeleteAccountModal
-        isOpen={portal.deleteDialogOpen}
-        accountEmail={accountEmail}
-        isLoading={portal.deletingAccount}
-        onCancel={() => portal.setDeleteDialogOpen(false)}
-        onConfirm={portal.handleDeleteAccount}
-      />
+      {portal.deleteDialogOpen ? (
+        <ConfiguracionDeleteAccountModal
+          isOpen={portal.deleteDialogOpen}
+          accountEmail={accountEmail}
+          isLoading={portal.deletingAccount}
+          onCancel={() => portal.setDeleteDialogOpen(false)}
+          onConfirm={portal.handleDeleteAccount}
+        />
+      ) : null}
     </div>
   );
 }

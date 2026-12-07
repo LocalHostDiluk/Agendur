@@ -7,6 +7,7 @@ import { ConfiguracionPlanesSelector } from "./ConfiguracionPlanesSelector";
 export interface ConfiguracionTabSuscripcionProps {
   planNombre: string;
   estadoSuscripcion?: string;
+  estaVencida?: boolean;
   customerExternalId?: string | null;
   sucursalesUsadas: number;
   sucursalesLimite: number;
@@ -27,6 +28,18 @@ const SUBSCRIPTION_STATUS_BADGE: Record<string, { label: string; variant: BadgeV
   canceled: { label: "Cancelado", variant: "neutral" },
 };
 
+function resolveStatusBadge(estadoSuscripcion?: string, estaVencida?: boolean): { label: string; variant: BadgeVariant } {
+  if (estaVencida) {
+    if (estadoSuscripcion === "trialing") return { label: "Prueba vencida", variant: "danger" };
+    if (estadoSuscripcion === "active" || estadoSuscripcion === "activa" || estadoSuscripcion === "past_due") {
+      return { label: "Suscripción vencida", variant: "danger" };
+    }
+  }
+  return estadoSuscripcion
+    ? (SUBSCRIPTION_STATUS_BADGE[estadoSuscripcion] ?? { label: estadoSuscripcion, variant: "neutral" })
+    : { label: "Sin plan", variant: "neutral" };
+}
+
 const PLAN_HIGHLIGHTS = [
   { title: "Citas y reservas ilimitadas", description: "Sin comisiones ocultas por cita agendada." },
   { title: "Recordatorios automáticos", description: "Plantillas preconfiguradas en tu panel (envío automático próximamente)." },
@@ -35,26 +48,16 @@ const PLAN_HIGHLIGHTS = [
 ];
 
 export function ConfiguracionTabSuscripcion({
-  planNombre,
-  estadoSuscripcion,
-  customerExternalId,
-  sucursalesUsadas,
-  sucursalesLimite,
-  portalLoading,
-  onOpenStripePortal,
-  intervaloPlan = "mensual",
-  onChangeIntervalo = () => {},
-  upgradingPlan = null,
-  onSelectPlan,
+  planNombre, estadoSuscripcion, estaVencida, customerExternalId, sucursalesUsadas, sucursalesLimite,
+  portalLoading, onOpenStripePortal, intervaloPlan = "mensual", onChangeIntervalo = () => {},
+  upgradingPlan = null, onSelectPlan,
 }: ConfiguracionTabSuscripcionProps) {
   const usagePercent = useMemo(() => {
     if (sucursalesLimite >= 999) return 10;
     return Math.min(100, Math.round((sucursalesUsadas / sucursalesLimite) * 100));
   }, [sucursalesUsadas, sucursalesLimite]);
 
-  const statusBadge = estadoSuscripcion
-    ? (SUBSCRIPTION_STATUS_BADGE[estadoSuscripcion] ?? { label: estadoSuscripcion, variant: "neutral" as const })
-    : { label: "Sin plan", variant: "neutral" as const };
+  const statusBadge = resolveStatusBadge(estadoSuscripcion, estaVencida);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -67,7 +70,7 @@ export function ConfiguracionTabSuscripcion({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <Sparkles className="w-5 h-5 text-grape" />
+              <Sparkles className="w-5 h-5 text-grape" aria-hidden="true" />
               <h2 className="font-bricolage font-bold text-2xl text-text-primary">{planNombre}</h2>
               <Badge variant={statusBadge.variant} size="sm" dot>{statusBadge.label}</Badge>
             </div>
@@ -76,12 +79,21 @@ export function ConfiguracionTabSuscripcion({
 
           {Boolean(customerExternalId) && (
             <Button type="button" variant="secondary" onClick={onOpenStripePortal} isLoading={portalLoading} className="gap-2 shrink-0">
-              <CreditCard className="w-4 h-4 text-grape" />
+              <CreditCard className="w-4 h-4 text-grape" aria-hidden="true" />
               <span>Gestionar en Stripe</span>
-              <ExternalLink className="w-3.5 h-3.5 text-text-secondary" />
+              <ExternalLink className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
             </Button>
           )}
         </div>
+
+        {estaVencida && (
+          <p
+            role="status"
+            className="text-xs text-[var(--danger-text)] bg-danger-soft border border-danger/20 rounded-xl px-3.5 py-2.5"
+          >
+            Tu suscripción o periodo de prueba ha expirado. Selecciona un plan abajo para reactivar la creación y edición de citas.
+          </p>
+        )}
 
         <div className="p-4 bg-surface-alt border border-border rounded-xl space-y-3">
           <div className="flex items-center justify-between text-xs">
@@ -104,7 +116,7 @@ export function ConfiguracionTabSuscripcion({
           {PLAN_HIGHLIGHTS.map((item) => (
             <div key={item.title} className="flex items-start gap-2.5 p-3 rounded-lg bg-surface border border-border/60">
               <div className="size-5 rounded-full bg-mint-soft text-mint-dark flex items-center justify-center shrink-0 mt-0.5">
-                <Check className="w-3 h-3" />
+                <Check className="w-3 h-3" aria-hidden="true" />
               </div>
               <div className="text-xs">
                 <p className="font-semibold text-text-primary">{item.title}</p>

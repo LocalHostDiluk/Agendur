@@ -7,7 +7,7 @@ import { useBranchWeeklySchedule, useSaveBranchWeeklySchedule } from "@/lib/hook
 import { COLABORADOR_DIAS_SEMANA, COLABORADOR_HORAS_OPCIONES } from "@/lib/utils/modal-colaborador-constants";
 import { notify } from "@/lib/utils/toast";
 import { Button } from "@/components/ui/Button";
-import { HorariosEspecialesPanel } from "../modales/HorariosEspecialesPanel";
+import { DeferredHorariosEspeciales } from "./DeferredHorariosEspeciales";
 import { PersonalHorarioRow } from "./PersonalHorarioRow";
 
 interface PersonalHorariosProps {
@@ -24,6 +24,7 @@ const DIAS_SEMANA_HEADERS = [
 export function PersonalHorarios({
   colaboradoresFiltrados, todosLosColaboradores, sucursales, canWrite, onEditHorario,
 }: PersonalHorariosProps) {
+  const sucursalMap = new Map(sucursales.map((s) => [s.id, s]));
   const [selectedBranchId, setSelectedBranchId] = useState(sucursales[0]?.id ?? "");
   const [draftByBranch, setDraftByBranch] = useState<Record<string, { dias: number[]; apertura: string; cierre: string }>>({});
   const branchId = sucursales.some((s) => s.id === selectedBranchId) ? selectedBranchId : (sucursales[0]?.id ?? "");
@@ -58,7 +59,7 @@ export function PersonalHorarios({
   };
 
   return (
-    <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-xs animate-in fade-in duration-200">
+    <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-xs">
       <div className="p-4 border-b border-border bg-surface-alt flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
           <h2 className="font-bricolage font-bold text-base text-text-primary flex items-center gap-2">
@@ -133,14 +134,14 @@ export function PersonalHorarios({
           <tbody className="divide-y divide-border">
             {colaboradoresFiltrados.map((colab) => (
               <PersonalHorarioRow
-                key={colab.id} colab={colab} sucursal={sucursales.find((s) => s.id === colab.sucursal_id)}
+                key={colab.id} colab={colab} sucursal={colab.sucursal_id ? sucursalMap.get(colab.sucursal_id) : undefined}
                 dias={DIAS_SEMANA_HEADERS} canWrite={canWrite} onEditHorario={onEditHorario}
               />
             ))}
           </tbody>
         </table>
       </div>
-      <HorariosEspecialesPanel sucursales={sucursales} profesionales={todosLosColaboradores} canWrite={canWrite} />
+      <DeferredHorariosEspeciales sucursales={sucursales} profesionales={todosLosColaboradores} canWrite={canWrite} />
     </div>
   );
 }

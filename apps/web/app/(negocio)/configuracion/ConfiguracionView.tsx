@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { AlertCircle, RefreshCw, ShieldAlert } from "lucide-react";
-import { ConfiguracionForm } from "@/components/negocio/configuracion";
-import { useAuthMe, useConfiguracion } from "@/lib/hooks";
+import { ConfiguracionForm } from "@/components/negocio/configuracion/ConfiguracionForm";
+import { useAuthMe } from "@/lib/hooks/use-auth-me";
+import { useConfiguracion } from "@/lib/hooks/use-negocio-queries";
 import type { ConfigTab } from "@/lib/utils/configuracion-constants";
 import { ConfiguracionLoading } from "./loading";
 
@@ -57,7 +58,7 @@ export default function ConfiguracionView({
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* STATE 1: LOADING */}
       {showLoading && (
-        <div className="space-y-4 animate-pulse" data-testid="config-loading">
+        <div className="space-y-4" data-testid="config-loading">
           <ConfiguracionLoading />
         </div>
       )}

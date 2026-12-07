@@ -25,6 +25,7 @@ export function MobileNavigation({
   const handleNewAppointment = () => {
     if (onNewAppointment) {
       onNewAppointment();
+      return;
     }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("agendur:open-new-appointment"));
@@ -81,6 +82,7 @@ export function MobileNavigation({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               className={`flex flex-col items-center justify-center flex-1 py-1 h-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grape focus-visible:ring-inset ${
                 item.isActive
                   ? "text-grape font-semibold"

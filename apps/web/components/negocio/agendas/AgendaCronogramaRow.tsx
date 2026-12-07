@@ -1,38 +1,48 @@
 "use client";
 
 import { Clock, ArrowRight } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { Badge } from "@/components/ui/Badge";
 import { getEstadoBadgeProps } from "@/lib/utils/agenda-estado";
 import type { Cita, Sucursal, Servicio, Profesional } from "@/lib/types";
 
 interface AgendaCronogramaRowProps {
   c: Cita;
-  sucursales: Sucursal[];
-  servicios: Servicio[];
-  profesionales: Profesional[];
+  sucursales?: Sucursal[];
+  servicios?: Servicio[];
+  profesionales?: Profesional[];
+  sucursalById?: Map<string, Sucursal>;
+  servicioById?: Map<string, Servicio>;
+  profesionalById?: Map<string, Profesional>;
   setSelectedCita: (cita: Cita) => void;
+  className?: string;
 }
 
-export function AgendaCronogramaRow({ c, sucursales, servicios, profesionales, setSelectedCita }: AgendaCronogramaRowProps) {
-                const folio = c.id
-                  ? `#AG-${c.id.slice(0, 6).toUpperCase()}`
-                  : "#AG-000000";
-                const hora = c.hora_inicio ?? c.hora ?? "—";
-                const horaFin = c.hora_fin ? ` – ${c.hora_fin}` : "";
-                const cliente =
-                  `${c.cliente_nombre ?? c.clienteNombre ?? "Cliente"} ${c.cliente_apellido ?? ""}`.trim();
-                const serv = servicios.find((s) => s.id === c.servicio_id);
-                const suc = sucursales.find((s) => s.id === c.sucursal_id);
-                const prof = profesionales.find(
-                  (p) => p.id === c.profesional_id,
-                );
-                const badgeInfo = getEstadoBadgeProps(c.estado);
+export function AgendaCronogramaRow({
+  c, sucursales, servicios, profesionales,
+  sucursalById, servicioById, profesionalById, setSelectedCita, className,
+}: AgendaCronogramaRowProps) {
+  const folio = c.id ? `#AG-${c.id.slice(0, 6).toUpperCase()}` : "#AG-000000";
+  const hora = c.hora_inicio ?? c.hora ?? "—";
+  const horaFin = c.hora_fin ? ` – ${c.hora_fin}` : "";
+  const cliente = `${c.cliente_nombre ?? c.clienteNombre ?? "Cliente"} ${c.cliente_apellido ?? ""}`.trim();
+  const serv = c.servicio_id ? (servicioById?.get(c.servicio_id) ?? servicios?.find((s) => s.id === c.servicio_id)) : undefined;
+  const suc = c.sucursal_id ? (sucursalById?.get(c.sucursal_id) ?? sucursales?.find((s) => s.id === c.sucursal_id)) : undefined;
+  const prof = c.profesional_id ? (profesionalById?.get(c.profesional_id) ?? profesionales?.find((p) => p.id === c.profesional_id)) : undefined;
+  const badgeInfo = getEstadoBadgeProps(c.estado);
 
   return (
-<div
-                    onClick={() => setSelectedCita(c)}
-                    className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-surface-alt/60 transition-colors duration-100 ease-out cursor-pointer group"
-                  >
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => setSelectedCita(c)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setSelectedCita(c);
+        }
+      }}
+      className={`p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-surface-alt/60 transition-colors duration-100 ease-out cursor-pointer group${className ? ` ${className}` : ""}`}
+    >
                     {/* Horario y Folio en Space Mono */}
                     <div className="flex items-start gap-3.5 min-w-[200px]">
                       <div className="w-10 h-10 rounded-xl bg-grape-soft text-grape flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform duration-100 ease-out">

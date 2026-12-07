@@ -1,24 +1,33 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Button, PendingBadge } from "@/components/ui";
 import { DashboardChartFrame } from "./DashboardChartFrame";
 import { DashboardChartOverlay } from "./DashboardChartOverlay";
 import { ArrowUpRight, TrendingUp } from "lucide-react";
+import { useDeferredChartMount } from "@/lib/hooks/use-deferred-chart-mount";
 import type { getDashboardMonthlySeries } from "@/lib/utils/dashboard-series";
-import { DashboardIngresosPlot } from "./DashboardIngresosPlot";
+
+const DashboardIngresosPlot = dynamic(
+  () => import("./DashboardIngresosPlot").then((mod) => mod.DashboardIngresosPlot),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full bg-surface-alt/40 rounded-lg" />,
+  },
+);
 
 interface DashboardIngresosChartProps {
   ingresosPorMes: ReturnType<typeof getDashboardMonthlySeries>;
   totalIngresos6Meses: number;
-  activeBarIndex: number | null;
-  setActiveBarIndex: (index: number | null) => void;
-  mounted: boolean;
+  mounted?: boolean;
   isSyncError: boolean;
   citasError: boolean;
 }
 
-export function DashboardIngresosChart({ ingresosPorMes, totalIngresos6Meses, activeBarIndex, setActiveBarIndex, mounted, isSyncError, citasError }: DashboardIngresosChartProps) {
+export function DashboardIngresosChart({ ingresosPorMes, totalIngresos6Meses, mounted = true, isSyncError, citasError }: DashboardIngresosChartProps) {
+  const showEmptyOverlay = isSyncError || citasError || totalIngresos6Meses === 0;
+  const { containerRef, shouldMount } = useDeferredChartMount(260);
   return (
     <DashboardChartFrame
       ariaLabel="Ingresos por mes (últimos 6 meses)"
@@ -44,15 +53,15 @@ export function DashboardIngresosChart({ ingresosPorMes, totalIngresos6Meses, ac
       }
       description={<>Gráfica de barras mostrando el total de ingresos por mes en pesos mexicanos durante los últimos 6 meses.</>}
     >
-          <div className="relative h-[260px] w-full">
-            {mounted ? (
-              <DashboardIngresosPlot ingresosPorMes={ingresosPorMes} activeBarIndex={activeBarIndex} setActiveBarIndex={setActiveBarIndex} />
-            ) : (
-              <div className="h-full w-full bg-surface-alt/40 rounded-lg animate-pulse" />
-            )}
+          <div ref={containerRef} className="relative h-[260px] w-full">
+            {mounted && shouldMount && !showEmptyOverlay ? (
+              <DashboardIngresosPlot ingresosPorMes={ingresosPorMes} />
+            ) : !showEmptyOverlay ? (
+              <div className="h-full w-full bg-surface-alt/40 rounded-lg" />
+            ) : null}
 
             {/* Tarjeta flotante traslúcida cuando no hay ingresos sincronizados */}
-            {(isSyncError || citasError || totalIngresos6Meses === 0) && (
+            {showEmptyOverlay && (
               <DashboardChartOverlay>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-alt text-text-secondary border border-border text-[11px] font-mono font-medium">
                     <TrendingUp className="w-3 h-3 text-grape" />

@@ -1,3 +1,6 @@
+"use client";
+
+import { memo } from "react";
 import { Clock, Coins, Image as ImageIcon } from "lucide-react";
 import { ImageUploadButton } from "@/components/negocio/ImageUploadButton";
 import { notify } from "@/lib/utils/toast";
@@ -5,21 +8,15 @@ import { GIROS_FRECUENTES, MONEDAS, PAISES, ZONAS_HORARIAS } from "@/lib/utils/c
 
 export interface ConfiguracionTabNegocioProps {
   negocioId?: string;
-  logoUrl: string;
-  setLogoUrl: (value: string) => void;
-  nombreNegocio: string;
-  setNombreNegocio: (value: string) => void;
-  giroComercial: string;
-  setGiroComercial: (value: string) => void;
-  monedaPrincipal: string;
-  setMonedaPrincipal: (value: string) => void;
-  pais: string;
-  setPais: (value: string) => void;
-  zonaHoraria: string;
-  setZonaHoraria: (value: string) => void;
+  logoUrl: string; setLogoUrl: (value: string) => void;
+  nombreNegocio: string; setNombreNegocio: (value: string) => void;
+  giroComercial: string; setGiroComercial: (value: string) => void;
+  monedaPrincipal: string; setMonedaPrincipal: (value: string) => void;
+  pais: string; setPais: (value: string) => void;
+  zonaHoraria: string; setZonaHoraria: (value: string) => void;
 }
 
-export function ConfiguracionTabNegocio({
+export const ConfiguracionTabNegocio = memo(function ConfiguracionTabNegocio({
   negocioId, logoUrl, setLogoUrl, nombreNegocio, setNombreNegocio,
   giroComercial, setGiroComercial, monedaPrincipal, setMonedaPrincipal,
   pais, setPais, zonaHoraria, setZonaHoraria,
@@ -37,12 +34,7 @@ export function ConfiguracionTabNegocio({
         <div className="size-16 rounded-xl bg-surface border border-border flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt="Logo de negocio"
-              className="w-full h-full object-cover"
-              onError={() => notify.error("No se pudo cargar la vista previa del logotipo.")}
-            />
+            <img src={logoUrl} alt="Logo de negocio" width={64} height={64} decoding="async" className="w-full h-full object-cover" onError={() => notify.error("No se pudo cargar la vista previa del logotipo.")} />
           ) : (
             <ImageIcon className="w-7 h-7 text-text-muted" />
           )}
@@ -135,16 +127,11 @@ export function ConfiguracionTabNegocio({
             <Clock className="w-3.5 h-3.5 text-grape" />
             <span>Zona Horaria Oficial</span>
           </label>
-          <select
-            id="zonaHoraria"
-            value={zonaHoraria}
-            onChange={(e) => setZonaHoraria(e.target.value)}
-            className="select-native w-full px-3.5 py-2.5 rounded-[var(--radius-sm)] bg-surface border border-border text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus:ring-2 focus:ring-grape min-h-[44px]"
-          >
+          <select id="zonaHoraria" value={zonaHoraria} onChange={(e) => setZonaHoraria(e.target.value)} className="select-native w-full px-3.5 py-2.5 rounded-[var(--radius-sm)] bg-surface border border-border text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus:ring-2 focus:ring-grape min-h-[44px]">
             {ZONAS_HORARIAS.map((z) => (<option key={z.value} value={z.value}>{z.label}</option>))}
           </select>
         </div>
       </div>
     </div>
   );
-}
+});

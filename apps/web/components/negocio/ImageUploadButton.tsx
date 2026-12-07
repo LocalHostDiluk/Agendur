@@ -14,6 +14,8 @@ interface ImageUploadButtonProps {
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 512;
+const WEBP_QUALITY = 0.85;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export function validateImageFile(file: File): string | null {
@@ -21,6 +23,35 @@ export function validateImageFile(file: File): string | null {
   if (file.size <= 0) return "La imagen está vacía.";
   if (file.size > MAX_IMAGE_BYTES) return "La imagen no puede superar 5 MB.";
   return null;
+}
+
+export async function optimizeImageFile(file: File): Promise<File> {
+  if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      if (bitmap.width <= 0 || bitmap.height <= 0) return file;
+      const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      if (typeof canvas?.getContext !== "function" || typeof canvas?.toBlob !== "function") return file;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", WEBP_QUALITY));
+      if (!blob || blob.size <= 0 || blob.type !== "image/webp") return file;
+      if (file.type === "image/webp" && scale === 1 && blob.size >= file.size) return file;
+      const webpName = `${file.name.replace(/\.[^.]+$/, "") || "imagen"}.webp`;
+      return new File([blob], webpName, { type: "image/webp" });
+    } finally {
+      bitmap.close?.();
+    }
+  } catch {
+    return file;
+  }
 }
 
 export function ImageUploadButton({
@@ -42,8 +73,9 @@ export function ImageUploadButton({
 
     setUploading(true);
     try {
+      const optimizedFile = await optimizeImageFile(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", optimizedFile);
       formData.append("bucket", bucket);
       formData.append("path", path);
 

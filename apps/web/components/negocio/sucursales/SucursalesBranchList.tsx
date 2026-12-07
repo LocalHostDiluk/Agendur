@@ -60,7 +60,7 @@ export function SucursalesBranchList({
 
       {!isLoading && !isError && sucursales.length > 0 && (
         <div className="space-y-4">
-          <div className="hidden sm:block rounded-2xl bg-surface border border-border overflow-hidden shadow-xs">
+          <div className="hidden sm:block rounded-2xl bg-surface border border-border overflow-hidden shadow-xs panel-grid-isolated">
             <div className="overflow-x-auto">
               <table className="hidden sm:table w-full text-left border-collapse">
                 <thead>
@@ -92,18 +92,21 @@ export function SucursalesBranchList({
           </div>
 
           <div className="block sm:hidden space-y-4">
-            {sucursales.map((suc) => (
-              <SucursalesBranchCard
-                key={suc.id}
-                sucursal={suc}
-                negocioSlug={negocioSlug}
-                canWrite={canWriteBranches}
-                isUpdating={updatingBranchId === suc.id}
-                onEdit={onEdit}
-                onToggleActiva={onToggleActiva}
-                onDelete={onDelete}
-              />
-            ))}
+            {sucursales.map((suc, idx) => {
+              const card = (
+                <SucursalesBranchCard
+                  key={suc.id}
+                  sucursal={suc}
+                  negocioSlug={negocioSlug}
+                  canWrite={canWriteBranches}
+                  isUpdating={updatingBranchId === suc.id}
+                  onEdit={onEdit}
+                  onToggleActiva={onToggleActiva}
+                  onDelete={onDelete}
+                />
+              );
+              return idx >= 4 ? <div key={suc.id} className="panel-row-deferred">{card}</div> : card;
+            })}
           </div>
         </div>
       )}

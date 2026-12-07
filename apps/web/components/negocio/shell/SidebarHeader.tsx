@@ -24,6 +24,7 @@ export function SidebarHeader({
       <div className="h-9 flex items-center justify-between">
         <Link
           href="/dashboard"
+          prefetch={false}
           onClick={onClose}
           className="brand-mark font-bricolage text-[#F1ECE2] group relative px-1.5 py-0.5 text-[22px] leading-none tracking-tight focus:outline-hidden"
           aria-label="Agendur Inicio"

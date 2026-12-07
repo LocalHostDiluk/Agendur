@@ -33,7 +33,7 @@ export function DashboardCitas({
   copied,
 }: DashboardCitasProps) {
   return (
-    <div className="bg-surface border border-border rounded-xl p-6 shadow-xs space-y-4">
+    <div className="bg-surface border border-border rounded-xl p-6 shadow-xs space-y-4 panel-section-deferred">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-bricolage font-bold text-base text-text-primary">
@@ -45,7 +45,7 @@ export function DashboardCitas({
         </div>
 
         <div className="flex items-center gap-2">
-          <Link href="/agendas">
+          <Link href="/agendas" prefetch={false}>
             <Button
               variant="secondary"
               size="sm"

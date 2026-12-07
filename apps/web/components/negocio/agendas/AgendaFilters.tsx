@@ -1,6 +1,5 @@
 "use client";
 
-import { PendingBadge } from "@/components/ui";
 import type { Sucursal, Profesional, EstadoCita } from "@/lib/types";
 import type { useAgendaUi } from "@/lib/hooks/use-agenda-ui";
 
@@ -36,26 +35,19 @@ export function AgendaFilters({ sucursales, profesionales, filterSucursal, filte
             )}
 
             {/* Filtro por Profesional / Colaborador */}
-            <div className="flex items-center gap-1">
-              <select
-                value={filterProfesional}
-                onChange={(e) => setFilterProfesional(e.target.value)}
-                className="select-native bg-surface-alt/60 border border-border text-xs rounded-[var(--radius-md)] px-3 py-1.5 text-text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus-visible:border-grape min-h-[40px]"
-                aria-label="Filtrar por profesional"
-              >
-                <option value="">Todos los profesionales</option>
-                {profesionales.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </select>
-              <PendingBadge
-                label="Pendiente"
-                tooltip="Filtrado por profesional en desarrollo"
-                className="ml-1 shrink-0"
-              />
-            </div>
+            <select
+              value={filterProfesional}
+              onChange={(e) => setFilterProfesional(e.target.value)}
+              className="select-native bg-surface-alt/60 border border-border text-xs rounded-[var(--radius-md)] px-3 py-1.5 text-text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus-visible:border-grape min-h-[40px]"
+              aria-label="Filtrar por profesional"
+            >
+              <option value="">Todos los profesionales</option>
+              {profesionales.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
+              ))}
+            </select>
 
             {/* Filtro por Estado */}
             <select

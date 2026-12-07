@@ -22,7 +22,7 @@ export function PersonalHorarioRow({
   canWrite = false,
   onEditHorario,
 }: PersonalHorarioRowProps) {
-  const { data } = useProfessionalWeeklySchedule(colab.id);
+  const { data } = useProfessionalWeeklySchedule(colab.id, colab.horarios);
   const horarios = data?.horarios ?? colab.horarios ?? [];
 
   return (

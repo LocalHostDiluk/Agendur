@@ -64,6 +64,7 @@ function SidebarNavList({ pathname, isCollapsed, onClose, capabilities }: Sideba
           <Link
             key={item.href}
             href={item.href}
+            prefetch={false}
             onClick={onClose}
             className={`group relative flex items-center gap-x-3 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B99CE8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#110D15] px-3 py-2.5 h-10 w-full ${
               isActive

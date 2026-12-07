@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { Clock, Download } from "lucide-react";
 import { Button, PendingBadge } from "@/components/ui";
 
-export function PagosHeaderBanner() {
+export const PagosHeaderBanner = memo(function PagosHeaderBanner() {
   return (
     <>
       {/* Top Header */}
@@ -12,7 +13,7 @@ export function PagosHeaderBanner() {
           </h1>
           <p className="text-sm text-text-secondary mt-1">
             Supervisa los cobros de anticipos, liquidaciones presenciales y transacciones
-            de pasarela en tiempo real.
+            de pasarela registradas.
           </p>
         </div>
 
@@ -56,4 +57,4 @@ export function PagosHeaderBanner() {
       </div>
     </>
   );
-}
+});

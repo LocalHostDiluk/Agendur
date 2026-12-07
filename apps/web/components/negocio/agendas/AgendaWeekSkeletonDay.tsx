@@ -1,4 +1,4 @@
-import { SkeletonBlock, SkeletonCircle } from "@/components/ui";
+import { SkeletonBlock, SkeletonCircle } from "@/components/ui/Skeleton";
 import type { useAgendaDerived } from "@/lib/hooks/use-agenda-derived";
 
 interface AgendaWeekSkeletonDayProps {
