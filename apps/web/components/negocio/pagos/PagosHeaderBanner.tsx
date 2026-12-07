@@ -9,7 +9,7 @@ export const PagosHeaderBanner = memo(function PagosHeaderBanner() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bricolage font-bold text-text-primary tracking-tight">
-            Pagos y Facturación
+            Pagos y Fidelidad
           </h1>
           <p className="text-sm text-text-secondary mt-1">
             Supervisa los cobros de anticipos, liquidaciones presenciales y transacciones

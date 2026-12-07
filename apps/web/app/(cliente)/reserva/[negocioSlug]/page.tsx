@@ -5,10 +5,13 @@ import { buildDehydratedState, wrapQueryPayload } from "@/lib/query/ssr-prefetch
 
 export default async function ReservaNegocioPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ negocioSlug: string }>;
+  searchParams: Promise<{ fidelidad?: string }>;
 }) {
   const { negocioSlug } = await params;
+  const { fidelidad } = await searchParams;
 
   let catalogo: Awaited<ReturnType<typeof getCachedCatalogoNegocio>> | undefined;
   try {
@@ -20,7 +23,7 @@ export default async function ReservaNegocioPage({
   if (!catalogo) {
     return (
       <main>
-        <BookingPortal negocioSlug={negocioSlug} />
+        <BookingPortal negocioSlug={negocioSlug} fidelidadToken={fidelidad ?? null} />
       </main>
     );
   }
@@ -35,7 +38,7 @@ export default async function ReservaNegocioPage({
   return (
     <main>
       <HydrationBoundary state={state}>
-        <BookingPortal negocioSlug={negocioSlug} />
+        <BookingPortal negocioSlug={negocioSlug} fidelidadToken={fidelidad ?? null} />
       </HydrationBoundary>
     </main>
   );

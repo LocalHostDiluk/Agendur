@@ -319,7 +319,7 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
       });
 
       expect(htmlSinIngresos).toMatch(
-        /href="\/configuracion\?tab=suscripcion"[^>]*>(?:(?!<\/a>)[\s\S])*?Ver Pagos y Facturación/
+        /href="\/configuracion\?tab=suscripcion"[^>]*>(?:(?!<\/a>)[\s\S])*?Mejorar plan o gestionar/
       );
     });
 
