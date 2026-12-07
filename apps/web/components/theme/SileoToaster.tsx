@@ -1,5 +1,6 @@
 "use client";
 
+import "sileo/styles.css";
 import { Toaster } from "sileo";
 import { useTheme } from "@/components/theme/ThemeProvider";
 

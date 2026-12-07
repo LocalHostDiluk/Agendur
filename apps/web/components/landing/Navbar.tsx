@@ -11,11 +11,11 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const links = [
-    [t.nav.product, "#como-funciona"],
-    [t.nav.pricing, "#precios"],
+    [t.nav.product, "/#como-funciona"],
+    [t.nav.pricing, "/#precios"],
     [t.nav.benefits, "/beneficios"],
-    [t.nav.forBusiness, "#diferenciadores"],
-    [t.nav.contact, "#contacto"],
+    [t.nav.forBusiness, "/#diferenciadores"],
+    [t.nav.contact, "/#contacto"],
   ] as const;
 
   const closeMenu = () => setMobileMenuOpen(false);
@@ -45,17 +45,11 @@ export function Navbar() {
           className="hidden items-center gap-7 lg:flex"
           aria-label={lang === "en" ? "Primary" : "Principal"}
         >
-          {links.map(([label, href]) =>
-            href.startsWith("/") ? (
-              <Link key={href} href={href} className="nav-link">
-                {label}
-              </Link>
-            ) : (
-              <a key={href} href={href} className="nav-link">
-                {label}
-              </a>
-            ),
-          )}
+          {links.map(([label, href]) => (
+            <Link key={href} href={href} className="nav-link">
+              {label}
+            </Link>
+          ))}
         </nav>
 
         <div className="hidden items-center gap-3 sm:flex">
@@ -103,5 +97,3 @@ export function Navbar() {
     </header>
   );
 }
-
-export const FloatingNavbarWithCta = Navbar;

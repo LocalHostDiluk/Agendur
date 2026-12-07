@@ -1,5 +1,17 @@
 import type { PlanConfig } from "./types";
-import type { PlanNombre } from "@/lib/types";
+import type { IntervaloPlan, PlanNombre } from "@/lib/types";
+
+export class EnterpriseQuoteRequiredError extends Error {
+  readonly status = 400;
+  readonly code = "ENTERPRISE_QUOTE_REQUIRED";
+
+  constructor(
+    message = "El plan Business requiere cotización empresarial o un identificador de precio configurado en Stripe.",
+  ) {
+    super(message);
+    this.name = "EnterpriseQuoteRequiredError";
+  }
+}
 
 export const PLANES_CONFIG: Record<PlanNombre, PlanConfig> = {
   starter: {
@@ -11,12 +23,18 @@ export const PLANES_CONFIG: Record<PlanNombre, PlanConfig> = {
     limite_profesionales: 3,
     precio_mensual_mxn: 199,
     precio_anual_mxn: 1908,
-    stripe_price_id_mensual:
-      process.env.STRIPE_PRICE_STARTER_MENSUAL ||
-      process.env.STRIPE_PRICE_EMPRENDEDOR_MENSUAL,
-    stripe_price_id_anual:
-      process.env.STRIPE_PRICE_STARTER_ANUAL ||
-      process.env.STRIPE_PRICE_EMPRENDEDOR_ANUAL,
+    get stripe_price_id_mensual() {
+      return (
+        process.env.STRIPE_PRICE_STARTER_MENSUAL ||
+        process.env.STRIPE_PRICE_EMPRENDEDOR_MENSUAL
+      );
+    },
+    get stripe_price_id_anual() {
+      return (
+        process.env.STRIPE_PRICE_STARTER_ANUAL ||
+        process.env.STRIPE_PRICE_EMPRENDEDOR_ANUAL
+      );
+    },
   },
   pro: {
     nombre: "pro",
@@ -27,12 +45,18 @@ export const PLANES_CONFIG: Record<PlanNombre, PlanConfig> = {
     limite_profesionales: 10,
     precio_mensual_mxn: 399,
     precio_anual_mxn: 3828,
-    stripe_price_id_mensual:
-      process.env.STRIPE_PRICE_PRO_MENSUAL ||
-      process.env.STRIPE_PRICE_PYME_MENSUAL,
-    stripe_price_id_anual:
-      process.env.STRIPE_PRICE_PRO_ANUAL ||
-      process.env.STRIPE_PRICE_PYME_ANUAL,
+    get stripe_price_id_mensual() {
+      return (
+        process.env.STRIPE_PRICE_PRO_MENSUAL ||
+        process.env.STRIPE_PRICE_PYME_MENSUAL
+      );
+    },
+    get stripe_price_id_anual() {
+      return (
+        process.env.STRIPE_PRICE_PRO_ANUAL ||
+        process.env.STRIPE_PRICE_PYME_ANUAL
+      );
+    },
   },
   business: {
     nombre: "business",
@@ -43,17 +67,41 @@ export const PLANES_CONFIG: Record<PlanNombre, PlanConfig> = {
     limite_profesionales: 999,
     precio_mensual_mxn: 0,
     precio_anual_mxn: 0,
-    stripe_price_id_mensual:
-      process.env.STRIPE_PRICE_BUSINESS_MENSUAL ||
-      process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL,
-    stripe_price_id_anual:
-      process.env.STRIPE_PRICE_BUSINESS_ANUAL ||
-      process.env.STRIPE_PRICE_ENTERPRISE_ANUAL,
+    get stripe_price_id_mensual() {
+      return (
+        process.env.STRIPE_PRICE_BUSINESS_MENSUAL ||
+        process.env.STRIPE_PRICE_ENTERPRISE_MENSUAL
+      );
+    },
+    get stripe_price_id_anual() {
+      return (
+        process.env.STRIPE_PRICE_BUSINESS_ANUAL ||
+        process.env.STRIPE_PRICE_ENTERPRISE_ANUAL
+      );
+    },
   },
 };
 
 export function getPlanConfig(plan: PlanNombre): PlanConfig {
   return PLANES_CONFIG[plan] ?? PLANES_CONFIG.starter;
+}
+
+export function getPlanStripePriceId(
+  planConfig: PlanConfig,
+  intervalo: IntervaloPlan,
+): string | undefined {
+  return intervalo === "anual"
+    ? planConfig.stripe_price_id_anual
+    : planConfig.stripe_price_id_mensual;
+}
+
+export function getPlanPriceMxn(
+  planConfig: PlanConfig,
+  intervalo: IntervaloPlan,
+): number {
+  return intervalo === "anual"
+    ? planConfig.precio_anual_mxn
+    : planConfig.precio_mensual_mxn;
 }
 
 export function isValidPlan(plan: string): plan is PlanNombre {

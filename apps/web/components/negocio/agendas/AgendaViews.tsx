@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+import { useDelayedSkeleton } from "@/lib/hooks/use-delayed-skeleton";
 import { AgendaLoading } from "./AgendaLoading";
 import { AgendaError } from "./AgendaError";
 import { AgendaEmpty } from "./AgendaEmpty";
@@ -20,6 +24,9 @@ interface AgendaViewsProps {
   sucursales: Sucursal[];
   servicios: Servicio[];
   profesionales: Profesional[];
+  sucursalById?: Map<string, Sucursal>;
+  servicioById?: Map<string, Servicio>;
+  profesionalById?: Map<string, Profesional>;
   todayStr: string;
   selectedDate: string;
   setSelectedDate: ReturnType<typeof useAgendaUi>["setSelectedDate"];
@@ -32,14 +39,22 @@ export function AgendaViews(props: AgendaViewsProps) {
   const {
     loadingCitas, errorCitas, refetchCitas, citas, viewMode,
     weekDays, monthDays, citasByDay, sucursales, servicios, profesionales,
+    sucursalById, servicioById, profesionalById,
     todayStr, selectedDate, setSelectedDate, setViewMode,
     setSelectedCita, onCreateCita,
   } = props;
 
+  const [hasResolvedOnce, setHasResolvedOnce] = useState(() => !loadingCitas);
+  if (!loadingCitas && !hasResolvedOnce) {
+    setHasResolvedOnce(true);
+  }
+  const delayedSkeleton = useDelayedSkeleton(loadingCitas);
+  const showSkeleton = hasResolvedOnce ? delayedSkeleton : loadingCitas;
+
   return (
-    <>
+    <div className="min-h-[320px] panel-grid-isolated">
       <AgendaLoading
-        loadingCitas={loadingCitas}
+        loadingCitas={showSkeleton}
         viewMode={viewMode}
         weekDays={weekDays}
       />
@@ -62,6 +77,9 @@ export function AgendaViews(props: AgendaViewsProps) {
         sucursales={sucursales}
         servicios={servicios}
         profesionales={profesionales}
+        sucursalById={sucursalById}
+        servicioById={servicioById}
+        profesionalById={profesionalById}
         setSelectedCita={setSelectedCita}
       />
       <AgendaWeek
@@ -72,6 +90,7 @@ export function AgendaViews(props: AgendaViewsProps) {
         weekDays={weekDays}
         citasByDay={citasByDay}
         servicios={servicios}
+        servicioById={servicioById}
         setSelectedCita={setSelectedCita}
       />
       <AgendaMonth
@@ -86,6 +105,6 @@ export function AgendaViews(props: AgendaViewsProps) {
         setSelectedDate={setSelectedDate}
         setViewMode={setViewMode}
       />
-    </>
+    </div>
   );
 }

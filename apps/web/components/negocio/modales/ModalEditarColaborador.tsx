@@ -2,8 +2,7 @@
 
 import React from "react";
 import { X, UserCheck, Loader2 } from "lucide-react";
-import type { Sucursal, Servicio } from "@/lib/types";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
+import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
 import { useModalEscapeAndScrollLock } from "@/lib/hooks/use-modal-colaborador-escape";
 import { useModalColaboradorEdit } from "@/lib/hooks/use-modal-colaborador-edit";
 import { ColaboradorModalBasicFields } from "./ColaboradorModalBasicFields";
@@ -11,6 +10,7 @@ import {
   ColaboradorModalAvatarField,
   ColaboradorModalEstadoField,
 } from "./ColaboradorModalEditExtras";
+import { ColaboradorModalHorarioField } from "./ColaboradorModalHorarioField";
 import { ColaboradorModalServiciosField } from "./ColaboradorModalServiciosField";
 
 export interface ModalEditarColaboradorProps {
@@ -48,13 +48,13 @@ export function ModalEditarColaborador({
                 Editar Colaborador
               </h2>
               <p className="text-xs text-text-secondary">
-                Modifica el perfil, sede, servicios asignados y estado del especialista.
+                Modifica el perfil, sede, horario, servicios asignados y estado del especialista.
               </p>
             </div>
           </div>
           <button
             type="button" onClick={onClose} aria-label="Cerrar modal"
-            className="size-9 rounded-lg flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-alt transition-colors focus:outline-hidden"
+            className="size-9 rounded-lg flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-alt transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
           >
             <X className="w-5 h-5" />
           </button>
@@ -79,6 +79,12 @@ export function ModalEditarColaborador({
           />
 
           <ColaboradorModalEstadoField activo={form.activo} onChangeActivo={form.setActivo} />
+
+          <ColaboradorModalHorarioField
+            diasLaborables={form.diasLaborables} onToggleDia={form.toggleDia}
+            horaInicio={form.horaInicio} onChangeHoraInicio={form.setHoraInicio}
+            horaFin={form.horaFin} onChangeHoraFin={form.setHoraFin}
+          />
 
           <ColaboradorModalServiciosField
             label="Servicios Asignados" emptyText="No hay servicios creados en el catálogo."

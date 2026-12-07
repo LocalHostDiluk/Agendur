@@ -1,11 +1,9 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
-import { useLandingLanguage } from "./LandingLanguageContext";
+import { landingCopy, type Language } from "@/lib/landing-i18n";
 
-export function CTASection() {
-  const { t } = useLandingLanguage();
+export function CTASection({ lang = "es" }: { lang?: Language } = {}) {
+  const t = landingCopy[lang];
 
   return (
     <section className="landing-section-deferred bg-ink py-20 text-paper md:py-28">

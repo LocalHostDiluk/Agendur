@@ -1,5 +1,3 @@
-import { PendingField } from "@/components/landing/LegalDraftShell";
-
 export const termsSectionClass = "scroll-mt-24 space-y-4";
 export const termsHeadingClass = "font-bricolage text-xl sm:text-2xl font-bold tracking-tight";
 export const termsSummaryBoxClass =
@@ -16,9 +14,8 @@ export function LegalTermsServiceAndPlans() {
           auditada de tu aceptación.
         </div>
         <p>
-          Los presentes Términos y Condiciones de Uso regulan el acceso y utilización de la plataforma tecnológica operada bajo la marca comercial <strong>Agendur</strong> (<code>agendur.app</code>), con canal oficial de atención y contacto en{" "}
-          <a href="mailto:soporte@agendur.app" className="underline">soporte@agendur.app</a>. Datos societarios del titular:{" "}
-          <PendingField>Denominación o razón social del operador, RFC y domicilio fiscal en México para notificaciones legales</PendingField>.
+          Los presentes Términos y Condiciones de Uso regulan el acceso y utilización de la plataforma tecnológica operada en los Estados Unidos Mexicanos bajo la marca <strong>Agendur</strong> (<code>agendur.app</code>), con sede operativa en la Ciudad de México y domicilio electrónico oficial para notificaciones legales y atención en{" "}
+          <a href="mailto:soporte@agendur.app" className="underline">soporte@agendur.app</a>.
         </p>
         <p>
           Al registrarse como Negocio o utilizar el portal de reservas, el usuario manifiesta su consentimiento expreso mediante medios electrónicos. Dicha aceptación queda registrada de forma verificable en nuestra bitácora de <code>consentimientos_usuario</code> (versión <code>v1</code>), incluyendo marca de tiempo (UTC), versión documental aceptada, huella técnica de red y agente de navegador.
@@ -28,14 +25,14 @@ export function LegalTermsServiceAndPlans() {
       <section id="servicio" className={termsSectionClass}>
         <h2 className={termsHeadingClass}>2. Descripción del Servicio SaaS</h2>
         <div className={termsSummaryBoxClass}>
-          <strong>En simple:</strong> Agendur es un software en la nube para que negocios con citas administren sucursales, profesionales, horarios, pagos de anticipos y recordatorios por WhatsApp y correo.
+          <strong>En simple:</strong> Agendur es un software en la nube para que negocios con citas administren sucursales, profesionales, horarios, reservas públicas y notificaciones por los canales habilitados en la cuenta.
         </div>
         <p>
           Agendur provee una solución de Software como Servicio (SaaS) diseñada para la operación y administración integral de negocios basados en citas. Las funcionalidades principales de la plataforma comprenden:
         </p>
         <ul className="list-disc space-y-1.5 pl-6">
           <li>
-            <strong>Agenda en tiempo real multi-sucursal:</strong> control de disponibilidad, bloqueos de horario, estados de cita y asignación de espacios por sucursal.
+            <strong>Agenda multi-sucursal:</strong> control de disponibilidad, bloqueos de horario, estados de cita y asignación de espacios por sucursal.
           </li>
           <li>
             <strong>Gestión de profesionales y servicios:</strong> configuración de catálogos de servicios, precios en MXN, duraciones, comisiones y horarios individuales de atención.
@@ -44,7 +41,7 @@ export function LegalTermsServiceAndPlans() {
             <strong>Portal público de reservas:</strong> página web personalizada bajo subdominio o ruta dedicada (<code>negocio.agendur.app</code> / <code>/reserva/[negocioSlug]</code>) disponible 24/7 para clientes finales.
           </li>
           <li>
-            <strong>Cobro de anticipos y automatización:</strong> integración para retención o cobro de anticipos en línea y envío automatizado de confirmaciones y recordatorios vía <strong>WhatsApp</strong> y <strong>correo electrónico</strong>.
+            <strong>Políticas de reserva y avisos operativos:</strong> registro de políticas de cancelación configuradas por cada negocio y gestión de notificaciones por los canales habilitados en la cuenta.
           </li>
         </ul>
       </section>
@@ -72,18 +69,18 @@ export function LegalTermsServiceAndPlans() {
         </p>
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            <strong>Plan Starter:</strong> <strong>$199 MXN/mes</strong> en modalidad mensual o <strong>$159 MXN/mes</strong> en modalidad anual (<strong>$1,908 MXN/año</strong>). Incluye 1 sucursal, hasta 3 profesionales, citas ilimitadas y hasta 100 recordatorios por WhatsApp al mes.
+            <strong>Plan Starter:</strong> <strong>$199 MXN/mes</strong> en modalidad mensual o <strong>$159 MXN/mes</strong> en modalidad anual (<strong>$1,908 MXN/año</strong>). Incluye 1 sucursal, hasta 3 profesionales, citas ilimitadas, portal público de reservas y gestión de agenda.
           </li>
           <li>
-            <strong>Plan Pro:</strong> <strong>$399 MXN/mes</strong> en modalidad mensual o <strong>$319 MXN/mes</strong> en modalidad anual (<strong>$3,828 MXN/año</strong>). Incluye hasta 3 sucursales, hasta 10 profesionales, cobro de anticipos online, hasta 500 recordatorios por WhatsApp al mes y reportes exportables.
+            <strong>Plan Pro:</strong> <strong>$399 MXN/mes</strong> en modalidad mensual o <strong>$319 MXN/mes</strong> en modalidad anual (<strong>$3,828 MXN/año</strong>). Incluye hasta 3 sucursales, hasta 10 profesionales, citas ilimitadas, gestión multi-sucursal y políticas de cancelación personalizadas.
           </li>
           <li>
             <strong>Plan Business:</strong> cotización personalizada para cadenas y franquicias con sucursales y profesionales ilimitados, configuración a medida y atención prioritaria.
           </li>
         </ul>
         <p>
-          Los cobros recurrentes se procesan de forma segura a través de <strong>Stripe</strong> o mediante la modalidad manual autorizada por Agendur. El Negocio puede cancelar su suscripción en cualquier momento desde su panel de administración, conservando el acceso íntegro a las funciones contratadas hasta el último día del ciclo de facturación previamente pagado.{" "}
-          <PendingField>Política de emisión de CFDI (facturación electrónica mexicana) y supuestos extraordinarios de reembolso conforme a la LFPC</PendingField>.
+          Los cobros recurrentes se procesan de forma segura a través de <strong>Stripe</strong> o mediante la modalidad manual autorizada por Agendur. El Negocio puede cancelar su suscripción en cualquier momento desde su panel de administración, conservando el acceso íntegro a las funciones contratadas hasta el último día del ciclo de facturación previamente pagado. Los cargos cubren periodos prepagados mensuales o anuales no reembolsables salvo cobro duplicado o error técnico imputable a la plataforma conforme a la LFPC; la emisión de comprobantes fiscales se solicita vía{" "}
+          <a href="mailto:soporte@agendur.app" className="underline">soporte@agendur.app</a>.
         </p>
       </section>
     </>

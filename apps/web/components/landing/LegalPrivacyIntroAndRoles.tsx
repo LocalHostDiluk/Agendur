@@ -1,5 +1,3 @@
-import { PendingField } from "@/components/landing/LegalDraftShell";
-
 export const privacySectionClass = "scroll-mt-24 space-y-4";
 export const privacyHeadingClass = "font-bricolage text-xl sm:text-2xl font-bold";
 export const privacySimpleBoxClass =
@@ -52,13 +50,10 @@ export function LegalPrivacyIntroAndRoles() {
               <code className={privacyCodeClass}>negocios</code>,{" "}
               <code className={privacyCodeClass}>sucursales</code> y{" "}
               <code className={privacyCodeClass}>consentimientos_usuario</code>
-              ). Datos societarios y domicilio del Responsable:{" "}
-              <PendingField>
-                Denominación o razón social exacta del Responsable, RFC y
-                domicilio físico en México para oír y recibir notificaciones de
-                privacidad
-              </PendingField>
-              . Correo de contacto de privacidad:{" "}
+              ). Responsable:{" "}
+              <strong>Agendur</strong>, con sede operativa en la Ciudad de México,
+              Estados Unidos Mexicanos, y canal oficial de privacidad y protección
+              de datos personales en{" "}
               <a href="mailto:privacidad@agendur.app" className={privacyLinkClass}>
                 privacidad@agendur.app
               </a>
@@ -74,8 +69,8 @@ export function LegalPrivacyIntroAndRoles() {
               <strong>Responsable</strong> independiente frente a sus propios
               clientes conforme al artículo 49 del Reglamento de la LFPDPPP, y
               Agendur procesa la información exclusivamente por cuenta e
-              instrucciones de dicho Negocio para gestionar la agenda y enviar
-              notificaciones de la reserva.
+              instrucciones de dicho Negocio para gestionar la agenda y las
+              notificaciones por los canales habilitados en la cuenta.
             </li>
           </ul>
         </div>

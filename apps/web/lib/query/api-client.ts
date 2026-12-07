@@ -1,3 +1,7 @@
+export type ApiRequestInit = RequestInit & {
+  priority?: "high" | "low" | "auto";
+};
+
 export class ApiClientError extends Error {
   status: number;
   code?: string;
@@ -14,7 +18,7 @@ export class ApiClientError extends Error {
 
 export async function apiFetch<T>(
   input: string | URL | Request,
-  init?: RequestInit,
+  init?: ApiRequestInit,
 ): Promise<T> {
   const res = await fetch(input, init);
 

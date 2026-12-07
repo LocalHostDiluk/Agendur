@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   try {
     const signature = req.headers.get("stripe-signature");
 
-    if (!signature) {
+    if (!signature?.trim()) {
       return NextResponse.json(
         { error: "Encabezado stripe-signature no proporcionado." },
         { status: 400 }

@@ -1,3 +1,6 @@
+"use client";
+
+import { memo } from "react";
 import {
   onboardingFieldClass,
   onboardingLabelClass,
@@ -18,7 +21,7 @@ export interface OnboardingFirstBranchProps {
   setCodigoPostal: (val: string) => void;
 }
 
-export function OnboardingFirstBranchFields({
+export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFields({
   nombreSucursal,
   telefonoSucursal,
   direccion,
@@ -109,4 +112,4 @@ export function OnboardingFirstBranchFields({
       </label>
     </section>
   );
-}
+});

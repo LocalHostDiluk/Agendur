@@ -1,6 +1,11 @@
-import { sileo, type SileoOptions } from "sileo";
+import type { SileoOptions } from "sileo";
 import { getHumanErrorMessage } from "./toast-config";
-import { dispatchSileoToast } from "./toast-dedupe";
+import {
+  clearLoadedSileo,
+  dispatchSileoToast,
+  getLoadedSileo,
+  loadSileo,
+} from "./toast-dedupe";
 
 export { getHumanErrorMessage };
 
@@ -19,7 +24,7 @@ export const notify = {
       error,
       fallbackDescription,
     );
-    return dispatchSileoToast(sileo.error, title, description, options, true);
+    return dispatchSileoToast("error", title, description, options, true);
   },
 
   /** Alerta de advertencia para validaciones o límites con botón de cierre */
@@ -28,12 +33,12 @@ export const notify = {
     description?: string,
     options?: Partial<SileoOptions>,
   ) {
-    return dispatchSileoToast(sileo.warning, title, description, options);
+    return dispatchSileoToast("warning", title, description, options);
   },
 
   /** Tips, avisos o información relevante del sistema */
   info(title: string, description?: string, options?: Partial<SileoOptions>) {
-    return dispatchSileoToast(sileo.info, title, description, options);
+    return dispatchSileoToast("info", title, description, options);
   },
 
   /** Confirmación de operaciones exitosas */
@@ -42,7 +47,7 @@ export const notify = {
     description?: string,
     options?: Partial<SileoOptions>,
   ) {
-    return dispatchSileoToast(sileo.success, title, description, options);
+    return dispatchSileoToast("success", title, description, options);
   },
 
   /** Notificación interactiva con botón de acción */
@@ -52,16 +57,19 @@ export const notify = {
     button: { title: string; onClick: () => void },
     options?: Partial<SileoOptions>,
   ) {
-    return sileo.action({
-      title,
-      description,
-      button,
-      ...options,
-    });
+    void loadSileo().then((sileo) =>
+      sileo?.action({
+        title,
+        description,
+        button,
+        ...options,
+      }),
+    );
+    return "";
   },
 
   /** Notificación encadenada a una promesa asíncrona */
-  promise<T>(
+  async promise<T>(
     promise: Promise<T> | (() => Promise<T>),
     options: {
       loading: SileoOptions;
@@ -69,16 +77,18 @@ export const notify = {
       error: SileoOptions | ((err: unknown) => SileoOptions);
     },
   ) {
+    const sileo = await loadSileo();
+    if (!sileo) return typeof promise === "function" ? promise() : promise;
     return sileo.promise(promise, options);
   },
 
   /** Cerrar notificación manualmente por ID */
   dismiss(id: string) {
-    sileo.dismiss(id);
+    getLoadedSileo()?.dismiss(id);
   },
 
   /** Limpiar todas las notificaciones */
   clear() {
-    sileo.clear();
+    clearLoadedSileo();
   },
 };

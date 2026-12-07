@@ -8,3 +8,4 @@ export * from "./SidebarBranchDropdown";
 export * from "./SidebarNav";
 export * from "./SidebarFooter";
 export * from "./MobileNavigation";
+export * from "./NegocioShell";

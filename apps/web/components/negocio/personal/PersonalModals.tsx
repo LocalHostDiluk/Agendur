@@ -1,12 +1,22 @@
 "use client";
+
+import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
-import type { Sucursal, Servicio } from "@/lib/types";
+import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
 import type { usePersonalActions } from "@/lib/hooks/use-personal-actions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PersonalRolesModal } from "./PersonalRolesModal";
-import { ModalNuevoColaborador } from "../modales/ModalNuevoColaborador";
-import { ModalEditarColaborador } from "../modales/ModalEditarColaborador";
+
+const ModalNuevoColaborador = dynamic(
+  () => import("../modales/ModalNuevoColaborador").then((mod) => mod.ModalNuevoColaborador),
+  { ssr: false },
+);
+
+const ModalEditarColaborador = dynamic(
+  () => import("../modales/ModalEditarColaborador").then((mod) => mod.ModalEditarColaborador),
+  { ssr: false },
+);
+
 interface PersonalModalsProps {
   isPermisosModalOpen: boolean; setIsPermisosModalOpen: (open: boolean) => void;
   isModalOpen: boolean; setIsModalOpen: (open: boolean) => void;
@@ -18,40 +28,44 @@ interface PersonalModalsProps {
   handleColaboradorActualizado: ReturnType<typeof usePersonalActions>["handleColaboradorActualizado"];
   dialogProps: ComponentProps<typeof ConfirmDialog>;
 }
+
 export function PersonalModals({ isPermisosModalOpen, setIsPermisosModalOpen, isModalOpen,
   setIsModalOpen, isEditModalOpen, setIsEditModalOpen, colaboradorAEditar, setColaboradorAEditar,
   sucursales, servicios, handleColaboradorCreado, handleColaboradorActualizado, dialogProps }: PersonalModalsProps) {
   return (
     <>
-      <PersonalRolesModal
-        isOpen={isPermisosModalOpen}
-        onClose={() => setIsPermisosModalOpen(false)}
-      />
+      {isPermisosModalOpen ? (
+        <PersonalRolesModal
+          isOpen={isPermisosModalOpen}
+          onClose={() => setIsPermisosModalOpen(false)}
+        />
+      ) : null}
 
-      {/* Modal para Registrar Colaborador */}
-      <ModalNuevoColaborador
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        sucursales={sucursales}
-        servicios={servicios}
-        onColaboradorCreado={handleColaboradorCreado}
-      />
+      {isModalOpen ? (
+        <ModalNuevoColaborador
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          sucursales={sucursales}
+          servicios={servicios}
+          onColaboradorCreado={handleColaboradorCreado}
+        />
+      ) : null}
 
-      {/* Modal para Editar Colaborador */}
-      {colaboradorAEditar && <ModalEditarColaborador
-        key={colaboradorAEditar.id}
-        isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setColaboradorAEditar(null);
-        }}
-        colaborador={colaboradorAEditar}
-        sucursales={sucursales}
-        servicios={servicios}
-        onColaboradorActualizado={handleColaboradorActualizado}
-      />}
+      {isEditModalOpen && colaboradorAEditar ? (
+        <ModalEditarColaborador
+          key={colaboradorAEditar.id}
+          isOpen={isEditModalOpen}
+          onClose={() => {
+            setIsEditModalOpen(false);
+            setColaboradorAEditar(null);
+          }}
+          colaborador={colaboradorAEditar}
+          sucursales={sucursales}
+          servicios={servicios}
+          onColaboradorActualizado={handleColaboradorActualizado}
+        />
+      ) : null}
 
-      {/* Diálogo de Confirmación (Nivel 1 para desactivar, Nivel 2 con verificationText para eliminar) */}
       <ConfirmDialog {...dialogProps} />
     </>
   );

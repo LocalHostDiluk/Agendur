@@ -57,7 +57,14 @@ let browserQueryClient: QueryClient | undefined = undefined;
 
 export function getQueryClient() {
   if (typeof window === "undefined") {
-    return createQueryClient();
+    const serverClient = createQueryClient();
+    serverClient.setDefaultOptions({
+      queries: {
+        ...serverClient.getDefaultOptions().queries,
+        gcTime: Infinity,
+      },
+    });
+    return serverClient;
   } else {
     if (!browserQueryClient) browserQueryClient = createQueryClient();
     return browserQueryClient;

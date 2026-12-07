@@ -1,4 +1,4 @@
-import { SkeletonBlock, SkeletonText } from "@/components/ui";
+import { SkeletonBlock, SkeletonText } from "@/components/ui/Skeleton";
 import { AgendaCronogramaSkeletonRow } from "./AgendaCronogramaSkeletonRow";
 import { AgendaWeekSkeletonDay } from "./AgendaWeekSkeletonDay";
 import type { useAgendaUi } from "@/lib/hooks/use-agenda-ui";

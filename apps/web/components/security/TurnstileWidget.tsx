@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TURNSTILE_TEST_SITE_KEY } from "@/lib/security/turnstile";
 
 declare global {
   interface Window {
@@ -20,7 +19,6 @@ declare global {
       reset: (widgetId?: string) => void;
       remove: (widgetId?: string) => void;
     };
-    onloadTurnstileCallback?: () => void;
   }
 }
 
@@ -32,6 +30,10 @@ interface TurnstileWidgetProps {
   size?: "normal" | "compact" | "invisible";
 }
 
+const TURNSTILE_DEV_SITE_KEY = "1x00000000000000000000AA";
+const TURNSTILE_SCRIPT_ID = "cloudflare-turnstile-script";
+const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
 export default function TurnstileWidget({
   onVerify,
   onError,
@@ -41,67 +43,63 @@ export default function TurnstileWidget({
 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const callbacksRef = useRef({ onVerify, onError, onExpire });
   const [loaded, setLoaded] = useState(false);
 
+  const configuredSiteKey = process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY?.trim();
   const siteKey =
-    process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY ||
-    TURNSTILE_TEST_SITE_KEY;
+    configuredSiteKey || (process.env.NODE_ENV !== "production" ? TURNSTILE_DEV_SITE_KEY : "");
 
   useEffect(() => {
-    // 1. Cargar el script de Turnstile si no está ya en el documento
-    const scriptId = "cloudflare-turnstile-script";
-    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    callbacksRef.current = { onVerify, onError, onExpire };
+  });
 
+  useEffect(() => {
+    if (!siteKey) {
+      callbacksRef.current.onError?.("Configuración anti-spam no disponible");
+      return;
+    }
+    let script = document.getElementById(TURNSTILE_SCRIPT_ID) as HTMLScriptElement | null;
     if (!script) {
       script = document.createElement("script");
-      script.id = scriptId;
-      script.src =
-        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.id = TURNSTILE_SCRIPT_ID;
+      script.src = TURNSTILE_SCRIPT_SRC;
       script.async = true;
       script.defer = true;
       document.head.appendChild(script);
     }
-
     const checkAndRender = () => {
-      if (window.turnstile && containerRef.current && !widgetIdRef.current) {
-        try {
-          widgetIdRef.current = window.turnstile.render(containerRef.current, {
-            sitekey: siteKey,
-            theme: "auto",
-            size: size,
-            callback: (token: string) => {
-              onVerify(token);
-            },
-            "error-callback": (err: unknown) => {
-              onError?.(err);
-            },
-            "expired-callback": () => {
-              onExpire?.();
-            },
-          });
-          setLoaded(true);
-        } catch {
-          // Ignorar si el contenedor ya tenía un widget
-        }
+      if (!window.turnstile || !containerRef.current || widgetIdRef.current) return;
+      try {
+        widgetIdRef.current = window.turnstile.render(containerRef.current, {
+          sitekey: siteKey,
+          theme: "auto",
+          size,
+          callback: (token: string) => callbacksRef.current.onVerify(token),
+          "error-callback": (err: unknown) => callbacksRef.current.onError?.(err),
+          "expired-callback": () => callbacksRef.current.onExpire?.(),
+        });
+        setLoaded(true);
+      } catch {
+        // Ignorar si el contenedor ya tenía un widget
       }
     };
-
-    if (window.turnstile) {
+    const handleLoad = () => {
+      script?.setAttribute("data-loaded", "true");
+      checkAndRender();
+    };
+    const handleError = () => {
+      callbacksRef.current.onError?.("Error al cargar el widget anti-spam.");
+    };
+    if (window.turnstile || script.getAttribute("data-loaded") === "true") {
       checkAndRender();
     } else {
-      const interval = setInterval(() => {
-        if (window.turnstile) {
-          clearInterval(interval);
-          checkAndRender();
-        }
-      }, 100);
-
-      return () => {
-        clearInterval(interval);
-      };
+      script.addEventListener("load", handleLoad);
+      script.addEventListener("error", handleError);
     }
-
     return () => {
+      script?.removeEventListener("load", handleLoad);
+      script?.removeEventListener("error", handleError);
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -111,22 +109,27 @@ export default function TurnstileWidget({
         }
       }
     };
-  }, [siteKey, size, onVerify, onError, onExpire]);
+  }, [siteKey, size]);
+
+  if (!siteKey) {
+    return (
+      <div
+        role="alert"
+        className={`rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-center text-xs text-danger ${className}`}
+      >
+        Configuración anti-spam no disponible.
+      </div>
+    );
+  }
 
   const isInvisible = size === "invisible";
 
   return (
-    <div
-      className={
-        isInvisible
-          ? className
-          : `flex justify-center my-3 min-h-[65px] ${className}`
-      }
-    >
+    <div className={isInvisible ? className : `flex justify-center my-3 min-h-[65px] ${className}`}>
       <div ref={containerRef} />
       {!loaded && !isInvisible && (
-        <div className="text-xs text-slate-400 dark:text-slate-500 py-4 flex items-center gap-2">
-          <div className="w-3.5 h-3.5 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />
+        <div className="text-xs text-text-muted py-4 flex items-center gap-2">
+          <div className="w-3.5 h-3.5 border-2 border-text-muted border-t-transparent rounded-full animate-spin" />
           <span>Cargando verificación de seguridad...</span>
         </div>
       )}

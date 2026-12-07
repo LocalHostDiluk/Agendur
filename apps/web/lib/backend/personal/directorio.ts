@@ -1,6 +1,12 @@
+import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
+
+const AUTH_LOOKUP_CONCURRENCY = 5;
+
+export const USER_NOT_ELIGIBLE_MESSAGE =
+  "No fue posible vincular la cuenta indicada. Verifica que el colaborador ya tenga una cuenta activa en Agendur.";
 
 export function cleanText(value: unknown, max: number): string {
   return typeof value === "string" && value.trim().length <= max
@@ -17,20 +23,40 @@ export async function findAuthUserByEmail(
   admin: ReturnType<typeof createAdminClient>,
   email: string,
 ): Promise<User | null> {
-  // ponytail: scans up to 100k accounts; indexed server lookup when the tenant directory grows.
-  for (let page = 1; page <= 100; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({
-      page,
-      perPage: 1000,
-    });
-    if (error) throw error;
-    const exact = data.users.find(
-      (user) => user.email?.trim().toLowerCase() === email,
-    );
-    if (exact) return exact;
-    if (data.users.length < 1000 || page >= (data.lastPage ?? page)) break;
+  if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+    const { data, error } = await admin.rpc("lookup_auth_user_by_email", { p_email: email });
+    if (!error) {
+      const row = Array.isArray(data) ? data[0] : data;
+      return row ? ({ id: row.id, email: row.email } as User) : null;
+    }
+    if (error.code !== "PGRST202") throw error;
   }
-  return null;
+
+  const { data, error } = await admin.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+  if (error) throw error;
+  return (
+    data.users.find((user) => user.email?.trim().toLowerCase() === email) ?? null
+  );
+}
+
+export async function findEligibleAuthUserByEmail(
+  admin: ReturnType<typeof createAdminClient>,
+  email: string,
+): Promise<User | null> {
+  const authUser = await findAuthUserByEmail(admin, email);
+  if (!authUser) return null;
+
+  const { data: profile, error } = await admin
+    .from("perfiles_usuario")
+    .select("usuario_id")
+    .eq("usuario_id", authUser.id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return profile ? authUser : null;
 }
 
 export async function allowedBranchIds(
@@ -62,125 +88,133 @@ export async function branchBelongsToBusiness(
   return Boolean(data);
 }
 
+async function fetchCollaboratorEmails(
+  admin: ReturnType<typeof createAdminClient>,
+  userIds: string[],
+  fallbackEmails: Map<string, string>,
+): Promise<Map<string, string>> {
+  const emails = new Map<string, string>(fallbackEmails);
+  const uniqueIds = [...new Set(userIds)].filter((id) => !emails.has(id));
+  if (uniqueIds.length === 0) return emails;
+
+  if (typeof (admin as { rpc?: unknown }).rpc === "function") {
+    const { data, error } = await admin.rpc("lookup_auth_users_by_ids", { p_ids: uniqueIds });
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (row?.id && row?.email) emails.set(row.id, row.email);
+      }
+      return emails;
+    }
+    if (error && error.code !== "PGRST202") return emails;
+  }
+
+  for (let i = 0; i < uniqueIds.length; i += AUTH_LOOKUP_CONCURRENCY) {
+    const batch = uniqueIds.slice(i, i + AUTH_LOOKUP_CONCURRENCY);
+    const results = await Promise.allSettled(
+      batch.map((id) => admin.auth.admin.getUserById(id)),
+    );
+    results.forEach((result, idx) => {
+      if (result.status !== "fulfilled") return;
+      const { data, error } = result.value;
+      if (!error && data?.user?.email) {
+        emails.set(batch[idx], data.user.email);
+      }
+    });
+  }
+  return emails;
+}
+
 export async function consultarPersonal(access: NegocioAccess) {
   const admin = createAdminClient();
-
-  const branchIds = await allowedBranchIds(admin, access);
-
   let collaboratorsQuery = admin
     .from("colaboradores")
     .select("id, usuario_id, rol, sucursal_id, activo")
     .eq("negocio_id", access.negocioId);
+  if (access.sucursalId) collaboratorsQuery = collaboratorsQuery.eq("sucursal_id", access.sucursalId);
 
-  if (access.sucursalId) {
-    collaboratorsQuery = collaboratorsQuery.eq(
-      "sucursal_id",
-      access.sucursalId,
-    );
+  const [branchIds, collaboratorsRes] = await Promise.all([
+    allowedBranchIds(admin, access),
+    collaboratorsQuery.order("created_at", { ascending: true }),
+  ]);
+  if (collaboratorsRes.error) throw collaboratorsRes.error;
+  const collaborators = collaboratorsRes.data ?? [];
+  const collaboratorUserIds = collaborators.map((item) => item.usuario_id);
+
+  const [professionalsRes, profilesRes, emailByUser] = await Promise.all([
+    branchIds.length
+      ? admin
+          .from("profesionales")
+          .select("id, usuario_id, sucursal_id, nombre, apellido, email, telefono, activo")
+          .in("sucursal_id", branchIds)
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    collaboratorUserIds.length
+      ? admin
+          .from("perfiles_usuario")
+          .select("usuario_id, nombres, apellidos, telefono")
+          .in("usuario_id", collaboratorUserIds)
+      : Promise.resolve({ data: [], error: null }),
+    fetchCollaboratorEmails(admin, collaboratorUserIds, new Map()),
+  ]);
+  if (professionalsRes.error) throw professionalsRes.error;
+  if (profilesRes.error) throw profilesRes.error;
+
+  const professionals = professionalsRes.data ?? [];
+  for (const prof of professionals) {
+    if (prof.usuario_id && prof.email && !emailByUser.has(prof.usuario_id)) {
+      emailByUser.set(prof.usuario_id, prof.email);
+    }
   }
+  const profileByUser = new Map((profilesRes.data ?? []).map((p) => [p.usuario_id, p]));
 
-  const { data: collaborators, error: collaboratorsError } =
-    await collaboratorsQuery.order("created_at", { ascending: true });
-
-  if (collaboratorsError) throw collaboratorsError;
-
-  const { data: professionals, error: professionalsError } = branchIds.length
-    ? await admin
-        .from("profesionales")
-        .select(
-          "id, usuario_id, sucursal_id, nombre, apellido, email, telefono, activo",
-        )
-        .in("sucursal_id", branchIds)
-        .order("created_at", { ascending: true })
-    : { data: [], error: null };
-
-  if (professionalsError) throw professionalsError;
-
-  const collaboratorUserIds = (collaborators ?? []).map(
-    (item) => item.usuario_id,
-  );
-
-  const { data: profiles, error: profilesError } = collaboratorUserIds.length
-    ? await admin
-        .from("perfiles_usuario")
-        .select("usuario_id, nombres, apellidos, telefono")
-        .in("usuario_id", collaboratorUserIds)
-    : { data: [], error: null };
-
-  if (profilesError) throw profilesError;
-
-  const authUsers = new Map<string, User>();
-
-  await Promise.all(
-    collaboratorUserIds.map(async (id) => {
-      const { data, error } = await admin.auth.admin.getUserById(id);
-      if (error) throw error;
-      if (data.user) authUsers.set(id, data.user);
-    }),
-  );
-
-  const profileByUser = new Map(
-    (profiles ?? []).map((profile) => [profile.usuario_id, profile]),
-  );
-
-  const professionalIds = (professionals ?? []).map((item) => item.id);
-
-  const schedules = professionalIds.length
-    ? await admin.from("horarios_profesional").select("profesional_id, dia_semana, hora_inicio, hora_fin").in("profesional_id", professionalIds)
-    : { data: [], error: null };
+  const professionalIds = professionals.map((item) => item.id);
+  const [schedules, assignmentsResult] = professionalIds.length
+    ? await Promise.all([
+        admin.from("horarios_profesional").select("profesional_id, dia_semana, hora_inicio, hora_fin").in("profesional_id", professionalIds),
+        admin.from("profesional_servicios").select("profesional_id, servicio_id").in("profesional_id", professionalIds),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
 
   if (schedules.error) throw schedules.error;
-
-  const { data: assignments, error: assignmentsError } =
-    professionalIds.length
-      ? await admin
-          .from("profesional_servicios")
-          .select("profesional_id, servicio_id")
-          .in("profesional_id", professionalIds)
-      : { data: [], error: null };
-
-  if (assignmentsError) throw assignmentsError;
+  if (assignmentsResult.error) throw assignmentsResult.error;
 
   const serviceIdsByProfessional = new Map<string, string[]>();
-
-  for (const assignment of assignments ?? []) {
+  for (const assignment of assignmentsResult.data ?? []) {
     const ids = serviceIdsByProfessional.get(assignment.profesional_id) ?? [];
     ids.push(assignment.servicio_id);
     serviceIdsByProfessional.set(assignment.profesional_id, ids);
   }
+  const schedulesByProfessional = new Map<
+    string,
+    Array<{ profesional_id: string; dia_semana: number; hora_inicio: string; hora_fin: string }>
+  >();
+  for (const horario of schedules.data ?? []) {
+    const list = schedulesByProfessional.get(horario.profesional_id) ?? [];
+    list.push(horario);
+    schedulesByProfessional.set(horario.profesional_id, list);
+  }
 
   const personal = [
-    ...(collaborators ?? []).map((item) => {
+    ...collaborators.map((item) => {
       const profile = profileByUser.get(item.usuario_id);
       return {
-        id: item.id,
-        kind: "collaborator" as const,
-        usuarioId: item.usuario_id,
-        nombre: profile?.nombres ?? "",
-        apellido: profile?.apellidos ?? "",
-        email: authUsers.get(item.usuario_id)?.email ?? "",
-        telefono: profile?.telefono ?? null,
-        rol: item.rol as "manager" | "receptionist",
-        sucursalId: item.sucursal_id,
-        activo: item.activo,
-        servicioIds: [],
+        id: item.id, kind: "collaborator" as const, usuarioId: item.usuario_id,
+        nombre: profile?.nombres ?? "", apellido: profile?.apellidos ?? "",
+        email: emailByUser.get(item.usuario_id) ?? "", telefono: profile?.telefono ?? null,
+        rol: item.rol as "manager" | "receptionist", sucursalId: item.sucursal_id,
+        activo: item.activo, servicioIds: [],
       };
     }),
-    ...(professionals ?? []).map((item) => ({
-      id: item.id,
-      kind: "professional" as const,
-      usuarioId: item.usuario_id,
-      nombre: item.nombre,
-      apellido: item.apellido,
-      email: item.email ?? "",
-      telefono: item.telefono,
-      rol: "professional" as const,
-      sucursalId: item.sucursal_id,
-      activo: item.activo,
-      servicioIds: serviceIdsByProfessional.get(item.id) ?? [],
-      horarios: (schedules.data ?? []).filter(h => h.profesional_id === item.id),
+    ...professionals.map((item) => ({
+      id: item.id, kind: "professional" as const, usuarioId: item.usuario_id,
+      nombre: item.nombre, apellido: item.apellido, email: item.email ?? "",
+      telefono: item.telefono, rol: "professional" as const, sucursalId: item.sucursal_id,
+      activo: item.activo, servicioIds: serviceIdsByProfessional.get(item.id) ?? [],
+      horarios: schedulesByProfessional.get(item.id) ?? [],
     })),
   ];
 
   return { personal };
 }
+
+export const getCachedPersonal = cache(consultarPersonal);

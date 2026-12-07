@@ -13,9 +13,13 @@ export function ReportesLoading() {
     >
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
-        <div className="space-y-1">
-          <SkeletonText className="w-56 h-8" />
-          <SkeletonText className="w-96 h-4" />
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bricolage font-bold text-text-primary tracking-tight">
+            Reportes y Analítica
+          </h1>
+          <p className="text-sm text-text-secondary mt-1">
+            Visualiza métricas operativas clave, rendimiento de sucursales y demanda de servicios.
+          </p>
         </div>
         <SkeletonBlock className="h-10 w-40 rounded-[var(--radius-md)] shrink-0" />
       </div>

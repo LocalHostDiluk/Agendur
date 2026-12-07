@@ -48,9 +48,13 @@ function queryInput(request: NextRequest): {
   const tipo = request.nextUrl.searchParams.get("tipo");
   const recursoId = request.nextUrl.searchParams.get("recursoId");
   const fecha = request.nextUrl.searchParams.get("fecha");
-  return (tipo === "sucursal" || tipo === "profesional") && recursoId && UUID.test(recursoId)
-    ? { tipo, recursoId, fecha: fecha && validDate(fecha) ? fecha : null }
-    : null;
+  if ((tipo !== "sucursal" && tipo !== "profesional") || !recursoId || !UUID.test(recursoId)) {
+    return null;
+  }
+  if (fecha !== null && !validDate(fecha)) {
+    return null;
+  }
+  return { tipo, recursoId, fecha };
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -69,7 +73,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       : "id, fecha, cerrado, hora_inicio, hora_fin, motivo";
     let query = admin.from(table).select(columns)
       .eq(resourceColumn, input.recursoId).order("fecha", { ascending: true });
-    if (input.fecha) query = query.eq("fecha", input.fecha);
+    if (input.fecha) {
+      query = query.eq("fecha", input.fecha);
+    } else if (typeof (query as { gte?: unknown }).gte === "function") {
+      const fecha30DiasAtras = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+      query = query.gte("fecha", fecha30DiasAtras);
+    }
     const { data, error } = await query;
     if (error) throw error;
     return apiSuccess({

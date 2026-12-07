@@ -4,12 +4,23 @@ import { getDashboardAppointmentLabels } from "@/lib/utils/dashboard-appointment
 import { DashboardClienteAvatar } from "./DashboardClienteAvatar";
 import { DashboardStatusBadge } from "./DashboardStatusBadge";
 
+const MX_NUMBER_FMT = new Intl.NumberFormat("es-MX");
+
 interface DashboardCitaCardProps {
   cita: Cita;
+  sucursalNombre?: string;
+  servicioNombre?: string;
 }
 
-export function DashboardCitaCard({ cita }: DashboardCitaCardProps) {
+export function DashboardCitaCard({ cita, sucursalNombre, servicioNombre }: DashboardCitaCardProps) {
   const { clienteNombre, folio } = getDashboardAppointmentLabels(cita);
+  const sucursalLabel = sucursalNombre ?? cita.sucursal_id ?? cita.sucursalId ?? "—";
+  const servicioLabel =
+    servicioNombre ??
+    (cita as { nombre_servicio_snapshot?: string }).nombre_servicio_snapshot ??
+    cita.servicio_id ??
+    cita.servicioId ??
+    "—";
   return (
     <div
       key={cita.id}
@@ -44,7 +55,7 @@ export function DashboardCitaCard({ cita }: DashboardCitaCardProps) {
             Servicio
           </span>
           <span className="font-medium text-text-primary truncate block">
-            {cita.servicio_id ?? cita.servicioId ?? "—"}
+            {servicioLabel}
           </span>
         </div>
         <div>
@@ -53,9 +64,7 @@ export function DashboardCitaCard({ cita }: DashboardCitaCardProps) {
           </span>
           <span className="inline-flex items-center gap-1 text-text-primary truncate">
             <Store className="w-3 h-3 text-text-muted shrink-0" />
-            <span className="truncate">
-              {cita.sucursal_id ?? cita.sucursalId ?? "—"}
-            </span>
+            <span className="truncate">{sucursalLabel}</span>
           </span>
         </div>
         <div>
@@ -73,7 +82,7 @@ export function DashboardCitaCard({ cita }: DashboardCitaCardProps) {
           <span className="font-mono tabular-nums font-bold text-text-primary">
             {cita.precio_total === undefined
               ? "—"
-              : `$${Number(cita.precio_total).toLocaleString("es-MX")} MXN`}
+              : `$${MX_NUMBER_FMT.format(Number(cita.precio_total))} MXN`}
           </span>
         </div>
       </div>

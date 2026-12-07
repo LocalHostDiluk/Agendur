@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { UserRound, Phone, ArrowLeft, ArrowRight } from "lucide-react";
 
 export const COUNTRY_CODES = [
@@ -14,12 +13,6 @@ export const COUNTRY_CODES = [
 ];
 
 export const ROLES = ["Dueño", "Gerente", "Recepcionista", "Otro"];
-
-const stepVariants = {
-  enter: (dir: number) => ({ x: dir > 0 ? 30 : -30, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir > 0 ? -30 : 30, opacity: 0 }),
-};
 
 interface RegisterStepProfileProps {
   direction: number;
@@ -52,12 +45,7 @@ export function RegisterStepProfile(props: RegisterStepProfileProps) {
   } = props;
 
   return (
-    <motion.div
-      key="step-2" custom={direction} variants={stepVariants}
-      initial="enter" animate="center" exit="exit"
-      transition={{ duration: 0.28, ease: "easeOut" }}
-      className="w-full space-y-4"
-    >
+    <div className={`w-full space-y-4 ${direction >= 0 ? "auth-step-enter-next" : "auth-step-enter-prev"}`}>
       <div className="space-y-1.5 text-center sm:text-left">
         <h1 className="text-[26px] sm:text-[28px] font-bricolage font-semibold text-text-primary tracking-tight">Datos personales</h1>
         <p className="text-[14px] text-text-secondary">Personaliza tu perfil de administrador para tu equipo.</p>
@@ -142,6 +130,6 @@ export function RegisterStepProfile(props: RegisterStepProfileProps) {
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

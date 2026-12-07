@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAuthMe, useConfiguracion, useSucursales } from "@/lib/hooks";
+import { useAuthMe } from "./use-auth-me";
+import { useConfiguracion, useSucursales } from "./use-negocio-queries";
 import { apiFetch, ApiClientError } from "@/lib/query/api-client";
 import { notify } from "@/lib/utils/toast";
 
@@ -46,16 +47,10 @@ export function useOnboardingForm() {
     setFormError("");
     setSaving(true);
     try {
-      await apiFetch("/api/auth/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombres: nombresValue, apellidos: apellidosValue, telefono: telefonoPerfilValue }),
-      });
-      await apiFetch("/api/negocio/configuracion", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombreNegocio: nombreNegocioValue, giroComercial: giroComercialValue, pais: paisValue, zonaHoraria }),
-      });
+      await Promise.all([
+        apiFetch("/api/auth/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nombres: nombresValue, apellidos: apellidosValue, telefono: telefonoPerfilValue }) }),
+        apiFetch("/api/negocio/configuracion", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nombreNegocio: nombreNegocioValue, giroComercial: giroComercialValue, pais: paisValue, zonaHoraria }) }),
+      ]);
       await apiFetch("/api/negocio/sucursales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

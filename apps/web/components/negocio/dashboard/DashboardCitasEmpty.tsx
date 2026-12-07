@@ -22,7 +22,7 @@ export function DashboardCitasEmpty({ copyBookingUrl, negocioSlug, copied }: Das
       </h3>
       <p className="mt-1.5 text-xs text-text-secondary max-w-sm">
         Cuando tus clientes reserven citas a través de tu portal público,
-        aparecerán listadas aquí en tiempo real.
+        aparecerán listadas aquí.
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
         <Button

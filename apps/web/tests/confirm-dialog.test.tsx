@@ -139,11 +139,22 @@ describe("Sistema de Diálogos de Confirmación de 2 Niveles", () => {
         />
       );
       expect(html).toContain("¿Cancelar esta cita?");
-      expect(html).toContain("Le avisaremos al cliente por WhatsApp que su cita fue cancelada.");
+      expect(html).toContain("La cita quedará cancelada y el horario se liberará en la agenda.");
       expect(html).toContain("Sí, cancelar cita");
       expect(html).toContain("Cancelar");
       expect(html).toContain("bg-[var(--danger-soft)]");
       expect(html).toContain("bg-[var(--danger)]");
+
+      const htmlEN = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={true}
+          type="cancelar_cita"
+          locale="en"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      );
+      expect(htmlEN).toContain("The appointment will be canceled and the time slot will be released on the schedule.");
     });
 
     it("acción 'descartar_cambios': botón 'Seguir editando' (foco inicial) y 'Descartar cambios' (texto --danger, sin fondo)", () => {

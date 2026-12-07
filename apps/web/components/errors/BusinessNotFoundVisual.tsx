@@ -1,18 +1,12 @@
-"use client";
-
 import React from "react";
-import { motion, useReducedMotion } from "motion/react";
 
 /**
- * Animación central para Negocio No Encontrado (REGLA A.6 / A.10).
+ * Visual central para Negocio No Encontrado (REGLA A.6 / A.10).
  * SVG de ticket vacío (240x120px con muescas y borde dashed) con 3 líneas punteadas
  * y texto '¿…?' en Space Mono 48px, color rgba(243, 238, 223, 0.35).
- * Entrada suave con efecto blur.
- * Soporte estricto de prefers-reduced-motion (REGLA A.5).
+ * Entrada suave opt-in por CSS sin dependencias cliente.
  */
 export function BusinessNotFoundVisual() {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
     <div
       className="relative w-[240px] h-[120px] flex items-center justify-center select-none"
@@ -67,22 +61,9 @@ export function BusinessNotFoundVisual() {
       </svg>
 
       {/* Símbolo ¿…? en Space Mono 48px */}
-      <motion.span
-        initial={
-          shouldReduceMotion
-            ? { filter: "blur(0px)", opacity: 1 }
-            : { filter: "blur(8px)", opacity: 0 }
-        }
-        animate={{ filter: "blur(0px)", opacity: 1 }}
-        transition={
-          shouldReduceMotion
-            ? { duration: 0 }
-            : { duration: 0.4, ease: [0.16, 1, 0.3, 1] }
-        }
-        className="relative z-10 font-[family-name:var(--font-space-mono)] text-[48px] font-bold text-[rgba(243,238,223,0.35)] tracking-wider"
-      >
+      <span className="riso-blur-enter relative z-10 font-[family-name:var(--font-space-mono)] text-[48px] font-bold text-[rgba(243,238,223,0.35)] tracking-wider">
         ¿…?
-      </motion.span>
+      </span>
     </div>
   );
 }

@@ -1,95 +1,13 @@
 # Agendur
 
-Plataforma SaaS multiempresa para gestionar citas y publicar portales de reservas de negocios con una o varias sucursales. Centraliza catálogo de servicios, profesionales, horarios, datos del negocio y suscripciones.
+Plataforma SaaS multiempresa para gestionar citas y publicar portales de reservas de negocios con una o varias sucursales. Centraliza catálogo de servicios, profesionales, horarios, datos del negocio, equipo y suscripciones.
 
-El repositorio contiene una aplicación **full-stack con Next.js**, organizada como **monolito modular dentro de un monorepo**. Supabase proporciona autenticación y persistencia; Stripe integra la facturación de suscripciones.
+El repositorio contiene una aplicación **full-stack con Next.js**, organizada como **monolito modular dentro de un monorepo** Turborepo + Bun. Supabase proporciona autenticación, base de datos PostgreSQL y Storage; Stripe integra la facturación de suscripciones y Sentry aporta observabilidad con scrubbing PII.
 
-El esquema vigente, los contratos de horarios/reservas, la matriz de roles y el procedimiento de operación remota están en [Backend y Supabase remoto](docs/BACKEND_SUPABASE.md), documento canónico del backend.
-
-## Mejoras prioritarias del sistema
-
-Auditoría histórica del frontend, backend y proyecto Supabase activo `Citas`. Las tablas de esta sección conservan hallazgos y criterios originales, no una lista de fallos actuales: contrastar los puntos de backend con el documento canónico y los [planes históricos](docs/planes/).
-
-**Estado backend al 1 de octubre de 2026:** 25 migraciones remotas verificadas, 16 tablas `public` con RLS, sin grants de tabla/columna para `anon`; RPC privilegiadas sólo servidor. Horarios semanales, herencia profesional, excepciones, reservas con snapshots/buffer y prueba HTTP concurrente contra PostgreSQL están implementados y verificados. Storage conserva lectura pública intencional de imágenes. Pendientes: protección de contraseñas filtradas en Dashboard y validación integral con Stripe real; ver evidencia y límites en el documento canónico.
-
-Prioridades:
-
-- **P0 — Bloqueo:** riesgo de seguridad, datos o producción que debe resolverse antes del lanzamiento.
-- **P1 — Requerido:** flujo existente roto, engañoso o CRUD incompleto.
-- **P2 — Mejora:** deuda comprobada de calidad, coherencia o mantenimiento.
-
-Cada bloque tiene un único responsable principal. **Tú** coordinas Datos y seguridad; los otros cuatro responsables pueden sustituirse por los nombres del equipo al asignar el trabajo.
-
-### 1. Responsable Datos y seguridad
-
-| ID | Prioridad | Hallazgo y evidencia | Acción | Criterio de aceptación | Dependencias |
-| --- | --- | --- | --- | --- | --- |
-| DS-01 | P0 | El proyecto Supabase activo no registra historial de migraciones y no contiene `stripe_webhook_events` ni los hardenings locales recientes. | Reconciliar el esquema remoto con las migraciones versionadas y establecer una línea base reproducible antes de aplicar nuevos cambios. | Un entorno limpio puede reproducir el esquema; local y remoto muestran las mismas migraciones, tablas, índices y políticas esperadas. | Bloquea BE-01 y BE-02. |
-| DS-02 | P0 | `citas` permite `INSERT` directo a `anon` y `authenticated`, lo que evita validaciones de disponibilidad, consentimiento y rate limiting del endpoint de reservas. | Aplicar la revocación versionada y comprobar que la creación pública sólo sea posible mediante el backend. | Un `INSERT` anónimo por Data API es rechazado, mientras `/api/cliente/reservas` sigue creando citas válidas. | DS-01. |
-| DS-03 | P0 | Varias tablas consumidas mediante las APIs del servidor conservan grants y políticas públicas más amplios que la proyección ofrecida por esos endpoints. | Inventariar los consumidores reales y revocar acceso directo innecesario de `anon` y `authenticated`, manteniendo privilegio mínimo. | Catálogo y disponibilidad públicos funcionan por API; la Data API no expone columnas internas ni permite operaciones fuera del contrato. | DS-01; coordinar con BE-05. |
-| DS-04 | P0 | `public.rls_auto_enable` es `SECURITY DEFINER` ejecutable por roles públicos; `handle_updated_at` no fija `search_path`; la protección de contraseñas filtradas está desactivada. | Mover o retirar la función privilegiada, revocar `EXECUTE`, fijar `search_path` y activar la protección de contraseñas. | Los advisors de Supabase no reportan estas alertas y ninguna función privilegiada queda invocable por `anon` o `authenticated`. | DS-01. |
-| DS-05 | P1 | Advisors detectan políticas que evalúan `auth.uid()` por fila, políticas permisivas superpuestas e índices faltantes en `citas(servicio_id)` y `profesional_servicios(servicio_id)`. | Usar `(select auth.uid())`, consolidar políticas por operación y aplicar los índices versionados; conservar índices de integridad aunque el uso actual sea bajo. | Advisors sin estas advertencias, aislamiento multiempresa comprobado y planes de consulta usando los índices apropiados. | DS-01 y DS-03. |
-| DS-06 | P1 | La interfaz intenta guardar notas internas en una cita, pero el modelo sólo dispone de `notas_cliente`; el formulario de personal captura un cargo que tampoco se persiste. | Preparar migraciones para `citas.notas_internas` y `profesionales.cargo` si el campo permanece en el formulario. | Las notas internas nunca se mezclan con las del cliente ni aparecen en APIs públicas; el cargo sobrevive una recarga. | Resuelto (migración y tipos creados). |
-
-**Aceptación del bloque:** migraciones reproducibles, advisors sin alertas críticas, acceso anónimo directo denegado y endpoints públicos de catálogo y reserva operativos.
-
-### 2. Responsable Backend y pagos
-
-| ID | Prioridad | Hallazgo y evidencia | Acción | Criterio de aceptación | Dependencias |
-| --- | --- | --- | --- | --- | --- |
-| BE-01 | P0 | Un webhook de Stripe verificado falla porque la tabla de idempotencia no existe en el proyecto activo; si falta `STRIPE_WEBHOOK_SECRET`, el handler responde `200` y descarta eventos. | Hacer obligatoria la configuración en producción y devolver error recuperable cuando no pueda verificarse o persistirse un evento. | Producción no arranca o el webhook devuelve estado no exitoso sin secreto; un evento válido se registra y aplica una sola vez. | DS-01. |
-| BE-02 | P0 | El flujo comprueba existencia, aplica el efecto y después inserta el evento; entregas simultáneas pueden ejecutar el efecto dos veces antes de colisionar por la clave primaria. | Reclamar atómicamente el identificador antes del efecto y permitir reintentos seguros cuando el procesamiento falle. | Dos solicitudes concurrentes con el mismo `event.id` producen un solo cambio; un fallo previo a completar puede reintentarse. | DS-01 y BE-01. |
-| BE-03 | P1 | El drawer envía sólo `notas`, pero `PATCH /api/negocio/citas` exige `nuevoEstado` e ignora ese campo, por lo que el guardado falla. | Aceptar estado, `notasInternas` o ambos, exigir al menos un cambio y mantener la autorización por propietario del negocio. | Guardar notas y cambiar estado funcionan juntos o por separado; entradas vacías o citas ajenas son rechazadas. | DS-06; desbloquea FE-02. |
-| BE-04 | P1 | La creación manual elige el primer profesional elegible y conserva fallbacks que pueden terminar en un identificador de negocio o UUID nulo, sin validar disponibilidad final. | Requerir un profesional válido, comprobar servicio, sucursal, horario y solapamiento en el servidor y eliminar fallbacks inválidos. | No puede crearse una cita manual con profesional inexistente, incompatible u ocupado; la respuesta explica el conflicto. | OP-01 y OP-02. |
-| BE-05 | P1 | El rate limiter confía en cabeceras de IP sin una política de proxy explícita; el contador remoto no es atómico y catálogo/disponibilidad carecen de límites. | Definir la cabecera confiable del despliegue, usar una operación atómica compartida y aplicar límites proporcionados a endpoints públicos de lectura. | Una IP no puede falsificar su identidad mediante cabeceras libres; varias instancias comparten el conteo y los endpoints responden `429` de forma consistente. | Coordinar DS-03. |
-| BE-06 | P2 | `getSucursalesByNegocio` no tiene consumidores de producción y el adaptador de WhatsApp sólo simula el envío. | Eliminar exports muertos y documentar WhatsApp como integración no productiva hasta contar con proveedor y credenciales reales. | No quedan exports sin uso ni documentación que afirme entregas reales de WhatsApp. | QA-06. |
-
-### 3. Responsable CRUD operativo
-
-| ID | Prioridad | Hallazgo y evidencia | Acción | Criterio de aceptación | Dependencias |
-| --- | --- | --- | --- | --- | --- |
-| OP-01 | P1 | El alta de personal genera un ID local aleatorio y guarda datos sólo en estado React; desaparecen al recargar y no existe API de profesionales. | Implementar `GET/POST/PATCH /api/negocio/profesionales` y persistir perfil, cargo, servicios asignados y estado `activo`. | Crear, editar y desactivar personal sobrevive una recarga y sólo afecta al negocio autenticado. | Resuelto (API, hooks, UI y persistencia completados). |
-| OP-02 | P1 | La matriz de horarios muestra valores fijos y no administra `horarios_profesional` ni `horarios_sucursal`. | Reutilizar las tablas existentes y añadir edición desde las pantallas actuales, sin crear un segundo modelo de horarios. | Los horarios editados reaparecen tras recargar y modifican correctamente la disponibilidad pública. | OP-01 para horarios personales; coordinar BE-04. |
-| OP-03 | P1 | Sucursales sólo dispone de `GET/POST`; no puede editarse ni desactivarse una existente. | Añadir `PATCH` y archivo lógico mediante `activo`, incluyendo sus horarios cuando corresponda; evitar borrado físico. | Datos, horarios y estado se actualizan de forma persistente; una sucursal inactiva deja de ofrecer reservas sin perder historial. | OP-02. |
-| OP-04 | P1 | Servicios permite crear y alternar `activo`, pero la UI no expone edición de los campos ya soportados por la API. | Completar el formulario de edición y conservar `activo` como mecanismo de archivo lógico. | Nombre, duración, precio, color y estado se actualizan tras recargar; citas históricas mantienen su referencia. | Sin dependencia de esquema. |
-
-**Criterio del bloque:** se reutilizan las páginas, modales y tablas existentes. No se crean rutas, tablas alternativas ni endpoints `DELETE` salvo que una necesidad posterior demuestre que el archivo lógico es insuficiente.
-
-### 4. Responsable Frontend y flujos
-
-| ID | Prioridad | Hallazgo y evidencia | Acción | Criterio de aceptación | Dependencias |
-| --- | --- | --- | --- | --- | --- |
-| FE-01 | P0 | `proxy.ts` protege dashboard, agendas, onboarding y sucursales, pero omite `/personal` y `/configuracion`. | Incorporar ambas rutas al mismo guard de autenticación y conservar el destino tras iniciar sesión cuando aplique. | Una sesión anónima no renderiza ninguna pantalla protegida y es redirigida de forma consistente. | Ninguna. |
-| FE-02 | P1 | El drawer comunica éxito para una operación cuyo contrato backend no admite notas internas. | Conectar el formulario al campo y contrato corregidos, con estado de carga, error visible y revalidación de la cita. | La nota aparece tras recargar sólo en el panel autorizado y nunca en el portal o respuestas públicas. | DS-06 y BE-03. |
-| FE-03 | P1 | La búsqueda, campana y selector global de sucursal del shell mantienen estado local o contenido estático sin afectar consultas reales. | Retirar estos controles hasta que exista un caso de uso respaldado; conservar los filtros locales funcionales de cada pantalla. | No quedan controles interactivos que simulen buscar, notificar o filtrar sin producir un resultado real. | QA-06. |
-| FE-04 | P1 | Configuración afirma que el cliente pagará anticipo con tarjeta, pero la reserva siempre queda `pendiente_pago` y no existe cobro de citas. | Ocultar o deshabilitar el control y retirar la promesa de pago hasta implementar un flujo completo y verificado. | Ninguna pantalla promete cobro de anticipos y activar configuración incompleta no es posible. | Ninguna; el flujo de anticipos queda diferido. |
-| FE-05 | P2 | Los módulos Realtime tienen pruebas pero ningún consumidor de producción. | Retirar módulos y pruebas huérfanas y corregir la documentación para no anunciar tiempo real activo. | El build no contiene inicializadores sin uso y el README describe únicamente el refresco realmente implementado. | QA-06. |
-| FE-06 | P2 | El portal solicita disponibilidad día por día y debe mantener estados accesibles durante cargas y cambios rápidos de fecha. | Reducir solicitudes repetidas reutilizando caché y consultas existentes, sin introducir otra capa de estado; validar carga, vacío y error con teclado y lector de pantalla. | Cambiar de fecha no genera solicitudes duplicadas evitables ni resultados obsoletos; foco y mensajes de estado siguen siendo perceptibles. | Coordinar BE-05. |
-
-### 5. Responsable Calidad, legal y lanzamiento
-
-| ID | Prioridad | Hallazgo y evidencia | Acción | Criterio de aceptación | Dependencias |
-| --- | --- | --- | --- | --- | --- |
-| QA-01 | P1 | Línea base observada: 302 pruebas pasan y 2 de agenda fallan porque sus datos usan una fecha fija distinta de la fecha actual. | Controlar el reloj o derivar las fechas de prueba sin depender del día de ejecución. | La suite completa pasa en cualquier fecha y zona horaria soportada. | Ninguna. |
-| QA-02 | P1 | El lint reporta una actualización de estado dentro de un efecto en `LandingLanguageContext.tsx`. | Derivar el estado inicial sin una actualización inmediata en el efecto y conservar sincronización de idioma. | `bun run lint` termina sin errores y las pruebas de landing siguen pasando. | Ninguna. |
-| QA-03 | P1 | El typecheck independiente no reconoce `bun:test`, reporta `implicit any` en mocks y la versión de Bun declarada no coincide con la ejecutada. | Configurar tipos de pruebas, tipar callbacks y alinear la versión declarada del runtime sin ampliar dependencias. | Existe un comando reproducible de typecheck que termina en verde junto con build, lint y tests. | QA-01 y QA-02. |
-| QA-04 | P1 | Términos y privacidad están marcados como borradores mientras el registro recopila consentimientos versionados. | Completar identidad del operador, contacto, retención, derechos y versiones; someter el texto a validación jurídica humana antes de declararlo vigente. | Registro y documentos muestran versiones coherentes, enlace accesible y un canal operativo para ejercer derechos. | Revisión jurídica externa. |
-| QA-05 | P2 | No existe `.env.example` que enumere la configuración requerida. | Añadir posteriormente un ejemplo con nombres, propósito y obligatoriedad de variables, nunca valores ni secretos. | Una instalación nueva puede identificar la configuración necesaria y el escaneo del repositorio no encuentra credenciales. | Coordinar BE-01 y QA-04. |
-| QA-06 | P2 | El README mezcla capacidades completas con integraciones simuladas o no conectadas y contiene cifras de calidad que pueden quedar obsoletas. | Actualizar el estado después de cada bloque y distinguir `operativo`, `parcial`, `simulado` y `diferido`. | Cada afirmación tiene una ruta, API o prueba que la respalda; no se anuncian Realtime, WhatsApp o anticipos como productivos antes de serlo. | BE-06, FE-03, FE-04 y FE-05. |
-
-**Aceptación técnica global:** build, tests, lint, typecheck y auditoría de dependencias en verde; ningún secreto versionado. Los textos legales requieren aprobación profesional y no se consideran validados únicamente por una prueba automatizada.
-
-### Interfaces y orden de ejecución originales (histórico)
-
-- Campos propuestos: `citas.notas_internas` y `profesionales.cargo`.
-- Contratos a completar: `PATCH /api/negocio/citas`, `GET/POST/PATCH /api/negocio/profesionales` y `PATCH /api/negocio/sucursales`.
-- Se reutilizan `horarios_profesional`, `horarios_sucursal` y `profesional_servicios`; el archivo lógico se mantiene mediante `activo`.
-- Dependencias críticas: `DS-01 → BE-01/BE-02`, `DS-06 → BE-03 → FE-02` y `OP-01/OP-02 → BE-04`.
-- Orden recomendado: cerrar P0 de datos y seguridad, estabilizar backend, completar CRUDs, conectar o retirar UI incompleta y finalizar con el gate de calidad y lanzamiento.
+El esquema vigente, los contratos de horarios/reservas, la matriz de roles y el procedimiento de operación remota están en [Backend y Supabase remoto](docs/BACKEND_SUPABASE.md), documento canónico del backend, complementado por el [Inventario integral del backend](docs/INVENTARIO_BACKEND.md).
 
 ## Contenido
 
-- [Mejoras prioritarias del sistema](#mejoras-prioritarias-del-sistema)
 - [Funcionalidades y estado actual](#funcionalidades-y-estado-actual)
 - [Tecnologías y frameworks](#tecnologías-y-frameworks)
 - [Arquitectura](#arquitectura)
@@ -110,410 +28,360 @@ Cada bloque tiene un único responsable principal. **Tú** coordinas Datos y seg
 
 | Área | Implementación presente |
 | --- | --- |
-| Registro e identidad | Registro con datos del administrador y del negocio, contraseña confirmada, consentimientos versionados y verificación Turnstile. Crea perfil, negocio y prueba de suscripción de 14 días. |
-| Sesión | Login, logout, consulta del usuario e intercambio del código de confirmación de correo mediante Supabase Auth. |
-| Onboarding | Formulario conectado para actualizar perfil, configurar país y zona horaria del negocio y crear la primera sucursal. El registro inicial no crea una sucursal automáticamente. |
-| Portal público | `/reserva/[negocioSlug]` consume catálogo, disponibilidad y creación de reservas mediante hooks de TanStack Query. Incluye calendario propio, skeletons de carga, confeti de confirmación y descarga del evento en `.ics`. |
-| Disponibilidad | Intersecta horarios semanales/excepciones de sucursal y profesional; incluye duración, buffer y ocupación activa. |
-| Reservas | Valida selección, contacto y consentimientos; persiste la cita y maneja conflictos de horario con respuesta `409`. |
-| Dashboard | Consulta usuario, citas y suscripción; calcula indicadores y gráficas a partir de las citas recibidas. |
-| Agendas | Página conectada a `/api/negocio/citas` con vistas de cronograma y semanal, navegación por fecha, filtros por sucursal y estado, panel de detalle de cita y alta manual de citas. |
-| Servicios y sucursales | Página conectada con pestañas de sucursales y servicios, alta mediante modal y activación/pausa de servicios contra la API. |
-| Personal | Página conectada que gestiona profesionales mediante `/api/negocio/profesionales` con filtros por sucursal y búsqueda. Soporta alta, edición y activación/desactivación de colaboradores persistidos en la base de datos. |
-| Horarios backend | GET/PUT semanales de sucursal y profesional; excepciones por fecha. Nuevos profesionales heredan el horario laborable guardado de su sede, sin fallback de alta 09:00–18:00. |
-| Configuración | Página conectada con pestañas de perfil del negocio, políticas de reserva y suscripción, incluida la apertura del Customer Portal de Stripe. |
-| Suscripciones | Adaptadores Stripe y manual; consulta de uso y límites, Checkout, Customer Portal y procesamiento de webhooks. |
-| Errores | Páginas dedicadas de 404, 403, error de servidor y negocio no encontrado, con componentes visuales y fondos propios. |
-| Realtime | Módulos de cambios de citas y presencia preparados, sin integración actual en las pantallas. |
-| WhatsApp | Servicio simulado que escribe en consola; no envía mensajes mediante un proveedor real. |
-| Pagos y reportes del panel | Entradas de navegación presentes pero deshabilitadas, marcadas como «Pronto». |
+| Landing y legales | Portada pública (`/`) con capacidades verificables, página `/beneficios` y documentos legales en `/legal/terminos` y `/legal/privacidad`. |
+| Registro e identidad | Registro con datos del administrador y del negocio, contraseña mínima de 12 caracteres confirmada, consentimientos versionados y verificación Cloudflare Turnstile. Crea perfil, negocio y prueba de suscripción de 14 días. |
+| Sesión y multinegocio | Login, logout, consulta del usuario (`/api/auth/me`), cambio de negocio activo (`/api/auth/business`), intercambio PKCE (`/api/auth/callback`) y baja de cuenta de propietario (`/api/auth/account`). |
+| Onboarding | Flujo guiado para actualizar perfil, configurar país/zona horaria del negocio y registrar la primera sucursal con horario base. |
+| Portal público | `/reserva/[negocioSlug]` consume catálogo, disponibilidad y creación de reservas mediante TanStack Query, con calendario propio, skeletons, confeti de confirmación y descarga `.ics`. |
+| Disponibilidad | Intersecta horarios semanales y excepciones de sucursal y profesional; aplica duración, buffer del servicio y ocupación activa. |
+| Reservas | Valida selección, contacto y consentimientos; persiste la cita transaccionalmente en DB y traduce conflictos de horario a HTTP `409` (`SLOT_UNAVAILABLE`). |
+| Dashboard | Consulta usuario, citas y suscripción; filtra por la sucursal seleccionada en el shell, calcula KPIs y gráficas, y ofrece copia del enlace público y acceso al flujo real de suscripción. |
+| Agendas | Cronograma, vista semanal y mensual conectados a `/api/negocio/citas`, filtro global de sucursal y estado, accesibilidad por teclado, panel de detalle con notas internas (`notas_internas`) y alta manual autenticada (`POST /api/negocio/citas`) con selector de profesional y disponibilidad real. |
+| Servicios y sucursales | Pestañas de sucursales y servicios con alta, edición (`PATCH /api/negocio/sucursales`, `ModalNuevoServicio` con `servicioToEdit`), activación/pausa y edición de horarios semanales de sucursal. |
+| Personal y horarios | Directorio, alta, edición, baja lógica y roles de profesionales y colaboradores (`/api/negocio/profesionales`, `/api/negocio/personal`), edición semanal de horarios de sede y profesional (`onEditHorario`) y excepciones por fecha (`/api/negocio/horarios-especiales`). |
+| Configuración y uploads | Perfil del negocio con subida segura de logotipo/avatares (`POST /api/negocio/upload`), selector de planes y suscripción (`ConfiguracionPlanesSelector`), Customer Portal de Stripe y eliminación de cuenta. El cobro de anticipos en línea aparece marcado como «Próximamente». |
+| Suscripciones | Adaptadores Stripe y manual (`Starter`, `Pro`, `Business`), consulta de uso/límites, Checkout, Customer Portal y procesamiento de webhooks con verificación criptográfica e idempotencia atómica. |
+| Errores y tema | Páginas dedicadas `404`, `403`, error de servidor y negocio no encontrado; modo claro/oscuro con script anti-FOUC y `ThemeProvider` tolerante a bloqueos de `localStorage`. |
+| Pagos y reportes del panel | Rutas `/pagos` y `/reportes` protegidas en `proxy.ts` con vistas previas simuladas y entradas de navegación deshabilitadas marcadas como «Pronto» (fuera de alcance funcional MVP). |
+| WhatsApp y Realtime | `lib/backend/notificaciones/whatsapp-service.ts` opera sin proveedor activo en el MVP; módulos de `lib/realtime/` preparados sin integración live ni publicación SQL habilitada. |
 
 ## Tecnologías y frameworks
 
-Versiones declaradas en los manifiestos del proyecto; `bun.lock` conserva la resolución de dependencias. Los rangos con `^` no representan versiones fijadas exactamente.
+Versiones declaradas en los manifiestos del proyecto (`package.json`, `apps/web/package.json`); `bun.lock` conserva la resolución de dependencias.
 
 | Categoría | Tecnología | Uso |
 | --- | --- | --- |
-| Runtime y paquetes | Bun `1.3.14` | Instalación, workspaces, scripts y pruebas. |
-| Monorepo | Turborepo `^2.7.5` | Orquestación de tareas de `apps/web`. |
-| Framework full-stack | Next.js `16.3.4` | App Router, layouts, páginas, Route Handlers y proxy de sesión. |
+| Runtime y paquetes | Bun `1.4.2` | Instalación, workspaces, scripts, typecheck y pruebas. |
+| Monorepo | Turborepo `^2.11.11` | Orquestación de tareas sobre `apps/web`. |
+| Framework full-stack | Next.js `16.3.4` | App Router, layouts, páginas, Route Handlers y convención `proxy.ts`. |
 | Interfaz | React / React DOM `19.2.8` | Componentes, hooks y composición de UI. |
 | Lenguaje | TypeScript `^5` | Tipado estricto y alias `@/*` dentro de la aplicación. |
-| Estilos | Tailwind CSS `^4`, PostCSS | Utilidades CSS, tokens globales y animaciones de skeleton. |
+| Estilos | Tailwind CSS `^4`, PostCSS | Utilidades CSS, tokens semánticos en `globals.css` y animaciones nativas. |
 | Estado remoto | TanStack React Query `^5.102.8` | Consultas, mutaciones, caché e invalidación. |
-| Backend gestionado | Supabase JS `^2.116.0`, SSR `^0.12.6` | PostgreSQL, Auth, cookies, Storage y módulos Realtime. |
-| Pagos | Stripe SDK `^22.6.1` | Suscripciones del negocio y webhooks. |
-| Observabilidad | Sentry para Next.js `^10.73.0` | Configuración de captura de errores en cliente, servidor y Edge. |
-| UI y animaciones | Base UI, Preline, Motion, Lucide, Sileo, Recharts | Primitivas, interacciones, animación, iconos, notificaciones y gráficas. |
-| Utilidades visuales | Blobatar, canvas-confetti, class-variance-authority, tw-animate-css | Avatares, efectos y variantes de estilos. |
-| Herramientas de UI | shadcn | Dependencia declarada para herramientas de componentes. |
-| Calidad | ESLint `^9`, Bun Test, Playwright `^1.63.0` | Análisis estático, pruebas y escenario de navegador con API interceptada. |
-| Protección antiabuso | Cloudflare Turnstile; Upstash Redis opcional | Verificación del registro y almacenamiento distribuido del rate limit. |
+| Backend gestionado | Supabase JS `^2.116.0`, SSR `^0.12.6` | PostgreSQL, Auth, cookies SSR, Storage y utilidades Realtime. |
+| Pagos | Stripe SDK `^22.6.1` | Suscripciones del negocio, Customer Portal y webhooks firmados. |
+| Observabilidad | Sentry para Next.js `^10.73.0` | Captura de errores en cliente, servidor y Edge con scrubbing PII. |
+| UI y animaciones | `@base-ui/react`, `motion`, `lucide-react`, `sileo`, `recharts` | Primitivas accesibles, transiciones, iconos, notificaciones y gráficas. |
+| Utilidades visuales | `@blobatar/react`, `blobatar`, `canvas-confetti`, `class-variance-authority`, `cn`, `tw-animate-css` | Avatares, efectos y variantes de estilos. |
+| Herramientas de UI | `shadcn` (`^4.21.0` en `devDependencies`) | CLI de componentes declarada exclusivamente en desarrollo. |
+| Calidad | ESLint `^9` (`eslint --max-warnings=0`), Bun Test, Playwright `^1.63.0` | Análisis estático estricto, pruebas unitarias/integración y E2E en navegador. |
+| Protección antiabuso | Cloudflare Turnstile; Upstash Redis opcional | Verificación anti-spam y rate limiting distribuido con script Lua atómico. |
 
 ## Arquitectura
 
-La aplicación web, su API interna y los servicios de dominio se construyen como una única unidad desplegable: `apps/web`. La separación por módulos permite organizar responsabilidades sin introducir servicios independientes.
+La aplicación web, su API interna y los servicios de dominio se construyen como una única unidad desplegable: `apps/web`.
 
 ```mermaid
 flowchart TD
   UI["Páginas y componentes React"] --> Q["Hooks y TanStack Query"]
   Q --> HTTP["apiFetch y Route Handlers"]
   UI --> HTTP
-  HTTP --> DOMAIN["Servicios de reservas y sucursales"]
-  HTTP --> PAY["Adaptadores de suscripción"]
-  HTTP --> SEC["Autenticación y antiabuso"]
+  HTTP --> DOMAIN["Servicios de dominio (lib/backend/)"]
+  HTTP --> PAY["Adaptadores de suscripción (lib/payments/)"]
+  HTTP --> SEC["Origen/CSRF, Rate Limit y Turnstile"]
   DOMAIN --> SB["Supabase: Auth, PostgreSQL y Storage"]
   PAY --> SB
   PAY --> STRIPE["Stripe"]
-  SEC --> SB
-  SEC --> CF["Turnstile y Redis opcional"]
+  SEC --> CF["Turnstile y Upstash Redis opcional"]
 ```
 
 | Capa | Ubicación | Responsabilidad |
 | --- | --- | --- |
-| Presentación | `apps/web/app/`, `apps/web/components/` | Páginas, layouts, formularios, modales, estados de error y componentes compartidos. |
-| Estado remoto | `apps/web/lib/hooks/`, `apps/web/lib/query/` | Acceso HTTP, claves de caché, consultas y mutaciones. |
-| API / BFF | `apps/web/app/api/` | Expone contratos HTTP para la interfaz y los visitantes; valida peticiones y sesiones. |
-| Dominio | `apps/web/lib/backend/` | Reglas de disponibilidad, creación de citas y sucursales. |
-| Facturación | `apps/web/lib/payments/` | Planes, límites, vigencia y adaptadores de pago. |
-| Seguridad | `apps/web/lib/security/`, `apps/web/proxy.ts` | Rate limit, Turnstile y renovación/protección de sesión. |
-| Persistencia | `apps/web/lib/supabase/`, `supabase/` | Clientes por contexto, esquema relacional, políticas y migraciones. |
-| Eventos | `apps/web/lib/realtime/` | Suscripciones a cambios y presencia. |
+| Presentación | `apps/web/app/`, `apps/web/components/` | Páginas, layouts, formularios, modales, estados de error y UI por dominio. |
+| Estado remoto | `apps/web/lib/hooks/`, `apps/web/lib/query/` | Acceso HTTP (`apiFetch`), claves de caché, consultas y mutaciones. |
+| API / BFF | `apps/web/app/api/` | Contratos HTTP delgados; valida peticiones, sesión, capacidades y origen. |
+| Dominio | `apps/web/lib/backend/` | Reglas de negocio por dominio (`auth`, `configuracion`, `notificaciones`, `personal`, `profesionales`, `reservas`, `servicios`, `sucursales`). |
+| Facturación | `apps/web/lib/payments/` | Planes, límites, vigencia, guardas y adaptadores Stripe/manual. |
+| Seguridad | `apps/web/lib/security/`, `apps/web/proxy.ts` | Validación de origen tras proxy, rate limit Lua en Redis, Turnstile y proxy de sesión. |
+| Persistencia | `apps/web/lib/supabase/`, `supabase/` | Clientes separados (`client.ts`, `server.ts`, `admin.ts`), esquema SQL, RLS y 26 migraciones. |
+| Eventos | `apps/web/lib/realtime/` | Canales preparados para cambios y presencia (sin consumidor productivo en MVP). |
 
-**Multiempresa:** `negocios` representa al tenant y lo vincula con un propietario mediante `owner_id`. Las consultas privadas comprueban la pertenencia del negocio y el esquema incorpora RLS. El cliente administrativo utiliza `service_role`, por lo que los flujos que lo emplean deben aplicar sus controles de autorización en el servidor.
-
-La separación por capas es práctica: algunos Route Handlers consultan Supabase directamente. No hay una capa Repository independiente ni una separación estricta de Clean Architecture.
+**Multiempresa:** `negocios` representa al tenant y se vincula a un propietario mediante `owner_id` (y membresías de equipo en `colaboradores` / `profesionales`). Toda ruta privada verifica sesión, capacidad (`requireNegocioAccess`) y pertenencia del recurso en servidor; todas las tablas aplican RLS y las consultas con `service_role` filtran explícitamente por `negocio_id` / alcance autorizado.
 
 ## Patrones de diseño
 
-Los siguientes patrones se identifican en implementaciones concretas del repositorio:
-
 | Patrón | Evidencia | Aplicación |
 | --- | --- | --- |
-| **Adapter** | [`PaymentGatewayAdapter`](apps/web/lib/payments/types.ts), [`StripeGatewayAdapter`](apps/web/lib/payments/stripe-adapter.ts), [`ManualGatewayAdapter`](apps/web/lib/payments/manual-adapter.ts) | Define un contrato común para integrar Stripe y pagos manuales. Las capacidades de portal y webhook son opcionales. |
-| **Factory simple** | [`getPaymentAdapter()`](apps/web/lib/payments/index.ts) | Selecciona el adaptador según la pasarela: Stripe, manual, transferencia o efectivo. |
-| **Strategy** | `getPaymentAdapter()` y el contrato de pagos | Permite variar el comportamiento de Checkout según el medio elegido, manteniendo una interfaz común para el consumidor. |
-| **Singleton por contexto** | [`getAdminClient()`](apps/web/lib/supabase/admin.ts), [`getQueryClient()`](apps/web/lib/query/client.ts) | Reutiliza el cliente administrativo por proceso y el QueryClient en el navegador. En servidor se crea un QueryClient nuevo para evitar compartir caché entre solicitudes. |
-| **Proxy con inicialización diferida** | `adminClient` en [`admin.ts`](apps/web/lib/supabase/admin.ts) | Un `Proxy` de JavaScript crea el cliente privilegiado al primer acceso y enlaza sus métodos a la instancia real. Es distinto del proxy HTTP de Next.js. |
-| **Observer / publicación-suscripción** | [`citas-channel.ts`](apps/web/lib/realtime/citas-channel.ts), [`layout del negocio`](apps/web/app/(negocio)/layout.tsx) | El canal escucha cambios y puede invalidar consultas; el estado del sidebar notifica a sus suscriptores mediante `useSyncExternalStore`. |
-| **Provider y composición** | [`QueryProvider`](apps/web/components/providers/QueryProvider.tsx), [`ThemeProvider`](apps/web/components/theme/ThemeProvider.tsx) | Comparte dependencias y estado transversal con el árbol de componentes. |
-| **Service Layer** | [`reservas/crear-reserva.ts`](apps/web/lib/backend/reservas/crear-reserva.ts), [`reservas/disponibilidad.ts`](apps/web/lib/backend/reservas/disponibilidad.ts), [`sucursales/servicio.ts`](apps/web/lib/backend/sucursales/servicio.ts), [mapa por dominio](docs/BACKEND_SUPABASE.md#mapa-para-localizar-responsabilidades) | Agrupa operaciones de reservas, profesionales, personal y catálogo; las rutas conservan autorización y contrato HTTP. |
-| **Fachada HTTP y errores tipados** | [`apiFetch`](apps/web/lib/query/api-client.ts), [`api-error.ts`](apps/web/lib/utils/api-error.ts) | Simplifica el consumo de respuestas y concentra tratamiento de errores; algunos endpoints mantienen respuestas específicas. |
-| **Guarda de autorización compartida** | `getAuthenticatedNegocio()` en [`servicios/route.ts`](apps/web/app/api/negocio/servicios/route.ts) | Reutiliza `requireNegocioAccess` con `services:read`/`services:write`; conserva negocio/scope y los errores de acceso existentes. |
-
-También se usan **guardas de negocio**, como `assertActiveSubscription()`, y **hooks personalizados** para separar consultas de la representación visual. La creación del registro incluye compensación ante fallos de aprovisionamiento mediante eliminación del usuario recién creado; no constituye una transacción única entre Auth y todas las escrituras.
+| **Adapter** | [`PaymentGatewayAdapter`](apps/web/lib/payments/types.ts), [`StripeGatewayAdapter`](apps/web/lib/payments/stripe-adapter.ts), [`ManualGatewayAdapter`](apps/web/lib/payments/manual-adapter.ts) | Contrato común para Stripe y pagos manuales (transferencia/efectivo). |
+| **Factory simple y Strategy** | [`getPaymentAdapter()`](apps/web/lib/payments/index.ts) | Selecciona la pasarela y estrategia de Checkout manteniendo una interfaz uniforme. |
+| **Singleton por contexto** | [`getAdminClient()`](apps/web/lib/supabase/admin.ts), [`getQueryClient()`](apps/web/lib/query/client.ts) | Reutiliza el cliente administrativo en servidor y el `QueryClient` en navegador (aislado por request en SSR). |
+| **Proxy con inicialización diferida** | `adminClient` en [`admin.ts`](apps/web/lib/supabase/admin.ts) | Crea el cliente `service_role` bajo demanda en servidor y bloquea ejecución accidental en navegador. |
+| **Observer / publicación-suscripción** | [`citas-channel.ts`](apps/web/lib/realtime/citas-channel.ts), [`layout del negocio`](apps/web/app/%28negocio%29/layout.tsx) | Suscripción de eventos de sucursal (`agendur:branch-change`) y estado del sidebar con `useSyncExternalStore`. |
+| **Provider y composición** | [`QueryProvider`](apps/web/components/providers/QueryProvider.tsx), [`ThemeProvider`](apps/web/components/theme/ThemeProvider.tsx) | Estado transversal de caché y tema accesible en el árbol de componentes. |
+| **Service Layer por dominio** | [`crear-reserva.ts`](apps/web/lib/backend/reservas/crear-reserva.ts), [`disponibilidad.ts`](apps/web/lib/backend/reservas/disponibilidad.ts), [`citas-negocio.ts`](apps/web/lib/backend/reservas/citas-negocio.ts), [`servicio.ts`](apps/web/lib/backend/sucursales/servicio.ts) | Concentra reglas de negocio en `lib/backend/` dejando delgados los Route Handlers. |
+| **Fachada HTTP y errores tipados** | [`apiFetch`](apps/web/lib/query/api-client.ts), [`api-error.ts`](apps/web/lib/utils/api-error.ts) | Centraliza envelopes JSON, validación UUID (`22P02` → `400`), enmascaramiento 5xx y captura Sentry. |
+| **Guarda de autorización compartida** | `getAuthenticatedNegocio()` en [`servicios/route.ts`](apps/web/app/api/negocio/servicios/route.ts) | Reutiliza `requireNegocioAccess` por capacidad y alcance multisede. |
 
 ## Estructura del proyecto
 
 | Ruta | Contenido |
 | --- | --- |
-| `apps/web/app/(landing)/` | Landing y borradores de términos y privacidad. |
-| `apps/web/app/(auth)/` | Login y registro. |
-| `apps/web/app/(negocio)/` | Dashboard, onboarding, agendas, sucursales, personal y configuración, cada una con su `loading.tsx`. |
-| `apps/web/app/(cliente)/` | Portal público de reservas por slug, con `loading.tsx` y `not-found.tsx` propios. |
-| `apps/web/app/api/` | Endpoints de autenticación, negocio, cliente y webhooks. |
+| `apps/web/app/(landing)/` | Landing pública (`/`) y páginas legales (`/legal/terminos`, `/legal/privacidad`). |
+| `apps/web/app/(beneficios)/` | Página pública `/beneficios` con su layout dedicado. |
+| `apps/web/app/(auth)/` | Páginas `/login` y `/register`. |
+| `apps/web/app/(negocio)/` | Panel privado: `/dashboard`, `/onboarding`, `/agendas`, `/sucursales`, `/personal`, `/configuracion`, `/pagos` («Pronto») y `/reportes` («Pronto»), con `loading.tsx` por vista. |
+| `apps/web/app/(cliente)/` | Portal público de reservas `/reserva/[negocioSlug]`, con `loading.tsx` y `not-found.tsx`. |
+| `apps/web/app/api/` | Route Handlers de `auth`, `cliente`, `negocio` y `webhooks`. |
 | `apps/web/app/403/`, `not-found.tsx`, `error.tsx`, `global-error.tsx` | Páginas y límites de error de la aplicación. |
-| `apps/web/components/` | Componentes por área: `negocio`, `cliente`, `landing`, `auth`, `errors`, `ui`, `providers`, `theme` y `security`. |
-| `apps/web/lib/` | Dominio, pagos, Supabase, hooks, consultas, tipos y utilidades. |
-| `apps/web/lib/backend/` | Reservas; profesionales, personal, servicios, sucursales y configuración por responsabilidad. [Mapa vigente B/C](docs/BACKEND_SUPABASE.md#mapa-para-localizar-responsabilidades). |
-| `apps/web/tests/` | Pruebas controladas con Bun. |
-| `apps/web/e2e/` | Escenario Playwright. |
-| `apps/web/proxy.ts` | Renovación de sesión y redirecciones de acceso. |
-| `supabase/migrations/00000000000000_remote_baseline.sql` | Baseline verificado del proyecto remoto; no se reaplica sobre la base actual. |
-| `supabase/migrations/` | Baseline y cambios nuevos aplicados directamente al remoto. |
-| `docs/` | Planes de trabajo y especificaciones de diseño en `docs/diseño/`. |
-| `tasks/` | Notas de planificación y pendientes de la iteración en curso. |
-| `.github/workflows/ci.yml` | Pipeline de verificación. |
-| `package.json`, `turbo.json`, `bun.lock` | Workspaces, tareas y resolución de dependencias. |
+| `apps/web/components/` | Componentes por dominio (`auth`, `beneficios`, `cliente`, `errors`, `landing`, `negocio/<subdominio>`, `providers`, `security`, `theme`, `ui`). |
+| `apps/web/lib/` | Dominios `backend/`, `payments/`, `security/`, `supabase/`, `auth/`, `hooks/`, `query/`, `schedules/`, `types/`, `utils/`. |
+| `apps/web/tests/` | Suite de pruebas unitarias y de integración controlada con Bun Test. |
+| `apps/web/e2e/` | Escenarios Playwright (`booking.pw.ts`, `booking-branches.pw.ts`). |
+| `apps/web/proxy.ts` | Convención Proxy de Next.js 16: refresca sesión SSR y protege las 8 rutas del panel. |
+| `supabase/migrations/` | 26 migraciones SQL versionadas (`00000000000000_remote_baseline.sql` hasta `20261120120000_wave4_urgent_security_and_schedules.sql`). |
+| `supabase/tests/` | Matriz de verificación SQL (`wave3_role_matrix_rollback.sql`). |
+| `docs/` | Documento canónico (`BACKEND_SUPABASE.md`), inventario (`INVENTARIO_BACKEND.md`), reglas (`reglas/`), diseño (`diseño/Design-system.md`) y guías (`planes/`). |
+| `auditoria/` | Auditoría consolidada, planes de remediación (`PLAN_A`, `PLAN_B`, `PLAN_C`) y actas de ejecución. |
+| `AGENTS.md`, `CLAUDE.md`, `SECURITY.MD`, `.env.example` | Gobernanza del monorepo, política de seguridad y plantilla de variables de entorno. |
+| `.github/workflows/ci.yml` | Pipeline CI (SCA, typecheck, lint, test, build). |
+| `package.json`, `turbo.json`, `bun.lock` | Workspaces, tareas Turborepo y resolución de dependencias. |
 
-Los grupos de rutas entre paréntesis organizan el código y no forman parte de la URL.
+Los grupos de rutas entre paréntesis organizan el código en App Router y no forman parte de la URL pública.
 
 ## Modelo de datos
 
-El remoto tiene **16 tablas de aplicación** en `public`, todas con RLS. Relaciones, snapshots y restricciones vigentes en [Modelo vigente](docs/BACKEND_SUPABASE.md#modelo-vigente).
+La base de datos PostgreSQL cuenta con **16 tablas de aplicación** en `public`, todas con RLS habilitado y 26 migraciones versionadas en `supabase/migrations/`. Detalle completo de relaciones, triggers y restricciones en [Modelo vigente](docs/BACKEND_SUPABASE.md#modelo-vigente).
 
 | Tabla | Función y relaciones principales |
 | --- | --- |
-| `negocios` | Tenant, propietario, marca, país, zona horaria y configuración de reservas. |
+| `negocios` | Tenant, propietario (`owner_id` nullable con anonimización al darse de baja), marca, país, zona horaria y configuración de reservas. |
 | `perfiles_usuario` | Nombres, apellidos, teléfono y locale asociados a `auth.users`. |
 | `consentimientos_usuario` | Documento, versión y aceptación asociados al usuario. |
-| `sucursales` | Ubicaciones pertenecientes a un negocio. |
-| `servicios` | Catálogo del negocio con precio y duración. |
-| `profesionales` | Personal asociado a sucursales. |
+| `sucursales` | Sedes del negocio con validación de suscripción/cuota vía trigger. |
+| `servicios` | Catálogo del negocio con precio, duración y `buffer_minutos`. |
+| `profesionales` | Especialistas asociados a sucursales con herencia de horario y trigger de cuota. |
 | `profesional_servicios` | Relación muchos a muchos entre profesionales y servicios. |
 | `colaboradores` | Membresías de gerente/recepción por negocio y sede. |
-| `horarios_sucursal` | Horarios semanales de apertura. |
-| `horarios_profesional` | Horarios semanales del profesional. |
+| `horarios_sucursal` | Horarios semanales de apertura de cada sucursal. |
+| `horarios_profesional` | Horarios semanales de cada profesional. |
 | `excepciones_horario_sucursal`, `excepciones_horario_profesional` | Bloques especiales o cierre por fecha. |
 | `clientes` | Contacto normalizado y único por negocio. |
-| `citas` | Reserva vinculada a cliente, claves de tenant consistentes, snapshots, buffer, estado y consentimientos. |
+| `citas` | Reserva vinculada a cliente, claves de tenant consistentes, snapshots, `hora_fin_buffer`, notas internas y consentimientos. |
 | `suscripciones` | Plan, pasarela, periodo, estado y límites del negocio. |
-| `stripe_webhook_events` | Ledger de eventos del webhook, sólo servidor. |
+| `stripe_webhook_events` | Ledger de idempotencia del webhook de Stripe, exclusivo de servidor. |
 
-La vista `profesionales_publicos` expone campos del catálogo sin email ni teléfono y utiliza `security_invoker`. El snapshot también define los buckets públicos `logos-negocios` y `avatars-profesionales`, junto con políticas de Storage.
+La vista `profesionales_publicos` expone el catálogo sin email ni teléfono utilizando `security_invoker = true`. Los buckets públicos `logos-negocios` y `avatars-profesionales` restringen archivos a `5 MiB` y tipos MIME `image/png`, `image/jpeg`, `image/webp` (`20261120120000`).
 
-Las citas pueden estar en `pendiente_pago`, `confirmada`, `completada`, `cancelada` o `no_asistio`. `citas_profesional_buffer_excl` usa GiST y `btree_gist` para impedir ocupación solapada del mismo profesional en `pendiente_pago` o `confirmada`. El intervalo semiabierto termina en `hora_fin_buffer`, no al terminar sólo el servicio.
+Las citas manejan los estados `pendiente_pago`, `confirmada`, `completada`, `cancelada` y `no_asistio`. La restricción GiST `citas_profesional_buffer_excl` impide ocupación solapada del mismo profesional en citas activas contemplando `hora_fin_buffer`.
 
 ## Flujo de reservas
 
-1. El visitante abre `/reserva/[negocioSlug]`; `useCatalogo` obtiene negocio, sucursales, servicios y profesionales. Si el slug no existe se muestra la pantalla de negocio no encontrado.
-2. Selecciona sucursal, servicio, profesional y fecha en el calendario; `useDisponibilidad` consulta los horarios.
-3. Introduce su contacto y acepta privacidad y, cuando corresponde, la política de cancelación.
-4. `useCrearReserva` envía el formulario. El servidor comprueba selección, configuración, suscripción y disponibilidad antes de insertar.
-5. La base impide solapamientos concurrentes. El error PostgreSQL `23P01` se traduce a HTTP `409` con código `SLOT_UNAVAILABLE`.
-6. Ante conflicto, la interfaz limpia el horario elegido y vuelve a consultar disponibilidad. Tras éxito muestra la confirmación con confeti, permite descargar el evento `.ics` e invalida la caché correspondiente.
-
-La consulta de disponibilidad tiene `staleTime` de 30 segundos y se actualiza al recuperar el foco. La mutación de reserva no reintenta automáticamente. Las utilidades de fechas contemplan la zona horaria del negocio o sucursal. El confeti respeta `prefers-reduced-motion`.
-
-**Estado inicial actual:** el servicio inserta la cita como `pendiente_pago` y con anticipo pagado en cero. Esto no significa que el cobro del anticipo esté implementado.
+1. El visitante abre `/reserva/[negocioSlug]`; `useCatalogo` obtiene negocio, sucursales, servicios y profesionales activos.
+2. Selecciona sucursal, servicio, profesional (o cualquier profesional disponible) y fecha; `useDisponibilidad` consulta los horarios libres reales.
+3. Introduce sus datos de contacto y acepta el aviso de privacidad y, cuando aplica, la política de cancelación.
+4. `useCrearReserva` envía la solicitud a `POST /api/cliente/reservas`. El servidor valida IDs, reglas, suscripción vigente y disponibilidad antes de ejecutar `create_booking_transactional`.
+5. Ante concurrencia, PostgreSQL `23P01` se traduce a HTTP `409` (`SLOT_UNAVAILABLE`); la UI limpia el horario elegido y recarga disponibilidad. Al confirmar, muestra confirmación, permite descargar `.ics` e invalida cachés.
 
 ## Panel del negocio
 
-| Página | Datos que consume | Acciones disponibles |
+| Página | Datos principales | Acciones disponibles |
 | --- | --- | --- |
-| `/dashboard` | `useAuthMe`, `useCitasNegocio`, `useSuscripcion` | Indicadores, gráficas de citas por día e ingresos por mes, copia del enlace público. |
-| `/agendas` | `useCitasNegocio` con filtros, `useSucursales`, `useServicios`, `useCatalogo` | Vistas de cronograma y semanal, navegación por fecha, filtros por sucursal y estado, detalle de cita en panel lateral, cambio de estado y alta de cita manual. |
-| `/sucursales` | `useSucursales`, `useServicios`, `useUpdateServicio` | Pestañas de sucursales y servicios, alta por modal y activación o pausa de servicios. |
-| `/personal` | `useProfesionales`, `useSucursales`, `useServicios`, `useCitasNegocio` | Listado de profesionales con filtro por sucursal y búsqueda por nombre, cargo o servicio. El alta, edición y desactivación persisten en Supabase. |
-| `/configuracion` | `useConfiguracion`, `useUpdateConfiguracion`, `useSuscripcion`, `useAuthMe` | Perfil del negocio, políticas de reserva y gestión de la suscripción con acceso al Customer Portal. |
-
-El alta manual de citas reutiliza `useCrearReserva` y selecciona automáticamente el primer profesional elegible de la sucursal y servicio; todavía no permite escoger el profesional desde el formulario.
+| `/dashboard` | `useAuthMe`, `useCitasNegocio`, `useSuscripcion`, `useSelectedBranchId` | Indicadores filtrados por sede global, gráficas diarias/mensuales, copia del enlace público y acceso al flujo de suscripción. |
+| `/agendas` | `useCitasNegocio`, `useSucursales`, `useServicios`, `useCatalogo`, `useAgendaUi` | Cronograma, semana y mes accesibles por teclado, filtro global de sede, panel de detalle con estado y `notas_internas`, y alta manual autenticada (`POST /api/negocio/citas`). |
+| `/sucursales` | `useSucursales`, `useServicios`, `useSucursalesMutations` | Gestión de sucursales (crear, editar, horario semanal, pausar/eliminar) y catálogo de servicios (`ModalNuevoServicio` con `servicioToEdit`, pausa/activación y borrado). |
+| `/personal` | `useProfesionales`, `useSucursales`, `useServicios`, `usePersonalActions` | Directorio por sucursal/búsqueda, alta/edición/desactivación de profesionales, edición directa de horarios semanales (`onEditHorario`), excepciones por fecha y roles (`PersonalRolesModal`). |
+| `/configuracion` | `useConfiguracion`, `useSuscripcion`, `useAuthMe` | Datos del negocio, subida de logotipo (`POST /api/negocio/upload`), políticas de reserva, selector de planes y Customer Portal de Stripe, y baja definitiva de cuenta (`DELETE /api/auth/account`). |
+| `/pagos` y `/reportes` | Datos de vista previa simulados | Pantallas protegidas por `proxy.ts`; enlaces deshabilitados en barra lateral con insignia «Pronto» hasta su implementación real post-MVP. |
 
 ## Estados de carga, error y confirmación
 
-- Cada página del panel declara un `loading.tsx` cuya estructura replica la del contenido final, construido con las primitivas `SkeletonBlock`, `SkeletonText` y `SkeletonCircle` y las clases `skel-*` definidas en `globals.css`.
-- [`useDelayedSkeleton`](apps/web/lib/hooks/use-delayed-skeleton.ts) evita parpadeos: no muestra el skeleton si la carga dura menos de 200 ms y, una vez visible, lo mantiene al menos 400 ms. Ambos umbrales son configurables.
-- `ProcessingOverlay` cubre procesos largos de pago, reporte o reserva con secuencias de mensajes, estados de éxito y error, variantes modal o pantalla completa y soporte de `prefers-reduced-motion`.
-- `ConfirmDialog` y [`useConfirmDialog`](apps/web/lib/hooks/use-confirm-dialog.ts) concentran las confirmaciones destructivas, como la cancelación de una cita desde el panel de detalle.
-- Las animaciones de skeleton se desactivan cuando el usuario solicita movimiento reducido.
+- Cada ruta del panel y el portal público declara un `loading.tsx` construido con `SkeletonBlock`, `SkeletonText` y `SkeletonCircle` (`globals.css`).
+- [`useDelayedSkeleton`](apps/web/lib/hooks/use-delayed-skeleton.ts) aplica un retraso inicial de `200 ms` para evitar parpadeos en cargas rápidas y oculta el skeleton inmediatamente cuando finaliza la carga (sin demora mínima artificial).
+- `ProcessingOverlay` acompaña procesos largos (pago, reporte o reserva) con estados de carga, éxito y error respetando `prefers-reduced-motion`.
+- `ConfirmDialog` y [`useConfirmDialog`](apps/web/lib/hooks/use-confirm-dialog.ts) centralizan confirmaciones destructivas (cancelar citas, eliminar sucursales/servicios o dar de baja la cuenta).
 
 ## Rutas y API
 
-Páginas principales: `/`, `/login`, `/register`, `/onboarding`, `/dashboard`, `/agendas`, `/sucursales`, `/personal`, `/configuracion`, `/reserva/[negocioSlug]`, `/terminos`, `/privacidad` y `/403`.
+### Rutas de páginas
 
-| Método | Endpoint | Propósito |
+- **Públicas:** `/`, `/beneficios`, `/login`, `/register`, `/reserva/[negocioSlug]`, `/legal/terminos`, `/legal/privacidad`, `/403`.
+- **Protegidas en `apps/web/proxy.ts` (8 rutas del panel):** `/onboarding`, `/dashboard`, `/agendas`, `/sucursales`, `/personal`, `/configuracion`, `/pagos` (vista previa «Pronto») y `/reportes` (vista previa «Pronto»).
+
+### Endpoints HTTP (`apps/web/app/api/`)
+
+| Métodos | Endpoint | Propósito |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Registro, perfil, consentimientos, negocio y trial. |
-| POST | `/api/auth/login` | Iniciar sesión. |
-| POST | `/api/auth/logout` | Cerrar sesión. |
-| GET | `/api/auth/me` | Usuario, perfil, negocio y estado del onboarding. |
-| GET | `/api/auth/callback` | Intercambiar el código de confirmación por una sesión. |
-| PUT | `/api/auth/profile` | Actualizar el perfil del usuario autenticado. |
-| GET | `/api/cliente/catalogo?slug=...` | Catálogo público del negocio. |
-| GET | `/api/cliente/disponibilidad` | Horarios por `sucursalId`, `servicioId`, `fecha` y `profesionalId` opcional. |
-| POST | `/api/cliente/reservas` | Crear una reserva pública. |
-| GET / PATCH | `/api/negocio/citas` | Consultar citas con filtros de sucursal, rango de fechas y estado, y actualizar su estado. |
-| GET / POST | `/api/negocio/sucursales` | Consultar y crear sucursales. |
-| GET / POST / PATCH | `/api/negocio/servicios` | Listar, crear y actualizar servicios del negocio autenticado. |
-| GET / POST / PATCH | `/api/negocio/profesionales` | Listar, crear, actualizar y desactivar profesionales del negocio autenticado, con asignación de servicios y control de límites del plan. |
-| GET / PUT | `/api/negocio/sucursales/horarios` | Consultar y reemplazar horario semanal de sucursal. |
-| GET / PUT | `/api/negocio/profesionales/horarios` | Consultar y reemplazar horario semanal profesional. |
-| GET / PUT / DELETE | `/api/negocio/horarios-especiales` | Bloques especiales o cierre por recurso y fecha. |
-| GET / PUT | `/api/negocio/configuracion` | Consultar y actualizar configuración. |
-| GET / POST | `/api/negocio/suscripcion` | Consultar suscripción o iniciar el flujo de contratación. |
-| POST | `/api/negocio/suscripcion/portal` | Crear sesión del Customer Portal de Stripe. |
-| POST | `/api/webhooks/stripe` | Recibir eventos firmados de Stripe. |
-
-Las operaciones privadas verifican la sesión y la pertenencia del recurso; las guardas de suscripción se aplican donde corresponde. `/api/negocio/servicios` valida nombre, duración entera positiva, precio no negativo y descripción, y en `PATCH` comprueba que el servicio pertenezca al negocio antes de modificarlo. `/api/negocio/profesionales` valida pertinencia de sede y servicios, límites de colaboradores por plan y persistencia de cargo y estado activo. El portal de reservas es público y no requiere una cuenta del cliente.
+| `POST` | `/api/auth/register` | Registro de administrador y negocio, consentimientos versionados, rate limit y Turnstile. |
+| `POST` | `/api/auth/login` | Inicio de sesión por correo/contraseña y rate limit. |
+| `POST` | `/api/auth/logout` | Cierre de sesión SSR, limpieza de cookies y validación de origen. |
+| `GET` | `/api/auth/me` | Usuario, perfil, negocio activo, capacidades, negocios disponibles y estado de onboarding. |
+| `GET` | `/api/auth/callback` | Intercambio de código PKCE de Supabase Auth y redirección interna validada. |
+| `PUT` | `/api/auth/profile` | Actualización de perfil del usuario autenticado (con validación de origen). |
+| `POST` | `/api/auth/business` | Selección de negocio activo en cookie `agendur_business` `HttpOnly` (con validación de origen). |
+| `DELETE` | `/api/auth/account` | Baja definitiva y anonimización de propietario, cancelación Stripe, validación de origen y rate limit. |
+| `GET` | `/api/cliente/catalogo?slug=...` | Catálogo público (negocio, sucursales, servicios y profesionales activos). |
+| `GET` | `/api/cliente/disponibilidad` | Horarios disponibles por `sucursalId`, `servicioId`, `fecha` y `profesionalId` opcional. |
+| `POST` | `/api/cliente/reservas` | Creación pública de reserva con rate limit, validación de IDs/consentimiento y RPC transaccional. |
+| `GET` / `POST` / `PATCH` | `/api/negocio/citas` | Consulta filtrada de citas, alta manual autenticada (`POST`) y cambio de estado o `notas_internas` (`PATCH`). |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/negocio/sucursales` | Consulta, alta (E.164 obligatorio), edición/desactivación lógica (`PATCH`) y eliminación de sucursales. |
+| `GET` / `PUT` | `/api/negocio/sucursales/horarios` | Consulta y reemplazo transaccional del horario semanal de sucursal. |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/negocio/servicios` | Consulta, alta, edición/pausa y eliminación de servicios del catálogo. |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/negocio/profesionales` | Consulta, alta con herencia de horario, edición/asignación de servicios y baja de profesionales. |
+| `GET` / `PUT` | `/api/negocio/profesionales/horarios` | Consulta y reemplazo transaccional del horario semanal de profesional. |
+| `GET` / `POST` / `PATCH` | `/api/negocio/personal` | Directorio unificado y gestión de colaboradores (`manager`, `receptionist`, `professional`) por capacidades `staff:*`. |
+| `GET` / `PUT` / `DELETE` | `/api/negocio/horarios-especiales` | Consulta, guardado y borrado de excepciones de horario por sucursal/profesional y fecha. |
+| `GET` / `PUT` | `/api/negocio/configuracion` | Consulta y actualización de datos comerciales, marca y políticas del negocio. |
+| `GET` / `POST` | `/api/negocio/suscripcion` | Consulta de suscripción/límites e inicio de Checkout Stripe o solicitud manual. |
+| `POST` | `/api/negocio/suscripcion/portal` | Creación de sesión del Customer Portal de Stripe. |
+| `POST` | `/api/negocio/upload` | Subida autenticada de logos/avatares a Supabase Storage (<= 5 MiB, magic bytes PNG/JPEG/WebP). |
+| `POST` | `/api/webhooks/stripe` | Recepción de eventos Stripe con firma criptográfica e idempotencia atómica. |
 
 ## Instalación y configuración
 
 ### Requisitos
 
-- Git y Bun **1.3.14**, versión declarada en `packageManager` y en CI.
-- Un proyecto Supabase con el esquema preparado y autenticación por correo configurada.
-- Credenciales de las integraciones que se vayan a utilizar.
+- Git y **Bun `1.4.2`** (declarado en `packageManager` en `package.json` y en `.github/workflows/ci.yml`).
+- Proyecto Supabase configurado con las migraciones de `supabase/migrations/` y autenticación por correo.
+- Credenciales de Stripe, Cloudflare Turnstile y (opcionalmente) Upstash Redis y Sentry según el entorno.
 
 ### 1. Instalar dependencias
 
-> Para poder instalar bun necesitas instalar desde la documentacion
-> https://bun.com/docs/installation
-
 ```bash
 git clone https://github.com/LocalHostDiluk/Agendur.git
-
-curl -fsSL https://bun.com/install | bash
-
 cd Agendur
-
 bun install --frozen-lockfile
 ```
 
 ### 2. Preparar la base de datos
 
-La base `Citas` (`dolpnpuycjfppflcqexe`) es el único entorno de desarrollo y la
-fuente de verdad operativa. No se inicia una base Supabase local.
+La base `Citas` (`dolpnpuycjfppflcqexe`) es el entorno de desarrollo compartido; no se levanta una instancia Supabase local paralela.
 
-- `00000000000000_remote_baseline.sql` representa el estado remoto verificado el
-  24 de septiembre de 2026. No debe ejecutarse sobre ese proyecto.
-- Cada cambio posterior se aplica directamente al remoto y conserva exactamente
-  el mismo archivo SQL y versión en `supabase/migrations/`.
-- Antes de cada cambio se verifican precondiciones, respaldo, RLS, grants y
-  asesores. Si una precondición falla, la migración se aborta sin modificar datos.
-- El ledger remoto y los 25 archivos actuales coinciden; el último es
-  `20261002031613_close_global_function_execute.sql`. Procedimiento y alcance
-  de respaldos en el [documento canónico](docs/BACKEND_SUPABASE.md#operación-y-verificación).
-- El snapshot lógico previo a cambios vive en el esquema privado remoto
-  `backup_wave0_20260924`; es una ayuda de reversión del mismo proyecto, no un
-  reemplazo de un respaldo externo.
+- `supabase/migrations/00000000000000_remote_baseline.sql` representa el baseline histórico verificado el 24 de septiembre de 2026 y no debe reaplicarse sobre esa base.
+- Las 26 migraciones versionadas en `supabase/migrations/` (hasta `20261120120000_wave4_urgent_security_and_schedules.sql`) son inmutables una vez aplicadas. Consulta precondiciones, respaldo y validación remota en [Operación y verificación](docs/BACKEND_SUPABASE.md#operación-y-verificación).
 
 ### 3. Configurar variables de entorno
 
-Crea `apps/web/.env.local`. Actualmente no se incluye `.env.example`.
+Copia la plantilla canónica [`.env.example`](.env.example) de la raíz a `apps/web/.env.local` (nunca subas `.env` o `.env.local` al repositorio):
+
+```bash
+cp .env.example apps/web/.env.local
+```
+
+Variables principales definidas en [`.env.example`](.env.example):
 
 ```dotenv
-# Supabase: necesarias para los flujos de autenticación y datos
-NEXT_PUBLIC_SUPABASE_URL=https://TU_PROYECTO.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=REEMPLAZAR
-SUPABASE_SERVICE_ROLE_KEY=REEMPLAZAR
+# Supabase
+NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=tu_supabase_service_role_key
 
-# Registro: URLs HTTPS y versiones de los documentos aceptados
-NEXT_PUBLIC_TERMS_URL=https://TU_DOMINIO/terminos
-NEXT_PUBLIC_PRIVACY_URL=https://TU_DOMINIO/privacidad
-NEXT_PUBLIC_TERMS_VERSION=REEMPLAZAR
-NEXT_PUBLIC_PRIVACY_VERSION=REEMPLAZAR
+# Registro y versionado legal (aceptan rutas internas o URLs HTTPS)
+NEXT_PUBLIC_TERMS_URL=/legal/terminos
+NEXT_PUBLIC_PRIVACY_URL=/legal/privacidad
+NEXT_PUBLIC_TERMS_VERSION=v1
+NEXT_PUBLIC_PRIVACY_VERSION=v1
 
-# Turnstile: configurar claves reales para producción
+# Stripe — variables canónicas prioritarias (lib/payments/plans.ts)
+STRIPE_SECRET_KEY=tu_stripe_secret_key
+STRIPE_WEBHOOK_SECRET=tu_stripe_webhook_secret
+STRIPE_PRICE_STARTER_MENSUAL=price_starter_mensual_placeholder
+STRIPE_PRICE_STARTER_ANUAL=price_starter_anual_placeholder
+STRIPE_PRICE_PRO_MENSUAL=price_pro_mensual_placeholder
+STRIPE_PRICE_PRO_ANUAL=price_pro_anual_placeholder
+STRIPE_PRICE_BUSINESS_MENSUAL=
+STRIPE_PRICE_BUSINESS_ANUAL=
+ALLOW_UNVERIFIED_STRIPE_WEBHOOKS=false
+
+# Cloudflare Turnstile (fail-closed en producción)
 NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=
 CLOUDFLARE_TURNSTILE_SECRET_KEY=
 
-# Suscripciones Stripe
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-STRIPE_PRICE_EMPRENDEDOR_MENSUAL=
-STRIPE_PRICE_EMPRENDEDOR_ANUAL=
-STRIPE_PRICE_PYME_MENSUAL=
-STRIPE_PRICE_PYME_ANUAL=
-STRIPE_PRICE_ENTERPRISE_MENSUAL=
-STRIPE_PRICE_ENTERPRISE_ANUAL=
-
-# Observabilidad opcional
-NEXT_PUBLIC_SENTRY_DSN=
-SENTRY_DSN=
-
-# Rate limit distribuido opcional
+# Upstash Redis y confianza en cabeceras de proxy (opcional)
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
+TRUST_CF_HEADERS=false
+# TRUST_PROXY_HEADERS=false
+
+# Sentry (opcional; scrubbing PII activo)
+NEXT_PUBLIC_SENTRY_DSN=
+SENTRY_DSN=
+SENTRY_TRACES_SAMPLE_RATE=0.1
+
+# Playwright E2E y script remoto Wave 3 (opcionales)
+PLAYWRIGHT_BASE_URL=
+PLAYWRIGHT_CHANNEL=
 ```
 
-Los valores `REEMPLAZAR` y `TU_DOMINIO` son marcadores. El registro devuelve `503` si faltan URLs legales HTTPS válidas o sus versiones; devuelve `409` si las versiones enviadas por el formulario ya no coinciden con las configuradas. `/terminos` y `/privacidad` contienen borradores, por lo que su contenido debe completarse antes de abrir el registro públicamente.
+Notas clave de configuración:
 
-El código usa claves de prueba de Turnstile cuando no se configuran las variables; ese fallback no está restringido exclusivamente a desarrollo. En producción configura ambos valores reales.
+- **Precios Stripe (`apps/web/lib/payments/plans.ts`):** las variables canónicas `STRIPE_PRICE_STARTER_MENSUAL`, `STRIPE_PRICE_STARTER_ANUAL`, `STRIPE_PRICE_PRO_MENSUAL`, `STRIPE_PRICE_PRO_ANUAL`, `STRIPE_PRICE_BUSINESS_MENSUAL` y `STRIPE_PRICE_BUSINESS_ANUAL` tienen prioridad. Los alias históricos `STRIPE_PRICE_EMPRENDEDOR_*`, `STRIPE_PRICE_PYME_*` y `STRIPE_PRICE_ENTERPRISE_*` se conservan únicamente como fallback legado.
+- **Comportamiento fail-closed en producción:**
+  - **Turnstile (`lib/security/turnstile.ts`):** las claves de prueba de Cloudflare solo se usan cuando `NODE_ENV` es `development` o `test`. En producción (`NODE_ENV=production`), si falta `CLOUDFLARE_TURNSTILE_SECRET_KEY`, `POST /api/auth/register` falla cerrado con HTTP `503`.
+  - **Webhooks Stripe (`lib/payments/stripe-webhooks.ts`):** si falta `STRIPE_WEBHOOK_SECRET` en producción, `POST /api/webhooks/stripe` falla cerrado con HTTP `500` (la bandera local `ALLOW_UNVERIFIED_STRIPE_WEBHOOKS=true` es ignorada cuando `NODE_ENV=production`).
+- **Supabase Auth:** configura la URL del sitio y habilita el callback `/api/auth/callback` para cada origen utilizado.
+- **Legal en registro:** `POST /api/auth/register` devuelve `503` si faltan URLs legales válidas (`/legal/terminos`, `/legal/privacidad` o URL HTTPS) y `409` si las versiones aceptadas difieren de las configuradas.
 
-En Supabase Auth configura la URL del sitio y permite el callback `/api/auth/callback` para cada origen utilizado. La confirmación de correo depende de la configuración de Auth y de su servicio de correo/SMTP; no hay un SDK de Resend integrado en la aplicación.
+### 4. Comandos desde la raíz
 
-### 4. Iniciar la aplicación
+Los scripts del `package.json` raíz delegan en el workspace `apps/web` mediante Turborepo (salvo `test:e2e`, que invoca Playwright en `apps/web`):
 
-```bash
-bun run dev
-```
-
-Abre [http://localhost:3000](http://localhost:3000). Los scripts raíz delegan en el workspace `web` mediante Turborepo.
-
-| Comando desde la raíz | Acción |
+| Comando | Acción |
 | --- | --- |
-| `bun run dev` | Servidor de desarrollo Next.js. |
-| `bun run lint` | Análisis ESLint. |
-| `bun run test` | Pruebas Bun. |
-| `bun run build` | Build de producción. |
-| `bun run start` | Servir un build generado previamente. |
-
-Para producción, configura las variables en el entorno de ejecución y las variables públicas antes del build; ejecuta `bun run build` y después `bun run start`. El proyecto requiere un entorno capaz de ejecutar Next.js con Route Handlers, no únicamente alojamiento de archivos estáticos.
-
-### 5. Preparar un negocio para recibir reservas
-
-Registra y confirma la cuenta cuando Auth lo requiera, completa el onboarding y crea la primera sucursal. Asegúrate de que existan servicios activos, profesionales activos, relaciones `profesional_servicios` y horarios de apertura. La suscripción debe estar vigente.
-
-El alta de profesionales y sus servicios está persistida por API. Antes del alta configura el horario semanal de la sucursal mediante su API; luego el profesional lo hereda y puede modificarlo mediante su API semanal. No cargar un horario inventado directamente en la base: consultar los [contratos de horarios](docs/BACKEND_SUPABASE.md#horario-semanal-de-sucursal).
-
-### Integración Stripe
-
-Configura los identificadores de precios de los planes y el endpoint `/api/webhooks/stripe` con su secreto de firma. El adaptador procesa `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted` e `invoice.payment_failed`.
-
-El pago manual registra una solicitud en estado `paused`; la activación exige confirmación administrativa mediante la lógica interna correspondiente. No existe un endpoint público para ejecutar `activarPlanManual()`.
+| `bun run dev` | Inicia el servidor de desarrollo Next.js (`http://localhost:3000`). |
+| `bun run typecheck` | Ejecuta `next typegen && tsc --noEmit` con tipado estricto. |
+| `bun run lint` | Ejecuta `eslint --max-warnings=0` (cero errores y cero warnings). |
+| `bun run test` | Ejecuta la suite de pruebas Bun (`bun test`) en `apps/web`. |
+| `bun run test:e2e` | Ejecuta las pruebas E2E Playwright (`bun --cwd apps/web run test:e2e`). |
+| `bun run build` | Genera el build de producción Next.js (`turbo.json` desactiva caché de build). |
+| `bun run start` | Sirve el build de producción generado previamente. |
+| `bun audit --audit-level=high` | Auditoría SCA de dependencias frente a vulnerabilidades altas/críticas (requiere red). |
 
 ## Pruebas y calidad
 
-La suite de `apps/web/tests/` cubre autenticación, identidad, onboarding, reservas, disponibilidad, pagos, seguridad, horarios, hooks y páginas/componentes del panel. Varias pruebas utilizan mocks o inspección de código: no equivalen a validar proveedores externos reales.
-
-```bash
-bun run test
-```
-
-**Verificación histórica del 1 de octubre de 2026:** 428 pruebas aprobadas en 46 archivos, cero fallos; `bunx tsc --noEmit` desde `apps/web` termina correctamente. Son resultados de esa ejecución, no una garantía permanente. La antigua dependencia de fecha de agenda ya no es un fallo vigente.
-
-La reorganización C del 4 de octubre conserva contratos y permisos de profesionales,
-personal y catálogo: suite final 436 aprobadas/0 fallos, lint 0 errores/24 warnings.
-La [evidencia C previa](docs/INVENTARIO_BACKEND.md#verificación-y-excepciones-de-c)
-conserva los tres TS2344 históricos. La [corrección INF-01 antes de D](docs/INVENTARIO_BACKEND.md#corrección-inf-01-antes-de-d)
-resuelve esos errores: `bun run build --webpack` y `bunx tsc --noEmit` posterior
-pasan, manteniendo 436 pruebas aprobadas y 24 warnings de lint. No hubo nuevos
-recorridos ni mutaciones remotas.
-
-El [recorrido backend remoto](apps/web/scripts/verify-wave3-remote.ts) verificó herencia de horarios, disponibilidad y conflicto concurrente `201/409`, con 109 checks y limpieza confirmada en el punto 2. La [matriz SQL](supabase/tests/wave3_role_matrix_rollback.sql) pasó con `ROLLBACK` en el punto 3. Estas pruebas no se vuelven a ejecutar por editar documentación; su procedimiento está en [Operación y verificación](docs/BACKEND_SUPABASE.md#operación-y-verificación).
-
-Existe un escenario en `apps/web/e2e/booking.pw.ts` que recorre registro, onboarding y reserva después de un conflicto. **Intercepta todas las API**, por lo que no comprueba concurrencia real contra PostgreSQL ni la entrega de correos o mensajes.
-
-Para ejecutarlo, con las dependencias instaladas:
-
-```bash
-cd apps/web
-bunx playwright test
-```
-
-La configuración usa Google Chrome (`channel: "chrome"`) y arranca un servidor en `http://127.0.0.1:3107`; ese navegador debe estar disponible y el puerto libre. No hay un script `test:e2e` declarado.
+- **Suite controlada (`apps/web/tests/`):** cubre autenticación, identidad, onboarding, baja de cuenta, reservas, disponibilidad, pagos/webhooks, seguridad/CSRF/rate-limit, horarios, hooks y componentes/páginas del panel. Muchas pruebas utilizan mocks locales (`NODE_ENV=test`), por lo que no sustituyen la verificación con proveedores reales en staging.
+- **Pruebas E2E (`apps/web/e2e/`):** `booking.pw.ts` y `booking-branches.pw.ts` se ejecutan con `bun run test:e2e` (`playwright.config.ts` usa `chromium`, puerto por defecto `http://127.0.0.1:3107` salvo `PLAYWRIGHT_BASE_URL`, y canal opcional `PLAYWRIGHT_CHANNEL`). Interceptan llamadas de API para validar flujos de interfaz.
+- **Verificación remota y SQL:** [verify-wave3-remote.ts](apps/web/scripts/verify-wave3-remote.ts) (opt-in vía `WAVE3_REMOTE_PROJECT`) y [wave3_role_matrix_rollback.sql](supabase/tests/wave3_role_matrix_rollback.sql) permiten validar RLS, herencia de horarios, concurrencia real `201/409` y baja de cuenta contra el entorno remoto controlado. Ver procedimiento en [Operación y verificación](docs/BACKEND_SUPABASE.md#operación-y-verificación).
 
 ### Integración continua
 
-[`ci.yml`](.github/workflows/ci.yml) se ejecuta en pushes a `main` y en pull requests:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada `push` a `main` y en cada `pull_request` usando **Bun `1.4.2`**:
 
 ```bash
 bun install --frozen-lockfile
-bun run lint
+bun audit --audit-level=high
+bun run typecheck
+bun run lint        # eslint --max-warnings=0
 bun run test
 bun run build
 ```
 
-El pipeline fija Bun 1.3.14. Playwright no forma parte de esas etapas. Turborepo tiene desactivada la caché de build.
+Playwright E2E (`bun run test:e2e`) no forma parte del workflow CI por requerir navegador Chromium instalado.
 
 ## Seguridad y operación
 
-- Clientes Supabase separados para navegador, servidor con cookies y operaciones administrativas. Las claves `service_role`, Stripe, Turnstile y el token de Redis deben permanecer en servidor.
-- Comprobación de sesión/capacidades en endpoints privados, autorización por negocio/sede/profesional y RLS en las 16 tablas actuales; RPC privilegiadas sólo servidor. Lectura pública de imágenes Storage intencional.
-- `proxy.ts` renueva la sesión y protege por redirección `/dashboard`, `/agendas`, `/onboarding` y `/sucursales`. **`/personal` y `/configuracion` todavía no figuran en esa lista**, por lo que su protección depende de la comprobación de sesión de sus endpoints; conviene añadirlas al proxy.
-- Cookies de sesión configuradas como `HttpOnly`, `SameSite=Lax` y `Secure` en producción; saneamiento de destinos de redirección.
-- Rate limit en login, registro y creación de reservas. Sin Upstash se utiliza memoria local del proceso, que no comparte contadores entre instancias.
-- Cabeceras `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` y HSTS definidas en `next.config.ts`.
-- Catálogo con proyección explícita de campos públicos; restricciones de lectura de datos personales de profesionales en el SQL actualizado.
-- La página `/403` se marca con `robots: { index: false, follow: false }`.
-- Errores y excepciones integrados con Sentry mediante `error.tsx` y `global-error.tsx`; restricciones de base de datos para contacto, intervalos válidos y solapamientos.
+Consulta la política formal completa, el canal de reporte privado y los SLA en [SECURITY.MD](SECURITY.MD). Resumen de controles vigentes:
 
-Consulta el [baseline remoto](supabase/migrations/00000000000000_remote_baseline.sql) y el ledger de migraciones para el punto de partida verificado. La configuración efectiva del entorno debe corresponder al esquema versionado.
+- **Protección de rutas en `apps/web/proxy.ts`:** refresca la sesión SSR y redirige usuarios no autenticados a `/login?redirectTo=...` en las **8 rutas del panel**: `/dashboard`, `/agendas`, `/onboarding`, `/sucursales`, `/personal`, `/configuracion`, `/pagos` y `/reportes`.
+- **Cabeceras de seguridad HTTP (`apps/web/next.config.ts`):** `poweredByHeader: false`, `Content-Security-Policy` (`CSP`), `Permissions-Policy` (`camera=(), microphone=(), geolocation=(), interest-cohort=()`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `Strict-Transport-Security`.
+- **Validación de origen CSRF (`apps/web/lib/security/origin.ts`):** `assertTrustedOrigin` y `resolveRequestOrigin` con soporte seguro para proxies TLS cuando `TRUST_PROXY_HEADERS === "true"` o `TRUST_CF_HEADERS === "true"`.
+- **Cookies seguras:** `HttpOnly`, `SameSite=Lax`, `path=/` y `Secure` en producción; saneamiento de `next` en `/api/auth/callback` contra Open Redirect.
+- **Rate limiting atómico (`apps/web/lib/security/rate-limit.ts`):** script Lua Sliding Window sobre Upstash Redis REST (fallback en memoria local) en auth, reservas públicas y suscripciones, respondiendo `429` con `Retry-After` y `X-RateLimit-*`.
+- **Fail-closed en producción:** Cloudflare Turnstile y verificación de firma de webhooks Stripe (`stripe_webhook_events` atómico).
+- **RLS, triggers y Storage:** 16 tablas con RLS, sin grants para `anon`, triggers de suscripción/cuota (`20261120120000`), subida de imágenes validada en `POST /api/negocio/upload` (`5 MiB`, magic bytes PNG/JPEG/WebP) y scrubbing PII en Sentry (`sendDefaultPii: false`, `lib/utils/sentry-scrub.ts`).
+- **Páginas de error y privacidad:** `/403` declara `robots: { index: false, follow: false }`.
 
 ## Limitaciones y próximos pasos
 
-- Mantener cobertura de roles, horarios y reservas; sus APIs y persistencia ya están implementadas. La integración visual que falte queda fuera de estas fases backend.
-- Añadir `/personal` y `/configuracion` a las rutas protegidas de `proxy.ts`.
-- Habilitar los módulos «Pagos y facturación» y «Reportes» del sidebar, hoy deshabilitados.
-- Permitir elegir el profesional en el alta manual de citas, en lugar de la selección automática del primero elegible.
-- Integrar los canales Realtime y de presencia en las pantallas.
-- Sustituir el stub de WhatsApp por un proveedor real y definir su operación.
-- Completar el cobro de anticipos de citas; Stripe actualmente cubre suscripciones del negocio.
-- Activar protección de contraseñas filtradas en Dashboard y validar el recorrido completo con Stripe real; la concurrencia de reservas HTTP contra el Supabase remoto ya fue verificada.
-- Completar los documentos legales y su configuración de versiones.
-- Añadir `.env.example` sin secretos; mantener el procedimiento remoto y respaldos externos. No se crea una base paralela ni se reaplica el baseline.
+- **Capacidades diferidas fuera del MVP (`OPI-01`):** módulos reales de `/pagos` (Stripe Connect) y `/reportes` (hoy vistas previas «Pronto»), cobro de anticipos en reservas, Google OAuth, integración real con proveedor WhatsApp, directorio `/clientes` y publicación live de `supabase_realtime`.
+- **Deuda estructural diferida post-lanzamiento (`OPI-04`):** refactors masivos `MEJ-04` (migración de `<button>`/tablas/modales/fetch), `MEJ-05` (desacople Server/Client en `page.tsx`), `MEJ-06` (reemplazo transversal de hex inline y `focus:outline-*`) y `MEJ-07` (partición de funciones backend > 60 líneas).
+- **Validaciones pendientes en staging / entorno vivo:** aplicar y verificar en remoto la migración `20261120120000_wave4_urgent_security_and_schedules.sql`, ejecutar `wave3_role_matrix_rollback.sql`, `verify-wave3-remote.ts` y `bun run test:e2e` en Chromium real, activar *Leaked Password Protection* en Supabase Auth Dashboard, validar entrega en vivo de Stripe/Turnstile/Upstash/Sentry y confirmar datos fiscales definitivos en textos legales si el despliegue comercial lo requiere.
 
 ## Contribución y documentación
 
-Para proponer cambios, trabaja en una rama, conserva `bun.lock` y ejecuta lint, pruebas y build antes de abrir un pull request. Los cambios de dominio deben mantener los controles de pertenencia al negocio y las restricciones del esquema. Actualiza este README cuando cambien rutas, variables, arquitectura o estado funcional.
+Antes de proponer cambios, lee [`AGENTS.md`](AGENTS.md) y [`CLAUDE.md`](CLAUDE.md), trabaja en una rama limpia, conserva `bun.lock` y verifica `typecheck`, `lint` (`--max-warnings=0`), `test`, `build` y `git diff --check`.
 
-Documentación complementaria:
+Documentación normativa y técnica del repositorio:
 
-- [Backend y Supabase remoto: esquema, contratos y operación](docs/BACKEND_SUPABASE.md).
-- [Baseline y migraciones Supabase](supabase/migrations/).
-- [Baseline remoto verificado](supabase/migrations/00000000000000_remote_baseline.sql).
-- [Sistema de diseño unificado: dashboard, autenticación, reservas, errores, carga y confirmaciones](docs/diseño/Design-system.md).
-- [Plan de ejecución histórico](docs/planes/PLAN.md), [plan de soluciones backend histórico](docs/planes/PLAN_SOLUCIONES_BACKEND.md) y [cierre de Oleada 3](docs/planes/SUPABASE_OLEADA3_CIERRE.md).
-- [Manifiesto de la aplicación](apps/web/package.json).
+- [Gobernanza del monorepo (`AGENTS.md`)](AGENTS.md) y [guía para agentes (`CLAUDE.md`)](CLAUDE.md)
+- [Reglas de construcción — Frontend](docs/reglas/REGLAS_FRONTEND.md)
+- [Reglas de construcción — Backend](docs/reglas/REGLAS_BACKEND.md)
+- [Backend y Supabase remoto (documento canónico)](docs/BACKEND_SUPABASE.md)
+- [Inventario integral del backend](docs/INVENTARIO_BACKEND.md)
+- [Sistema de diseño unificado](docs/dise%C3%B1o/Design-system.md)
+- [Reglas de Next.js 16 en `apps/web`](apps/web/AGENTS.md)
+- [Política de seguridad (`SECURITY.MD`)](SECURITY.MD)
+- [Plantilla de variables de entorno (`.env.example`)](.env.example)
+- [Baseline y migraciones Supabase](supabase/migrations/) ([baseline remoto](supabase/migrations/00000000000000_remote_baseline.sql))
+- [Manifiesto de la aplicación (`apps/web/package.json`)](apps/web/package.json)
 
-**Licencia:** el repositorio revisado no contiene un archivo `LICENSE`. No se declara una licencia de distribución en este README.
+**Licencia:** el repositorio no incluye un archivo `LICENSE`; no se declara una licencia de distribución en este documento.

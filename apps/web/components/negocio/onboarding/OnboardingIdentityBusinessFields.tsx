@@ -1,3 +1,6 @@
+"use client";
+
+import { memo } from "react";
 import { PendingBadge } from "@/components/ui/PendingBadge";
 
 export const onboardingFieldClass =
@@ -21,7 +24,7 @@ export interface OnboardingIdentityBusinessProps {
   setZonaHoraria: (val: string) => void;
 }
 
-export function OnboardingIdentityBusinessFields({
+export const OnboardingIdentityBusinessFields = memo(function OnboardingIdentityBusinessFields({
   nombresValue,
   apellidosValue,
   telefonoPerfilValue,
@@ -121,4 +124,4 @@ export function OnboardingIdentityBusinessFields({
       </section>
     </>
   );
-}
+});

@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { closeSync, openSync, unlinkSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-const project = "dolpnpuycjfppflcqexe";
+const project = process.env.WAVE3_REMOTE_PROJECT?.trim() || "";
+assert.ok(project, "Set WAVE3_REMOTE_PROJECT to authorize remote fixtures");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/rest\/v1\/?$/, "");
-assert.equal(process.env.WAVE3_REMOTE_PROJECT, project, "Set WAVE3_REMOTE_PROJECT to authorize remote fixtures");
-assert.equal(new URL(url!).hostname, `${project}.supabase.co`);
+assert.ok(url, "Set NEXT_PUBLIC_SUPABASE_URL to run remote fixtures");
+assert.equal(new URL(url).hostname, `${project}.supabase.co`);
 const origin = process.env.WAVE3_APP_ORIGIN ?? "http://localhost:3000";
 const admin = createClient(url!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -282,7 +283,8 @@ try {
 
   if (process.env.WAVE3_BROWSER === "1") {
     const { chromium } = await import("@playwright/test");
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    const channel = process.env.PLAYWRIGHT_CHANNEL?.trim() || undefined;
+    const browser = await chromium.launch({ ...(channel ? { channel } : {}), headless: true });
     try {
       for (const index of [0, 1, 3]) {
         const context = await browser.newContext();
@@ -294,21 +296,21 @@ try {
         page.on("pageerror", error => errors.push(error.message));
         await page.goto(`${origin}/personal`);
         if (index === 3) {
-          await page.getByText("No tienes permiso para consultar el directorio.").waitFor();
+          await page.getByText("No tienes permiso para consultar el directorio del personal.").waitFor();
         } else {
-          await page.locator("article").first().waitFor();
+          await page.locator("table tbody tr").first().waitFor();
           ok(await page.getByRole("button", { name: "Registrar Colaborador", exact: true }).count() === (index === 0 ? 1 : 0), "Browser staff administration follows role");
           if (index === 0) {
             await page.getByRole("button", { name: "Registrar Colaborador", exact: true }).click();
-            await page.getByLabel("Rol del colaborador", { exact: true }).selectOption("manager");
-            ok(await page.getByRole("form", { name: "Registrar colaborador" }).isVisible(), "Browser staff form is usable");
+            await page.getByLabel("Rol en el Negocio", { exact: true }).selectOption("Administrador");
+            ok(await page.getByRole("dialog", { name: "Registrar Colaborador" }).locator("form").isVisible(), "Browser staff form is usable");
             for (const width of [320, 768, 1024, 1440]) {
               await page.setViewportSize({ width, height: 900 });
               await page.screenshot({ path: `/tmp/citas-wave3-personal-${width}.png`, fullPage: true });
               const overflow = await page.evaluate(() => [...document.querySelectorAll("body *")]
                 .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; })
                 .slice(0, 15).map(el => ({ tag: el.tagName, class: el.className })));
-              if (overflow.length) console.log({ width, overflow });
+              if (overflow.length) process.stdout.write(`${JSON.stringify({ width, overflow })}\n`);
               ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `No horizontal overflow at ${width}px`);
             }
             await page.screenshot({ path: "/tmp/citas-wave3-personal.png", fullPage: true });
@@ -409,10 +411,10 @@ try {
       if (error || data?.some(file => file.name === filename)) cleanupErrors.push(`Remaining storage ${bucket}/${path}: ${error?.message ?? "present"}`);
     }
     assert.equal(cleanupErrors.length, 0, cleanupErrors.join("\n"));
-    console.log(`Verified zero fixtures remaining for ${tag}`);
+    process.stdout.write(`Verified zero fixtures remaining for ${tag}\n`);
   } finally {
     closeSync(lock);
     unlinkSync(lockPath);
   }
 }
-console.log(`Wave3 remote: ${assertions} checks passed; cleanup verified`);
+process.stdout.write(`Wave3 remote: ${assertions} checks passed; cleanup verified\n`);

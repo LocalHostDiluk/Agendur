@@ -69,7 +69,11 @@ export function validateRegisterStep3(data: RegisterStep3Data) {
 
   if (!data.ciudad.trim()) ciudad = "Ingresa la ciudad de tu negocio.";
 
-  const skipTurnstile = data.isTest ?? (typeof process !== "undefined" && process.env.NODE_ENV === "test");
+  const skipTurnstile =
+    data.isTest ??
+    (typeof process !== "undefined" &&
+      process.env.NODE_ENV === "test" &&
+      process.env.AGENDUR_ENFORCE_TURNSTILE !== "true");
   if (!data.turnstileToken && !skipTurnstile) {
     turnstile = "Por favor completa la verificación de seguridad anti-spam.";
   }

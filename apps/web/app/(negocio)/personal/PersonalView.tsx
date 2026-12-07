@@ -1,25 +1,36 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useAuthMe, useCatalogo, useSucursales, useServicios, useCitasNegocio,
-  useProfesionales, useUpdateProfesional, useDeleteProfesional, useConfirmDialog,
-  usePersonalMutations, usePersonalActions } from "@/lib/hooks";
-import { PersonalError, PersonalEmpty, PersonalDirectorio, PersonalHeader,
-  PersonalControls, PersonalLoading, PersonalHorarios, PersonalModals } from "@/components/negocio";
-import type { Profesional } from "@/lib/types";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { ShieldAlert } from "lucide-react";
+import { useAuthMe } from "@/lib/hooks/use-auth-me";
+import { useSucursales, useServicios, useProfesionales } from "@/lib/hooks/use-negocio-queries";
+import { useCitasNegocio, type CitasFiltros } from "@/lib/hooks/use-negocio-citas";
+import { useDeleteProfesional, useUpdateProfesional } from "@/lib/hooks/use-negocio-mutations";
+import { useConfirmDialog } from "@/lib/hooks/use-confirm-dialog";
+import { usePersonalMutations } from "@/lib/hooks/use-personal-mutations";
+import { usePersonalActions } from "@/lib/hooks/use-personal-actions";
+import { useCitasRealtime } from "@/lib/hooks/use-citas-realtime";
+import { PersonalError } from "@/components/negocio/personal/PersonalError";
+import { PersonalEmpty } from "@/components/negocio/personal/PersonalEmpty";
+import { PersonalDirectorio } from "@/components/negocio/personal/PersonalDirectorio";
+import { PersonalHeader } from "@/components/negocio/personal/PersonalHeader";
+import { PersonalControls } from "@/components/negocio/personal/PersonalControls";
+import { PersonalHorarios } from "@/components/negocio/personal/PersonalHorarios";
+import { PersonalModals } from "@/components/negocio/personal/PersonalModals";
+import type { Profesional, UnifiedColaborador } from "@/lib/types";
 import { mergePersonalColaboradores, filterPersonalColaboradores } from "@/lib/utils/personal-colaboradores";
+import { PersonalLoading } from "./loading";
 
-export interface UnifiedColaborador extends Profesional {
-  serviciosIds: string[];
-  rol?: string;
-  hora_inicio?: string;
-  hora_fin?: string;
-  dias_laborables?: number[];
-  horarios?: Array<{ dia_semana: number; hora_inicio: string; hora_fin: string }>;
-}
-
-export default function PersonalView({ initialTab = "directorio", initialPermisosOpen = false }: {
-  initialTab?: "directorio" | "horarios"; initialPermisosOpen?: boolean;
+export default function PersonalView({
+  initialTab = "directorio",
+  initialPermisosOpen = false,
+  initialCitasFiltros,
+}: {
+  initialTab?: "directorio" | "horarios";
+  initialPermisosOpen?: boolean;
+  initialCitasFiltros?: CitasFiltros;
 } = {}) {
   const [activeTab, setActiveTab] = useState<"directorio" | "horarios">(initialTab);
   const [selectedSucursalId, setSelectedSucursalId] = useState<string>("todas");
@@ -30,47 +41,60 @@ export default function PersonalView({ initialTab = "directorio", initialPermiso
   const [colaboradorAEditar, setColaboradorAEditar] = useState<UnifiedColaborador | null>(null);
   const [colaboradoresLocales, setColaboradoresLocales] = useState<UnifiedColaborador[]>([]);
 
+  const queryClient = useQueryClient();
   const confirmDialog = useConfirmDialog();
   const updateProfesional = useUpdateProfesional();
   const deleteProfesional = useDeleteProfesional();
   const { data: auth, isLoading: authLoading, isError: authError } = useAuthMe();
   const negocioSlug = auth?.negocio?.slug;
+  useCitasRealtime(auth?.negocio?.id);
+
   const canReadStaff = auth?.access?.capabilities.includes("staff:read") ?? false;
   const canWriteStaff = auth?.access?.capabilities.includes("staff:write") ?? false;
-  const { data: profesionalesData, isLoading: profesionalesLoading, isError: profesionalesError,
-    refetch: refetchProfesionales } = useProfesionales();
-  const { data: catalogoData, isLoading: catalogoLoading, isError: catalogoError,
-    refetch: refetchCatalogo } = useCatalogo(negocioSlug);
-  const { data: sucursalesData, isLoading: sucursalesLoading, isError: sucursalesError,
-    refetch: refetchSucursales } = useSucursales();
+  const { data: profesionalesData, isLoading: profesionalesLoading, isError: profesionalesError, refetch: refetchProfesionales } = useProfesionales();
+  const { data: sucursalesData, isLoading: sucursalesLoading, isError: sucursalesError, refetch: refetchSucursales } = useSucursales();
   const { data: serviciosData } = useServicios();
-  const { data: citasData } = useCitasNegocio();
+  const { data: citasData } = useCitasNegocio(initialCitasFiltros);
+  const cachedCatalogo = negocioSlug
+    ? queryClient.getQueryData<{ data?: { profesionales?: Profesional[] } }>(["cliente", "catalogo", negocioSlug])
+    : undefined;
 
   const sucursales = useMemo(() => sucursalesData?.sucursales ?? [], [sucursalesData?.sucursales]);
   const servicios = useMemo(() => serviciosData?.servicios ?? [], [serviciosData?.servicios]);
   const citas = useMemo(() => citasData?.citas ?? [], [citasData?.citas]);
-  const todosLosColaboradores = useMemo(() => {
-    return mergePersonalColaboradores(profesionalesData, catalogoData, colaboradoresLocales);
-  }, [profesionalesData, catalogoData, colaboradoresLocales]);
-  const colaboradoresFiltrados = useMemo(() => {
-    return filterPersonalColaboradores(todosLosColaboradores, selectedSucursalId, searchQuery, servicios);
-  }, [todosLosColaboradores, selectedSucursalId, searchQuery, servicios]);
-  const { handleColaboradorCreado, handleColaboradorActualizado, handleRetryAll } = usePersonalActions({
-    setColaboradoresLocales, refetchProfesionales, refetchCatalogo, refetchSucursales,
+  const todosLosColaboradores = useMemo(
+    () => mergePersonalColaboradores(profesionalesData, cachedCatalogo, colaboradoresLocales),
+    [profesionalesData, cachedCatalogo, colaboradoresLocales],
+  );
+  const colaboradoresFiltrados = useMemo(
+    () => filterPersonalColaboradores(todosLosColaboradores, selectedSucursalId, searchQuery, servicios),
+    [todosLosColaboradores, selectedSucursalId, searchQuery, servicios],
+  );
+  const { handleColaboradorCreado, handleColaboradorActualizado, handleRetryAll, openEditarModal } = usePersonalActions({
+    setColaboradoresLocales, refetchProfesionales, refetchSucursales, setColaboradorAEditar, setIsEditModalOpen,
   });
   const { handleToggleActivo, handleEliminarColaborador } = usePersonalMutations({
     confirmDialog, updateProfesional, deleteProfesional, setColaboradoresLocales,
   });
 
-  const isLoading = (authLoading || profesionalesLoading || catalogoLoading || sucursalesLoading) &&
-    !profesionalesData && !catalogoData;
-  const isError = (authError || profesionalesError || catalogoError || sucursalesError) &&
-    !profesionalesData && !catalogoData;
+  const isLoading = (authLoading || profesionalesLoading || sucursalesLoading) && !profesionalesData && !cachedCatalogo;
+  const isError = (authError || profesionalesError || sucursalesError) && !profesionalesData && !cachedCatalogo;
 
   return (
     <>
       {!authLoading && auth && !canReadStaff ? (
-        <p>No tienes permiso para consultar el directorio del personal.</p>
+        <div role="alert" className="bg-surface border border-border rounded-2xl p-8 text-center max-w-lg mx-auto my-8 space-y-3">
+          <div className="size-12 rounded-full bg-danger/15 text-danger flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <h2 className="font-bricolage font-bold text-lg text-text-primary">Acceso restringido</h2>
+          <p className="text-sm text-text-secondary">No tienes permiso para consultar el directorio del personal.</p>
+          <div className="pt-2">
+            <Link href="/dashboard" className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[var(--radius-md)] bg-[var(--action-bg)] text-[var(--action-fg)] hover:bg-[var(--action-hover)] text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape">
+              Volver al dashboard
+            </Link>
+          </div>
+        </div>
       ) : (
         <div className="max-w-7xl mx-auto space-y-6 pb-12">
           <PersonalHeader canWriteStaff={canWriteStaff} setIsPermisosModalOpen={setIsPermisosModalOpen} setIsModalOpen={setIsModalOpen} />
@@ -81,7 +105,7 @@ export default function PersonalView({ initialTab = "directorio", initialPermiso
           {!isLoading && !isError && colaboradoresFiltrados.length > 0 && (
             <>
               {activeTab === "directorio" && <PersonalDirectorio colaboradoresFiltrados={colaboradoresFiltrados} sucursales={sucursales} servicios={servicios} citas={citas} canWriteStaff={canWriteStaff} setActiveTab={setActiveTab} setColaboradorAEditar={setColaboradorAEditar} setIsEditModalOpen={setIsEditModalOpen} handleToggleActivo={handleToggleActivo} handleEliminarColaborador={handleEliminarColaborador} />}
-              {activeTab === "horarios" && <PersonalHorarios colaboradoresFiltrados={colaboradoresFiltrados} todosLosColaboradores={todosLosColaboradores} sucursales={sucursales} canWrite={auth?.access?.capabilities.includes("branches:write") ?? false} />}
+              {activeTab === "horarios" && <PersonalHorarios colaboradoresFiltrados={colaboradoresFiltrados} todosLosColaboradores={todosLosColaboradores} sucursales={sucursales} canWrite={canWriteStaff} onEditHorario={openEditarModal} />}
             </>
           )}
           <PersonalModals isPermisosModalOpen={isPermisosModalOpen} setIsPermisosModalOpen={setIsPermisosModalOpen} isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen} isEditModalOpen={isEditModalOpen} setIsEditModalOpen={setIsEditModalOpen} colaboradorAEditar={colaboradorAEditar} setColaboradorAEditar={setColaboradorAEditar} sucursales={sucursales} servicios={servicios} handleColaboradorCreado={handleColaboradorCreado} handleColaboradorActualizado={handleColaboradorActualizado} dialogProps={confirmDialog.dialogProps} />

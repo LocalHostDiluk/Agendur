@@ -7,13 +7,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 let currentPathname = "/dashboard";
 mock.module("next/navigation", () => ({
   usePathname: () => currentPathname,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({
     push: mock(),
+    replace: mock(),
+    prefetch: mock(),
+    back: mock(),
+    forward: mock(),
     refresh: mock(),
   }),
 }));
 
-import { Sidebar, Header, MobileNavigation } from "@/components/negocio";
+import {
+  Sidebar,
+  Header,
+  HeaderNotifications,
+  HeaderSearchOverlay,
+  MobileNavigation,
+} from "@/components/negocio";
 import NegocioLayout from "@/app/(negocio)/layout";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
@@ -57,8 +68,14 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).toContain("Reportes");
       expect(html).toContain("Configuración");
 
-      // Badges "Nuevo" en módulos habilitados
-      expect(html).toContain("Nuevo");
+      // Badges "Pronto" y estado deshabilitado en módulos simulados (/pagos, /reportes)
+      expect(html).toContain("Pronto");
+      expect(html).not.toContain("Nuevo");
+      expect(html).toContain('data-href="/pagos"');
+      expect(html).toContain('data-href="/reportes"');
+      expect(html).toContain('aria-disabled="true"');
+      expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
+      expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
 
       // Estado activo en /dashboard con barra izquierda sólida de 3px y fondo grape-soft
       expect(html).toContain("bg-grape-soft");
@@ -147,10 +164,66 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).not.toContain("data-header-branch");
       expect(html).not.toContain("data-header-user");
       expect(html).not.toContain('aria-label="Menú de usuario"');
-      // El tema y las notificaciones siguen en el navbar de escritorio.
+      // El tema y las notificaciones siguen en el navbar de escritorio sin punto falso por defecto.
       expect(html).toContain("Alternar tema");
       expect(html).toContain('aria-label="Notificaciones"');
-      expect(html).toContain("bg-flame");
+      expect(html).not.toContain("Notificaciones sin leer");
+      expect(html).not.toContain("bg-flame");
+    });
+
+    it("muestra punto bg-flame en HeaderNotifications únicamente cuando hay avisos sin leer", () => {
+      const unreadHtml = renderToStaticMarkup(
+        React.createElement(HeaderNotifications, {
+          notificationsOpen: false,
+          hasUnreadNotifications: true,
+          onToggle: () => {},
+        }),
+      );
+      expect(unreadHtml).toContain("bg-flame");
+      expect(unreadHtml).toContain('aria-label="Notificaciones sin leer"');
+
+      const openHtml = renderToStaticMarkup(
+        React.createElement(HeaderNotifications, {
+          notificationsOpen: true,
+          hasUnreadNotifications: false,
+          onToggle: () => {},
+        }),
+      );
+      expect(openHtml).toContain("Todo al día");
+      expect(openHtml).not.toContain("bg-flame");
+    });
+
+    it("renderiza resultados de navegación rápida y estado vacío en HeaderSearchOverlay", () => {
+      const resultsHtml = renderToStaticMarkup(
+        React.createElement(HeaderSearchOverlay, {
+          isOpen: true,
+          searchQuery: "suscrip",
+          onSearchQueryChange: () => {},
+          onClose: () => {},
+          inputRef: { current: null },
+          results: [
+            {
+              label: "Suscripción y facturación",
+              href: "/configuracion?tab=suscripcion",
+              category: "Atajo",
+            },
+          ],
+        }),
+      );
+      expect(resultsHtml).toContain("Suscripción y facturación");
+      expect(resultsHtml).toContain("Atajo");
+
+      const emptyHtml = renderToStaticMarkup(
+        React.createElement(HeaderSearchOverlay, {
+          isOpen: true,
+          searchQuery: "inexistente",
+          onSearchQueryChange: () => {},
+          onClose: () => {},
+          inputRef: { current: null },
+          results: [],
+        }),
+      );
+      expect(emptyHtml).toContain("Sin secciones coincidentes");
     });
   });
 
@@ -169,12 +242,18 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).toContain("bg-surface");
       expect(html).toContain("border-border");
 
-      // 5 Accesos
+      // 5 Accesos y módulos simulados deshabilitados con "Pronto"
       expect(html).toContain("Inicio");
       expect(html).toContain("Calendario");
       expect(html).toContain("Pagos");
       expect(html).toContain("Reportes");
       expect(html).toContain("Más");
+      expect(html).toContain("Pronto");
+      expect(html).toContain('data-href="/pagos"');
+      expect(html).toContain('data-href="/reportes"');
+      expect(html).toContain('aria-disabled="true"');
+      expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
+      expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
 
       // FAB flotante Nueva cita
       expect(html).toContain("fixed bottom-20 right-4");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
 import { apiError } from "@/lib/utils/api-error";
 import { listNegocioAccess } from "@/lib/auth/negocio-access";
 import { cookies } from "next/headers";
@@ -10,7 +10,7 @@ import { cookies } from "next/headers";
 export async function POST(request: Request) {
   try {
     // Control de Tráfico: Rate Limiting por IP (Máx 10 intentos en 5 minutos)
-    if (process.env.NODE_ENV !== "test") {
+    if (shouldEnforceRateLimit()) {
       const rateLimit = await checkRateLimit(request, {
         limit: 10,
         windowMs: 5 * 60 * 1000,
@@ -72,32 +72,24 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Consultar datos del negocio del usuario
+    // 3. Consultar datos del negocio y suscripción en paralelo
     const admin = createAdminClient();
     const access = (await listNegocioAccess(authData.user))[0];
     try { (await cookies()).delete("agendur_business"); } catch { /* Tests outside request context. */ }
-    const { data: negocio, error: negocioError } = await admin
-      .from("negocios")
-      .select("id, nombre_comercial, slug, giro_comercial, logo_url")
-      .eq("id", access?.negocioId ?? "00000000-0000-0000-0000-000000000000")
-      .maybeSingle();
 
-    if (negocioError) {
-      Sentry.captureException(negocioError);
-    }
-
-    // 4. Consultar suscripción activa
+    let negocio: { id: string; nombre_comercial: string; slug: string; giro_comercial: string; logo_url: string | null } | null = null;
     let suscripcion = null;
-    if (negocio?.id && access?.role === "owner") {
-      const { data: subData } = await admin
-        .from("suscripciones")
-        .select(
-          "plan_nombre, estado, current_period_end, limite_sucursales, limite_profesionales",
-        )
-        .eq("negocio_id", negocio.id)
-        .maybeSingle();
 
-      suscripcion = subData;
+    if (access?.negocioId) {
+      const [negocioRes, subRes] = await Promise.all([
+        admin.from("negocios").select("id, nombre_comercial, slug, giro_comercial, logo_url").eq("id", access.negocioId).maybeSingle(),
+        access.role === "owner"
+          ? admin.from("suscripciones").select("plan_nombre, estado, current_period_end, limite_sucursales, limite_profesionales").eq("negocio_id", access.negocioId).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (negocioRes.error) Sentry.captureException(negocioRes.error);
+      negocio = negocioRes.data;
+      if (negocio?.id && subRes.data) suscripcion = subRes.data;
     }
 
     return NextResponse.json({

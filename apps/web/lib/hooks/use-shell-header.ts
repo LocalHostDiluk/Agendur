@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import {
   emptySubscribe,
+  filterShellSearch,
   getIsMacSnapshot,
   getServerIsMacSnapshot,
 } from "@/lib/utils/shell-navigation";
 
 export function useShellHeader() {
+  const router = useRouter();
   const isMac = useSyncExternalStore(
     emptySubscribe,
     getIsMacSnapshot,
@@ -20,7 +23,7 @@ export function useShellHeader() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
 
   useEffect(() => {
     if (isSearchOpen && searchInputRef.current) {
@@ -30,6 +33,7 @@ export function useShellHeader() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setIsSearchOpen((prev) => !prev);
@@ -40,6 +44,7 @@ export function useShellHeader() {
   }, []);
 
   useEffect(() => {
+    if (!notificationsOpen) return;
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target?.closest("[data-header-notifs]")) {
@@ -48,11 +53,22 @@ export function useShellHeader() {
     };
     window.addEventListener("click", handleGlobalClick);
     return () => window.removeEventListener("click", handleGlobalClick);
-  }, []);
+  }, [notificationsOpen]);
 
   const closeSearch = () => {
     setIsSearchOpen(false);
     setSearchQuery("");
+  };
+
+  const searchResults = isSearchOpen ? filterShellSearch(searchQuery) : [];
+
+  const handleSearchSubmit = (href?: string) => {
+    const target =
+      href ||
+      (isSearchOpen ? searchResults[0]?.href : filterShellSearch(searchQuery)[0]?.href);
+    if (!target) return;
+    router.push(target);
+    closeSearch();
   };
 
   const toggleNotifications = () => {
@@ -70,6 +86,8 @@ export function useShellHeader() {
     setSearchQuery,
     searchInputRef,
     closeSearch,
+    searchResults,
+    handleSearchSubmit,
     notificationsOpen,
     hasUnreadNotifications,
     toggleNotifications,

@@ -1,17 +1,16 @@
 "use client";
 
-import { Clock, Trash2 } from "lucide-react";
+import { Clock, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import {
-  getServicioDuracion,
-  formatServicioPrecio,
-} from "@/lib/utils/sucursales-formatters";
+import { getServicioDuracion, formatServicioPrecio } from "@/lib/utils/sucursales-formatters";
 import type { Servicio } from "@/lib/types";
 
 interface SucursalesServiceRowProps {
   servicio: Servicio;
   isUpdating: boolean;
+  canWrite?: boolean;
+  onEdit?: (servicio: Servicio) => void;
   onToggleActivo: (id: string, isActivo: boolean) => void;
   onDelete: (servicio: Servicio) => void;
 }
@@ -19,6 +18,8 @@ interface SucursalesServiceRowProps {
 export function SucursalesServiceRow({
   servicio: s,
   isUpdating,
+  canWrite = true,
+  onEdit,
   onToggleActivo,
   onDelete,
 }: SucursalesServiceRowProps) {
@@ -29,13 +30,9 @@ export function SucursalesServiceRow({
     <tr className="hover:bg-surface-alt/50 transition-colors">
       <td className="py-3.5 px-4 sm:px-6">
         <div className="space-y-0.5">
-          <span className="font-semibold text-text-primary block">
-            {s.nombre}
-          </span>
+          <span className="font-semibold text-text-primary block">{s.nombre}</span>
           {s.descripcion && (
-            <p className="text-xs text-text-secondary line-clamp-1 max-w-xs sm:max-w-md">
-              {s.descripcion}
-            </p>
+            <p className="text-xs text-text-secondary line-clamp-1 max-w-xs sm:max-w-md">{s.descripcion}</p>
           )}
         </div>
       </td>
@@ -61,32 +58,32 @@ export function SucursalesServiceRow({
       </td>
 
       <td className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant={isActivo ? "outline" : "secondary"}
-            size="sm"
-            disabled={isUpdating}
-            onClick={() => onToggleActivo(s.id, isActivo)}
-            aria-label={
-              isActivo
-                ? `Pausar servicio ${s.nombre}`
-                : `Activar servicio ${s.nombre}`
-            }
-            className="h-8 px-3 text-xs"
-          >
-            {isUpdating ? "…" : isActivo ? "Pausar" : "Activar"}
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => onDelete(s)}
-            aria-label={`Eliminar servicio ${s.nombre}`}
-            className="h-8 px-2.5 text-xs"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Eliminar</span>
-          </Button>
-        </div>
+        {canWrite && (
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outline" size="sm" onClick={() => onEdit?.(s)}
+              aria-label={`Editar servicio ${s.nombre}`} className="h-8 px-2.5 text-xs"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Editar</span>
+            </Button>
+            <Button
+              variant={isActivo ? "outline" : "secondary"} size="sm" disabled={isUpdating}
+              onClick={() => onToggleActivo(s.id, isActivo)}
+              aria-label={isActivo ? `Pausar servicio ${s.nombre}` : `Activar servicio ${s.nombre}`}
+              className="h-8 px-3 text-xs"
+            >
+              {isUpdating ? "…" : isActivo ? "Pausar" : "Activar"}
+            </Button>
+            <Button
+              variant="danger" size="sm" onClick={() => onDelete(s)}
+              aria-label={`Eliminar servicio ${s.nombre}`} className="h-8 px-2.5 text-xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Eliminar</span>
+            </Button>
+          </div>
+        )}
       </td>
     </tr>
   );

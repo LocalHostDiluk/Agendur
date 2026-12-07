@@ -71,7 +71,7 @@ export function SidebarBranchSelector({
               <Store className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <span
-              className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-[#46B88A] ring-2 ring-[#110D15]"
+              className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[#110D15] ${activeSucursal ? "bg-[#46B88A]" : "bg-[#8B67C4]"}`}
               aria-hidden="true"
             />
           </button>
@@ -99,8 +99,8 @@ export function SidebarBranchSelector({
             <div className="relative size-8 rounded-lg bg-gradient-to-br from-[#6E49A6]/25 to-[#6E49A6]/10 border border-[#6E49A6]/30 flex items-center justify-center text-[#D1BEE8] shrink-0 shadow-inner">
               <Store className="w-4 h-4" strokeWidth={1.75} />
               <span
-                className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-[#46B88A] ring-2 ring-[#110D15]"
-                title="Sucursal activa"
+                className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[#110D15] ${activeSucursal ? "bg-[#46B88A]" : "bg-[#8B67C4]"}`}
+                title={activeSucursal ? "Filtro de sede activo" : "Todas las sedes"}
               />
             </div>
 

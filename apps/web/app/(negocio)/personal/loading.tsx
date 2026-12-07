@@ -8,13 +8,14 @@ export function PersonalLoading() {
       aria-label="Cargando personal y equipo"
     >
       {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bricolage font-bold text-text-primary tracking-tight">
             Personal y equipo
           </h1>
           <p className="text-sm text-text-secondary mt-1">
-            Administra los colaboradores, roles, asignación de servicios y turnos de trabajo.
+            Gestiona los especialistas y colaboradores de tu negocio, sus
+            especialidades y horarios de trabajo.
           </p>
         </div>
         <SkeletonBlock className="h-[44px] w-48 rounded-lg shrink-0" />

@@ -16,9 +16,10 @@ export interface CatalogoResponse {
 export function useCatalogo(slug?: string | null) {
   return useQuery({
     queryKey: ["cliente", "catalogo", slug],
-    queryFn: () =>
+    queryFn: ({ signal }: { signal?: AbortSignal } = {}) =>
       apiFetch<CatalogoResponse>(
         `/api/cliente/catalogo?slug=${encodeURIComponent(slug!)}`,
+        { signal },
       ),
     enabled: Boolean(slug),
     staleTime: 10 * 60 * 1000,

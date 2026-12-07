@@ -1,3 +1,6 @@
+"use client";
+
+import { memo } from "react";
 import {
   TrendingUp,
   Percent,
@@ -5,7 +8,7 @@ import {
   DollarSign,
 } from "lucide-react";
 
-export function ReportesKpiGrid() {
+export const ReportesKpiGrid = memo(function ReportesKpiGrid() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
       {/* KPI 1: Destacada (Tasa de ocupación promedio) */}
@@ -72,4 +75,4 @@ export function ReportesKpiGrid() {
       </div>
     </div>
   );
-}
+});

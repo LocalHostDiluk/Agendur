@@ -89,3 +89,9 @@ Desktop.ini
 
 # landing page no utilizada
 /landing
+
+# Lighthouse benchmarks
+.lighthouse/
+**/.lighthouse/
+.lighthouseci/
+**/.lighthouseci/

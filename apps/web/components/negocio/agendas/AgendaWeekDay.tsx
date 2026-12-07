@@ -5,21 +5,23 @@ import type { useAgendaDerived } from "@/lib/hooks/use-agenda-derived";
 interface AgendaWeekDayProps {
   day: ReturnType<typeof useAgendaDerived>["weekDays"][number];
   citasByDay: Partial<Record<string, Cita[]>>;
-  servicios: Servicio[];
+  servicios?: Servicio[];
+  servicioById?: Map<string, Servicio>;
   setSelectedCita: (cita: Cita) => void;
+  className?: string;
 }
 
-export function AgendaWeekDay({ day, citasByDay, servicios, setSelectedCita }: AgendaWeekDayProps) {
-                const dayCitas = citasByDay[day.ymd] ?? [];
+export function AgendaWeekDay({ day, citasByDay, servicios, servicioById, setSelectedCita, className }: AgendaWeekDayProps) {
+  const dayCitas = citasByDay[day.ymd] ?? [];
 
   return (
-<div
-                    className={`rounded-[var(--radius-lg)] border flex flex-col min-h-[320px] transition-all duration-100 ease-out ${
-                      day.isToday
-                        ? "bg-surface border-grape/40 shadow-xs ring-1 ring-grape/20"
-                        : "bg-surface border-border"
-                    }`}
-                  >
+    <div
+      className={`rounded-[var(--radius-lg)] border flex flex-col min-h-[320px] transition-all duration-100 ease-out ${
+        day.isToday
+          ? "bg-surface border-grape/40 shadow-xs ring-1 ring-grape/20"
+          : "bg-surface border-border"
+      }${className ? ` ${className}` : ""}`}
+    >
                     {/* Encabezado del Día */}
                     <div
                       className={`p-3 border-b text-center rounded-t-[var(--radius-lg)] ${
@@ -54,7 +56,7 @@ export function AgendaWeekDay({ day, citasByDay, servicios, setSelectedCita }: A
                         </div>
                       ) : (
                         dayCitas.map((c) => (
-                          <AgendaWeekCita key={c.id} c={c} servicios={servicios} setSelectedCita={setSelectedCita} />
+                          <AgendaWeekCita key={c.id} c={c} servicios={servicios} servicioById={servicioById} setSelectedCita={setSelectedCita} />
                         ))
                       )}
                     </div>

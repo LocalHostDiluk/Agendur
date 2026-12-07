@@ -1,33 +1,45 @@
 import type { Cita } from "@/lib/types";
+import { isCalendarDate } from "./business-date";
 
-export function getDashboardIncomeMetrics(citas: Cita[], ingresosConfirmados: number) {
+export function parseReferenceDate(hoy?: string | null) {
+  if (hoy && isCalendarDate(hoy)) {
+    const [year, month, day] = hoy.split("-").map(Number);
+    return { year, month, day };
+  }
   const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const currentMonthPrefix = `${yyyy}-${mm}`;
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    day: now.getDate(),
+  };
+}
 
-  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const prevYyyy = prevDate.getFullYear();
-  const prevMm = String(prevDate.getMonth() + 1).padStart(2, "0");
-  const prevMonthPrefix = `${prevYyyy}-${prevMm}`;
-
-  const actual = citas
+function sumConfirmedIncome(citas: Cita[], monthPrefix: string) {
+  return citas
     .filter(
       (c) =>
-        c.fecha?.startsWith(currentMonthPrefix) &&
+        c.fecha?.startsWith(monthPrefix) &&
         (c.estado === "confirmada" || c.estado === "completada"),
     )
     .reduce((sum, c) => sum + (c.precio_total ?? 0), 0);
+}
 
-  const anterior = citas
-    .filter(
-      (c) =>
-        c.fecha?.startsWith(prevMonthPrefix) &&
-        (c.estado === "confirmada" || c.estado === "completada"),
-    )
-    .reduce((sum, c) => sum + (c.precio_total ?? 0), 0);
+export function getDashboardIncomeMetrics(
+  citas: Cita[],
+  ingresosConfirmados = 0,
+  hoy?: string | null,
+) {
+  void ingresosConfirmados;
+  const { year, month } = parseReferenceDate(hoy);
+  const currentMonthPrefix = `${year}-${String(month).padStart(2, "0")}`;
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const prevMonthPrefix = `${prevYear}-${String(prevMonth).padStart(2, "0")}`;
 
-  let pctText = "+12.5%";
+  const actual = sumConfirmedIncome(citas, currentMonthPrefix);
+  const anterior = sumConfirmedIncome(citas, prevMonthPrefix);
+
+  let pctText = "0.0%";
   let positivo = true;
   if (anterior > 0) {
     const diff = ((actual - anterior) / anterior) * 100;
@@ -35,37 +47,36 @@ export function getDashboardIncomeMetrics(citas: Cita[], ingresosConfirmados: nu
     positivo = diff >= 0;
   } else if (actual > 0) {
     pctText = "+100%";
-    positivo = true;
   }
 
   return {
-    ingresosMesActual: actual > 0 ? actual : ingresosConfirmados,
+    ingresosMesActual: actual,
     tendenciaIngresos: { texto: pctText, positivo },
   };
 }
 
 export function getDashboardOccupancy(citas: Cita[]) {
-  if (citas.length === 0) return 78;
+  if (citas.length === 0) return 0;
   const activas = citas.filter(
     (c) => c.estado === "confirmada" || c.estado === "completada",
   ).length;
-  const base = Math.max(citas.length, 8);
-  const rate = Math.min(Math.max(Math.round((activas / base) * 100), 55), 96);
-  return rate || 78;
+  return Math.round((activas / citas.length) * 100);
 }
 
 export function getDashboardAbsences(citas: Cita[]) {
-  const canceladas = citas.filter((c) => c.estado === "cancelada").length;
-  if (citas.length === 0) {
+  const canceladas = citas.filter(
+    (c) => c.estado === "cancelada" || c.estado === "no_asistio",
+  ).length;
+  if (citas.length === 0 || canceladas === 0) {
     return {
-      tasaInasistencias: "2.4",
+      tasaInasistencias: "0.0",
       totalCanceladas: 0,
       inasistenciasElevadas: false,
     };
   }
   const rate = (canceladas / citas.length) * 100;
   return {
-    tasaInasistencias: rate > 0 ? rate.toFixed(1) : "2.4",
+    tasaInasistencias: rate.toFixed(1),
     totalCanceladas: canceladas,
     inasistenciasElevadas: rate > 5,
   };

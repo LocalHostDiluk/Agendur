@@ -15,22 +15,17 @@ export class SubscriptionExpiredError extends Error {
 
 /**
  * Evalúa si una suscripción se encuentra activa y vigente.
- * Soporta planes de pago, periodo de prueba y base para futuro modelo Freemium.
+ * Soporta planes de pago y periodos de prueba.
  */
 export function isSubscriptionActive(suscripcion: Suscripcion): boolean {
-  // 1. Base para futuro modelo Freemium: plan gratuito siempre activo
-  if (suscripcion.plan_nombre === "free") {
-    return true;
-  }
-
-  // 2. Estados explícitamente cancelados o vencidos
+  // 1. Estados explícitamente cancelados o vencidos
   if (suscripcion.estado === "canceled" || suscripcion.estado === "past_due") {
     return false;
   }
 
   const ahora = new Date();
 
-  // 3. Validación de periodo de prueba (trialing)
+  // 2. Validación de periodo de prueba (trialing)
   if (suscripcion.estado === "trialing") {
     if (suscripcion.trial_ends_at) {
       return new Date(suscripcion.trial_ends_at) >= ahora;
@@ -38,7 +33,7 @@ export function isSubscriptionActive(suscripcion: Suscripcion): boolean {
     return new Date(suscripcion.current_period_end) >= ahora;
   }
 
-  // 4. Suscripciones activas
+  // 3. Suscripciones activas
   if (suscripcion.estado === "active") {
     return new Date(suscripcion.current_period_end) >= ahora;
   }

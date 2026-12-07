@@ -15,6 +15,7 @@ interface DashboardBannersProps {
   copyBookingUrl: () => void;
   copied: boolean;
   suscripcion?: Pick<Suscripcion, "estado" | "intervalo"> | null;
+  estaVencida?: boolean;
   planNombre: string;
   sucursalesUsadas: number;
   sucursalesLimite: number;
@@ -33,6 +34,7 @@ export function DashboardBanners({
   copyBookingUrl,
   copied,
   suscripcion,
+  estaVencida,
   planNombre,
   sucursalesUsadas,
   sucursalesLimite,
@@ -63,6 +65,7 @@ export function DashboardBanners({
           />
           <DashboardSubscriptionCard
             suscripcion={suscripcion}
+            estaVencida={estaVencida}
             planNombre={planNombre}
             sucursalesUsadas={sucursalesUsadas}
             sucursalesLimite={sucursalesLimite}

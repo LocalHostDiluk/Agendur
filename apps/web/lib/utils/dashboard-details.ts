@@ -1,5 +1,4 @@
-import type { AuthMeResponse } from "@/lib/hooks/use-auth-me";
-import type { Cita, Sucursal, Suscripcion } from "@/lib/types";
+import type { AuthMeResponse, Cita, Sucursal, Suscripcion } from "@/lib/types";
 
 interface DashboardBannerDetailsOptions {
   auth: AuthMeResponse | undefined;
@@ -8,18 +7,45 @@ interface DashboardBannerDetailsOptions {
   configNombre?: string;
   sucursalesUsadas?: number;
   sucursalesLimite?: number;
+  estaVencida?: boolean;
+}
+
+function isSuscripcionExpiredFallback(suscripcion: Suscripcion | null | undefined): boolean {
+  if (!suscripcion) return false;
+  if (
+    suscripcion.estado === "canceled" ||
+    suscripcion.estado === "past_due" ||
+    suscripcion.estado === "paused"
+  ) {
+    return true;
+  }
+  const now = Date.now();
+  if (
+    suscripcion.estado === "trialing" &&
+    suscripcion.trial_ends_at &&
+    new Date(suscripcion.trial_ends_at).getTime() < now
+  ) {
+    return true;
+  }
+  if (suscripcion.current_period_end && new Date(suscripcion.current_period_end).getTime() < now) {
+    return true;
+  }
+  return false;
 }
 
 export function getDashboardBannerDetails({
-  auth, suscripcion, sucursalesList, configNombre, sucursalesUsadas, sucursalesLimite,
+  auth, suscripcion, sucursalesList, configNombre, sucursalesUsadas, sucursalesLimite, estaVencida,
 }: DashboardBannerDetailsOptions) {
   const negocio = auth?.negocio;
+  const resolvedEstaVencida =
+    typeof estaVencida === "boolean" ? estaVencida : isSuscripcionExpiredFallback(suscripcion);
   return {
     nombreNegocioRescatado: negocio?.nombre_comercial ?? configNombre ??
       (sucursalesList[0]?.nombre ? sucursalesList[0].nombre : null),
     nombreUsuario: auth?.perfil?.nombres ?? auth?.user?.email ?? "bienvenido",
     nombreNegocio: negocio?.nombre_comercial,
     suscripcion,
+    estaVencida: resolvedEstaVencida,
     planNombre: suscripcion?.plan_nombre ?? "Estándar",
     sucursalesCount: sucursalesList.length,
     sucursalesUsadas: sucursalesUsadas ?? auth?.sucursalesCount ??

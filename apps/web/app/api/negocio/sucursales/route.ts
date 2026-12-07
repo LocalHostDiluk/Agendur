@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { NegocioAccessError, requireNegocioAccess } from "@/lib/auth/negocio-access";
 import { apiError, apiSuccess } from "@/lib/utils/api-error";
-import { consultarSucursales, crearSucursalDesdeDatos, eliminarSucursal } from "@/lib/backend/sucursales/servicio";
+import {
+  actualizarSucursal,
+  consultarSucursales,
+  crearSucursalDesdeDatos,
+  eliminarSucursal,
+} from "@/lib/backend/sucursales/servicio";
 
 export async function GET() {
   try {
@@ -33,6 +38,23 @@ export async function POST(request: NextRequest) {
     }
     return apiError(error, "Error al crear sucursal.", {
       extra: { route: "POST /api/negocio/sucursales" },
+    });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const access = await requireNegocioAccess("branches:write");
+    const body: unknown = await request.json().catch(() => null);
+    const result = await actualizarSucursal(access, body);
+    if (result instanceof NextResponse) return result;
+    return apiSuccess(result);
+  } catch (error: unknown) {
+    if (error instanceof NegocioAccessError) {
+      return apiError(error.message, undefined, { status: error.status, code: error.code });
+    }
+    return apiError(error, "Error al actualizar sucursal.", {
+      extra: { route: "PATCH /api/negocio/sucursales" },
     });
   }
 }

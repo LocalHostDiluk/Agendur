@@ -9,18 +9,16 @@ interface DashboardGraficasProps {
   totalCitasMostradas: number;
   ingresosPorMes: ReturnType<typeof getDashboardMonthlySeries>;
   totalIngresos6Meses: number;
-  activeBarIndex: number | null;
-  setActiveBarIndex: (index: number | null) => void;
-  mounted: boolean;
+  mounted?: boolean;
   isSyncError: boolean;
   citasError: boolean;
   handleRetryAll: () => Promise<void>;
   isRetrying: boolean;
 }
 
-export function DashboardGraficas({ rangoCitas, setRangoCitas, citasPorDia, totalCitasMostradas, ingresosPorMes, totalIngresos6Meses, activeBarIndex, setActiveBarIndex, mounted, isSyncError, citasError, handleRetryAll, isRetrying }: DashboardGraficasProps) {
+export function DashboardGraficas({ rangoCitas, setRangoCitas, citasPorDia, totalCitasMostradas, ingresosPorMes, totalIngresos6Meses, mounted = true, isSyncError, citasError, handleRetryAll, isRetrying }: DashboardGraficasProps) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 panel-section-deferred">
       <DashboardCitasChart
         rangoCitas={rangoCitas} setRangoCitas={setRangoCitas}
         citasPorDia={citasPorDia} totalCitasMostradas={totalCitasMostradas}
@@ -29,7 +27,6 @@ export function DashboardGraficas({ rangoCitas, setRangoCitas, citasPorDia, tota
       />
       <DashboardIngresosChart
         ingresosPorMes={ingresosPorMes} totalIngresos6Meses={totalIngresos6Meses}
-        activeBarIndex={activeBarIndex} setActiveBarIndex={setActiveBarIndex}
         mounted={mounted} isSyncError={isSyncError} citasError={citasError}
       />
     </div>

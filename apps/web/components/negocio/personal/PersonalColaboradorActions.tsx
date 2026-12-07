@@ -1,7 +1,7 @@
 "use client";
 import { CalendarDays, Pencil, UserX, UserCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import type { UnifiedColaborador } from "@/app/(negocio)/personal/page";
+import type { UnifiedColaborador } from "@/lib/types";
 interface PersonalColaboradorActionsProps {
   colab: UnifiedColaborador;
   esActivo: boolean;
@@ -19,7 +19,11 @@ export function PersonalColaboradorActions({ colab, esActivo, setActiveTab, setC
                             type="button"
                             variant="secondary"
                             size="sm"
-                            onClick={() => setActiveTab("horarios")}
+                            onClick={() => {
+                              setActiveTab("horarios");
+                              setColaboradorAEditar(colab);
+                              setIsEditModalOpen(true);
+                            }}
                             className="gap-1 text-xs"
                           >
                             <CalendarDays className="w-3.5 h-3.5 text-grape" />

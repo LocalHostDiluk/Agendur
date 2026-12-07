@@ -1,26 +1,16 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import "@/app/(landing)/landing.css";
 
 export interface LegalSectionItem {
   id: string;
   label: string;
 }
 
-export function PendingField({ children }: { children: ReactNode }) {
-  return (
-    <span className="my-1 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-dashed border-[#6E49A6]/50 bg-[#6E49A6]/10 px-2.5 py-1 text-xs font-medium text-[#4F327D] dark:border-[#8B67C4]/50 dark:bg-[#8B67C4]/15 dark:text-[#D1BEE8]">
-      <strong className="font-mono text-[11px] uppercase tracking-wider text-[#6E49A6] dark:text-[#B99CE8]">
-        Por completar:
-      </strong>
-      <span>{children}</span>
-    </span>
-  );
-}
-
 export function LegalDraftShell({
   title,
   subtitle,
-  lastUpdated = "Versión Preliminar v1.0 · Septiembre 2026",
+  lastUpdated = "Versión Vigente v1.0 · Septiembre 2026",
   activeDoc,
   sections = [],
   children,
@@ -108,11 +98,7 @@ export function LegalDraftShell({
                 ))}
               </ul>
               <div className="mt-4 border-t border-[#D8D0BF] pt-3 text-[11px] leading-relaxed text-[#6B6355] dark:border-[#332B3D] dark:text-[#A79FAE]">
-                Los campos con etiqueta{" "}
-                <span className="font-mono font-semibold text-[#6E49A6] dark:text-[#B99CE8]">
-                  Por completar:
-                </span>{" "}
-                corresponden a datos societarios y operativos en proceso de alta final.
+                Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.
               </div>
             </div>
           </aside>

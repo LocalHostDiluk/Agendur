@@ -7,24 +7,20 @@ export function SucursalesLoading() {
       aria-busy="true"
       aria-label="Cargando sucursales y servicios"
     >
-      {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bricolage font-bold text-text-primary tracking-tight">
             Servicios y sucursales
           </h1>
           <p className="text-sm text-text-secondary mt-1">
-            Administra las sedes físicas de tu negocio y el catálogo de
-            servicios ofrecidos.
+            Administra las sedes físicas de tu negocio y el catálogo de servicios ofrecidos.
           </p>
         </div>
-
         <SkeletonBlock className="h-[44px] w-40 rounded-xl shrink-0" />
       </div>
 
-      {/* Píldoras de navegación (Tabs) */}
       <div className="flex items-center gap-2 border-b border-border pb-3">
-        <div className="inline-flex items-center p-1 bg-surface-alt/70 border border-border rounded-xl text-xs sm:text-sm font-medium">
+        <div className="inline-flex items-center p-1 bg-surface-alt/70 border border-border rounded-xl">
           <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface shadow-xs">
             <SkeletonBlock className="w-4 h-4 rounded" />
             <SkeletonText className="w-16 h-4" />
@@ -38,27 +34,36 @@ export function SucursalesLoading() {
         </div>
       </div>
 
-      {/* Grid de tarjetas de sucursales / servicios */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div
-            key={i}
-            className="p-6 rounded-2xl bg-surface border border-border space-y-4"
-          >
+      <div className="hidden sm:block rounded-2xl bg-surface border border-border overflow-hidden shadow-xs">
+        <div className="divide-y divide-border p-4">
+          {[1, 2, 3, 4].map((row) => (
+            <div key={row} className="flex items-center justify-between gap-4 py-3.5">
+              <div className="flex items-center gap-3 w-1/4">
+                <SkeletonBlock className="w-9 h-9 rounded-xl shrink-0" />
+                <SkeletonText className="w-32 h-4" />
+              </div>
+              <SkeletonText className="w-1/4 h-3.5" />
+              <SkeletonText className="w-24 h-3.5" />
+              <SkeletonBlock className="w-16 h-6 rounded-full" />
+              <SkeletonBlock className="w-20 h-8 rounded-lg" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="block sm:hidden space-y-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="p-4 rounded-2xl bg-surface border border-border space-y-3.5">
             <div className="flex justify-between items-start">
-              <SkeletonBlock className="w-10 h-10 rounded-xl" />
+              <div className="flex items-center gap-2.5">
+                <SkeletonBlock className="w-9 h-9 rounded-xl shrink-0" />
+                <SkeletonText className="w-36 h-4" />
+              </div>
               <SkeletonBlock className="w-16 h-5 rounded-full" />
             </div>
-
-            <div className="space-y-2">
-              <SkeletonBlock className="w-3/4 h-5 rounded" />
-              <SkeletonBlock className="w-full h-4 rounded" />
-              <SkeletonBlock className="w-1/2 h-4 rounded" />
-            </div>
-
-            <div className="pt-3 border-t border-border flex justify-between items-center">
-              <SkeletonBlock className="w-24 h-4 rounded" />
-              <SkeletonBlock className="w-16 h-4 rounded" />
+            <div className="space-y-2 pt-2 border-t border-border/60">
+              <SkeletonText className="w-full h-3.5" />
+              <SkeletonText className="w-2/3 h-3.5" />
             </div>
           </div>
         ))}

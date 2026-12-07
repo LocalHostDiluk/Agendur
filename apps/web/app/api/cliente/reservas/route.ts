@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crearReservaCita } from "@/lib/backend/reservas/crear-reserva";
-import { apiError, apiSuccess } from "@/lib/utils/api-error";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { apiError, apiSuccess, isValidResourceId } from "@/lib/utils/api-error";
+import { checkRateLimit, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
 import { isCalendarDate } from "@/lib/utils/business-date";
 
 /**
@@ -10,16 +10,24 @@ import { isCalendarDate } from "@/lib/utils/business-date";
  */
 export async function POST(request: NextRequest) {
   try {
-    if (process.env.NODE_ENV !== "test") {
+    if (shouldEnforceRateLimit()) {
       const limit = await checkRateLimit(request, {
         limit: 20,
         windowMs: 10 * 60 * 1000,
         keyPrefix: "cliente:reservas",
       });
       if (!limit.success) {
+        const retrySeconds = Math.max(1, Math.ceil((limit.resetTime - Date.now()) / 1000));
         return NextResponse.json(
           { success: false, ok: false, code: "RATE_LIMITED", error: "Demasiados intentos de reserva. Intenta más tarde." },
-          { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((limit.resetTime - Date.now()) / 1000))) } },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(retrySeconds),
+              "X-RateLimit-Limit": String(limit.limit),
+              "X-RateLimit-Remaining": String(limit.remaining),
+            },
+          },
         );
       }
     }
@@ -55,11 +63,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if ([sucursalId, servicioId, profesionalId].some((id) => typeof id !== "string" || !id.trim()) ||
+    const cleanPhone = typeof clientePhone === "string"
+      ? clientePhone.replace(/[\s\-().]/g, "").trim()
+      : null;
+
+    if ([sucursalId, servicioId, profesionalId].some((id) => !isValidResourceId(id)) ||
         typeof clienteNombre !== "string" || !clienteNombre.trim() || clienteNombre.trim().length > 100 ||
         typeof clienteApellido !== "string" || !clienteApellido.trim() || clienteApellido.trim().length > 100 ||
         (clientePhone !== undefined && clientePhone !== null &&
-          (typeof clientePhone !== "string" || (clientePhone.trim() && !/^\+?[1-9]\d{7,14}$/.test(clientePhone.trim())))) ||
+          (typeof clientePhone !== "string" || (clientePhone.trim() !== "" && !/^\+?[1-9]\d{7,14}$/.test(cleanPhone ?? "")))) ||
         (clienteEmail !== undefined && clienteEmail !== null &&
           (typeof clienteEmail !== "string" || (clienteEmail.trim() &&
             (clienteEmail.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail.trim()))))) ||
@@ -83,12 +95,12 @@ export async function POST(request: NextRequest) {
     }
 
     const nuevaCita = await crearReservaCita({
-      sucursalId: sucursalId as string,
-      servicioId: servicioId as string,
-      profesionalId: profesionalId as string,
+      sucursalId: (sucursalId as string).trim(),
+      servicioId: (servicioId as string).trim(),
+      profesionalId: (profesionalId as string).trim(),
       clienteNombre: clienteNombre.trim(),
       clienteApellido: clienteApellido.trim(),
-      clientePhone: typeof clientePhone === "string" ? clientePhone.trim() : null,
+      clientePhone: cleanPhone || null,
       clienteEmail: typeof clienteEmail === "string" ? clienteEmail.trim() : null,
       fecha,
       hora,

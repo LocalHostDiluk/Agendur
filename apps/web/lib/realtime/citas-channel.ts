@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/lib/supabase/client";
 
 export interface CitasChannelOptions {
+  debounceMs?: number;
   onEvent?: (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => void;
 }
 
@@ -23,6 +24,8 @@ export function initCitasRealtimeChannel(
 
   const supabase = createClient();
   const channel = supabase.channel(`negocio-citas-${negocioId}`);
+  const debounceMs = options?.debounceMs ?? 0;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   channel
     .on(
@@ -34,12 +37,31 @@ export function initCitasRealtimeChannel(
         filter: `negocio_id=eq.${negocioId}`,
       },
       (payload) => {
-        queryClient.invalidateQueries({ queryKey: ["negocio", "citas"] });
+        if (debounceMs > 0) {
+          if (debounceTimer) clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            debounceTimer = null;
+            void queryClient.invalidateQueries({
+              queryKey: ["negocio", "citas"],
+              refetchType: "active",
+            });
+          }, debounceMs);
+        } else {
+          void queryClient.invalidateQueries({ queryKey: ["negocio", "citas"] });
+        }
         options?.onEvent?.(payload);
       },
     )
     .subscribe((status) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      const isHidden =
+        typeof document !== "undefined" && document.visibilityState === "hidden";
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+      if (
+        (status === "CHANNEL_ERROR" || status === "TIMED_OUT") &&
+        !isHidden &&
+        !isOffline
+      ) {
         Sentry.captureMessage(`Supabase Realtime Channel Error: ${status}`, {
           extra: { negocioId, status },
         });
@@ -49,6 +71,10 @@ export function initCitasRealtimeChannel(
   return {
     channel,
     unsubscribe: () => {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
       supabase.removeChannel(channel);
     },
   };

@@ -2,7 +2,6 @@
 
 import { Clock, CalendarDays, Calendar as CalendarIcon } from "lucide-react";
 import { AgendaViewTab } from "./AgendaViewTab";
-import { PendingBadge } from "@/components/ui";
 import type { useAgendaUi } from "@/lib/hooks/use-agenda-ui";
 
 interface AgendaViewTabsProps {
@@ -30,11 +29,6 @@ export function AgendaViewTabs({ viewMode, setViewMode }: AgendaViewTabsProps) {
               <AgendaViewTab active={viewMode === "mensual"} onClick={() => setViewMode("mensual")} title="Mensual">
 <CalendarIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                 <span>Mes</span>
-                <PendingBadge
-                  label="Próximamente"
-                  tooltip="Vista mensual con arrastrar y soltar en desarrollo"
-                  className="ml-0.5"
-                />
 </AgendaViewTab>
             </div>
   );

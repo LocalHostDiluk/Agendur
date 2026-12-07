@@ -1,4 +1,5 @@
 import { SkeletonBlock, SkeletonText, SkeletonCircle } from "@/components/ui/Skeleton";
+import { AgendaLoading } from "@/components/negocio/agendas/AgendaLoading";
 
 const DIAS = [
   { nombre: "LUN", dia: 15 }, { nombre: "MAR", dia: 16 }, { nombre: "MIÉ", dia: 17 },
@@ -28,8 +29,8 @@ export function AgendasLoading() {
         <SkeletonBlock className="h-[44px] w-44 rounded-xl shrink-0" />
       </div>
 
-      {/* Barra de Control: Fecha, Alternador de Vista y Filtros */}
-      <div className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-4">
+      {/* Barra de Control + tira compacta semanal de referencia (sin CLS vertical en móvil) */}
+      <div className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-2 flex-wrap">
             <SkeletonBlock className="h-[36px] w-14 rounded-lg" />
@@ -44,40 +45,29 @@ export function AgendasLoading() {
             <SkeletonBlock className="h-[36px] w-36 rounded-xl" />
           </div>
         </div>
-      </div>
 
-      {/* Cuadrícula de Calendario: 7 columnas con números visibles y dots de disponibilidad en .skel-circle de 4px */}
-      <div className="space-y-3">
-        <div className="flex justify-between items-center px-1">
-          <SkeletonText className="w-32 h-4" />
-          <SkeletonText className="w-14 h-4" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+        <div className="grid grid-cols-7 gap-1 pt-2 border-t border-border/60">
           {DIAS.map((item) => (
-            <div
-              key={item.nombre}
-              className="rounded-2xl border border-border bg-surface flex flex-col min-h-[320px]"
-            >
-              <div className="p-3 border-b border-border text-center rounded-t-2xl bg-surface-alt/70">
-                <span className="text-[11px] font-mono font-semibold text-text-secondary block">
-                  {item.nombre}
-                </span>
-                <span className="text-lg font-bricolage font-bold text-text-primary">
-                  {item.dia}
-                </span>
-                <div className="flex justify-center items-center h-2 mt-1">
-                  <SkeletonCircle className="w-1 h-1" />
-                </div>
-              </div>
-
-              <div className="p-2 space-y-2 flex-1">
-                <SkeletonBlock className="h-16 w-full rounded-xl" />
-                <SkeletonBlock className="h-16 w-full rounded-xl" />
-              </div>
+            <div key={item.nombre} className="flex flex-col items-center py-1">
+              <span className="text-[10px] font-mono font-semibold text-text-secondary">
+                {item.nombre}
+              </span>
+              <span className="text-xs font-bricolage font-bold text-text-primary leading-tight">
+                {item.dia}
+              </span>
+              <SkeletonCircle className="w-1 h-1 mt-0.5" />
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Cuerpo unificado con el modo por defecto "cronograma" */}
+      <div className="space-y-3 min-h-[320px]">
+        <div className="flex justify-between items-center px-1">
+          <SkeletonText className="w-32 h-4" />
+          <SkeletonText className="w-28 h-4" />
+        </div>
+        <AgendaLoading loadingCitas viewMode="cronograma" weekDays={[]} />
       </div>
     </div>
   );

@@ -30,6 +30,8 @@ export function Header({
     setSearchQuery,
     searchInputRef,
     closeSearch,
+    searchResults,
+    handleSearchSubmit,
     notificationsOpen,
     hasUnreadNotifications,
     toggleNotifications,
@@ -43,6 +45,8 @@ export function Header({
         onSearchQueryChange={setSearchQuery}
         onClose={closeSearch}
         inputRef={searchInputRef}
+        results={searchResults}
+        onSelectResult={handleSearchSubmit}
       />
 
       {/* Left: Mobile Menu Toggle / Desktop Collapse Toggle + Page Title */}
@@ -92,7 +96,7 @@ export function Header({
           type="button"
           onClick={() => setIsSearchOpen(true)}
           className="hidden md:flex items-center justify-between gap-3 px-3 py-1.5 w-48 lg:w-60 rounded-lg bg-surface-alt hover:bg-surface-alt/80 border border-border text-xs text-text-muted hover:text-text-secondary transition-all cursor-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus:border-grape/60"
-          aria-label="Buscar citas, clientes o servicios (Ctrl+K o ⌘K)"
+          aria-label="Buscar secciones o atajos (Ctrl+K o ⌘K)"
           title="Buscar (Ctrl+K o ⌘K)"
         >
           <div className="flex items-center gap-2 truncate">

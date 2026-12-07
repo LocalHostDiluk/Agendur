@@ -1,4 +1,6 @@
-import { PendingBadge } from "@/components/ui";
+"use client";
+
+import { useCallback } from "react";
 import { AgendaMonthCell } from "./AgendaMonthCell";
 import { formatDisplayMonth } from "@/lib/utils/agenda-display-date";
 import type { Cita } from "@/lib/types";
@@ -19,24 +21,26 @@ interface AgendaMonthProps {
 }
 
 export function AgendaMonth({ loadingCitas, errorCitas, citas, viewMode, monthDays, citasByDay, todayStr, selectedDate, setSelectedDate, setViewMode }: AgendaMonthProps) {
+  const handleSelectCell = useCallback(
+    (ymd: string) => {
+      setSelectedDate(ymd);
+      setViewMode("cronograma");
+    },
+    [setSelectedDate, setViewMode],
+  );
+
   return (
     <>
-{!loadingCitas &&
+      {!loadingCitas &&
         !errorCitas &&
         citas.length > 0 &&
         viewMode === "mensual" && (
           <div className="space-y-3">
             <div className="text-xs font-semibold text-text-secondary flex justify-between items-center px-1">
-              <div className="flex items-center gap-2">
-                <span>
-                  {citas.length}{" "}
-                  {citas.length === 1 ? "cita en el mes" : "citas en el mes"}
-                </span>
-                <PendingBadge
-                  label="Próximamente"
-                  tooltip="Vista mensual con arrastrar y soltar en desarrollo"
-                />
-              </div>
+              <span>
+                {citas.length}{" "}
+                {citas.length === 1 ? "cita en el mes" : "citas en el mes"}
+              </span>
               <span className="font-mono text-text-muted">
                 {formatDisplayMonth(selectedDate)}
               </span>
@@ -59,8 +63,16 @@ export function AgendaMonth({ loadingCitas, errorCitas, citas, viewMode, monthDa
 
               {/* Grilla de Días del Mes */}
               <div className="grid grid-cols-7 divide-x divide-y divide-border">
-                {monthDays.map((cell) => (
-                  <AgendaMonthCell key={cell.ymd} cell={cell} citasByDay={citasByDay} todayStr={todayStr} selectedDate={selectedDate} setSelectedDate={setSelectedDate} setViewMode={setViewMode} />
+                {monthDays.map((cell, idx) => (
+                  <AgendaMonthCell
+                    key={cell.ymd}
+                    cell={cell}
+                    citasByDay={citasByDay}
+                    todayStr={todayStr}
+                    selectedDate={selectedDate}
+                    onSelectCell={handleSelectCell}
+                    className={idx >= 14 ? "panel-row-deferred" : undefined}
+                  />
                 ))}
               </div>
             </div>

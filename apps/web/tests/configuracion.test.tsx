@@ -1,8 +1,16 @@
-import { describe, expect, it } from "bun:test";
-import React from "react";
+import { describe, expect, it, mock, spyOn } from "bun:test";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ConfiguracionPage from "@/app/(negocio)/configuracion/ConfiguracionView";
+import { ConfiguracionTabSuscripcion } from "@/components/negocio/configuracion/ConfiguracionTabSuscripcion";
+import { ConfiguracionTabUsuarios } from "@/components/negocio/configuracion/ConfiguracionTabUsuarios";
+import { useConfiguracionForm } from "@/lib/hooks/use-configuracion-form";
+import { useConfiguracionPortal } from "@/lib/hooks/use-configuracion-portal";
+import { usePersonal, type PersonalMiembro } from "@/lib/hooks/use-negocio-queries";
+import { useCreatePersonal, useUpdatePersonal } from "@/lib/hooks/use-negocio-mutations";
+import { notify } from "@/lib/utils/toast";
 
 const mockConfiguracion = {
   id: "neg-12345",
@@ -36,48 +44,231 @@ const mockSuscripcionData = {
   },
 };
 
+function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+}
+
 function renderWithClient(
   element: React.ReactElement,
   options?: {
     config?: typeof mockConfiguracion | null;
     isLoading?: boolean;
+    capabilities?: string[];
+    suscripcion?: typeof mockSuscripcionData | null;
+    profesionales?: Array<{
+      id: string;
+      nombre: string;
+      apellido?: string;
+      email?: string;
+      cargo?: string;
+      sucursal_id?: string;
+      activo?: boolean;
+      serviciosIds: string[];
+    }>;
+    personal?: PersonalMiembro[];
+    sucursales?: Array<{
+      id: string;
+      nombre: string;
+      direccion: string;
+      ciudad: string;
+      telefono: string;
+      activa: boolean;
+    }>;
   },
 ) {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  const client = createTestQueryClient();
+
+  const capabilities = options?.capabilities ?? [
+    "config:read",
+    "config:write",
+    "billing:read",
+    "staff:read",
+  ];
 
   client.setQueryData(["auth", "me"], {
     user: { id: "user-1", email: "owner@example.com" },
-    access: { role: "owner", capabilities: ["config:read", "config:write", "billing:read"] },
+    access: { role: "owner", capabilities },
   });
-  if (options?.isLoading) {
-    // Sin datos en caché -> se evalúa como loading
-  } else {
+
+  if (!options?.isLoading) {
     client.setQueryData(["negocio", "configuracion"], {
       configuracion:
         options?.config !== undefined ? options.config : mockConfiguracion,
     });
-    client.setQueryData(["negocio", "suscripcion"], mockSuscripcionData);
-    client.setQueryData(["auth", "me"], {
-      user: { id: "user-1", email: "owner@example.com" },
-      access: { role: "owner", capabilities: ["config:read", "config:write", "billing:read"] },
-    });
+    if (options?.suscripcion !== null) {
+      client.setQueryData(
+        ["negocio", "suscripcion"],
+        options?.suscripcion ?? mockSuscripcionData,
+      );
+    }
+    if (options?.profesionales !== undefined) {
+      client.setQueryData(["negocio", "profesionales", undefined], {
+        profesionales: options.profesionales,
+      });
+    }
+    if (options?.personal !== undefined) {
+      client.setQueryData(["negocio", "personal"], {
+        personal: options.personal,
+      });
+    }
+    if (options?.sucursales !== undefined) {
+      client.setQueryData(["negocio", "sucursales"], {
+        sucursales: options.sucursales,
+      });
+    }
   }
 
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>{element}</QueryClientProvider>,
   );
-  client.clear();
-  return html;
+  return { html, client };
+}
+
+async function withMinimalDom(fn: (container: unknown) => Promise<void>) {
+  type FakeNode = {
+    nodeType: number;
+    nodeName: string;
+    tagName?: string;
+    childNodes: FakeNode[];
+    parentNode: FakeNode | null;
+    ownerDocument: unknown;
+    nodeValue?: string;
+    textContent?: string;
+    data?: string;
+    appendChild: (child: FakeNode) => FakeNode;
+    insertBefore: (child: FakeNode, ref?: FakeNode | null) => FakeNode;
+    removeChild: (child: FakeNode) => FakeNode;
+    addEventListener: () => void;
+    removeEventListener: () => void;
+    setAttribute: () => void;
+    removeAttribute: () => void;
+  };
+  const makeNode = (nodeType: number, name: string, doc: unknown): FakeNode => {
+    const node: FakeNode = {
+      nodeType,
+      nodeName: name,
+      tagName: nodeType === 1 ? name : undefined,
+      childNodes: [],
+      parentNode: null,
+      ownerDocument: doc,
+      appendChild(child) {
+        child.parentNode = node;
+        node.childNodes.push(child);
+        return child;
+      },
+      insertBefore(child, ref) {
+        child.parentNode = node;
+        const idx = ref ? node.childNodes.indexOf(ref) : -1;
+        if (idx === -1) node.childNodes.push(child);
+        else node.childNodes.splice(idx, 0, child);
+        return child;
+      },
+      removeChild(child) {
+        const idx = node.childNodes.indexOf(child);
+        if (idx !== -1) node.childNodes.splice(idx, 1);
+        child.parentNode = null;
+        return child;
+      },
+      addEventListener() {},
+      removeEventListener() {},
+      setAttribute() {},
+      removeAttribute() {},
+    };
+    return node;
+  };
+  const doc: Record<string, unknown> = {
+    nodeType: 9,
+    defaultView: globalThis,
+    activeElement: null,
+    createElement: (tag: string) => makeNode(1, tag.toUpperCase(), doc),
+    createTextNode: (t: string) =>
+      Object.assign(makeNode(3, "#text", doc), { nodeValue: t, textContent: t, data: t }),
+    createComment: (t: string) =>
+      Object.assign(makeNode(8, "#comment", doc), { nodeValue: t, data: t }),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const g = globalThis as Record<string, unknown>;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const activeTimers = new Set<ReturnType<typeof setTimeout>>();
+  const prev = {
+    document: g.document,
+    window: g.window,
+    HTMLIFrameElement: g.HTMLIFrameElement,
+    IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+    setTimeout: g.setTimeout,
+    clearTimeout: g.clearTimeout,
+  };
+  g.document = doc;
+  g.window = globalThis;
+  g.HTMLIFrameElement = function HTMLIFrameElement() {};
+  g.IS_REACT_ACT_ENVIRONMENT = true;
+  g.setTimeout = ((handler: (...args: unknown[]) => void, timeout?: number, ...args: unknown[]) => {
+    const id = originalSetTimeout((...cbArgs: unknown[]) => {
+      activeTimers.delete(id);
+      if (typeof handler === "function") {
+        handler(...cbArgs);
+      }
+    }, timeout, ...args);
+    activeTimers.add(id);
+    return id;
+  }) as typeof setTimeout;
+  g.clearTimeout = ((id?: ReturnType<typeof setTimeout>) => {
+    if (id !== undefined) activeTimers.delete(id);
+    originalClearTimeout(id);
+  }) as typeof clearTimeout;
+  try {
+    await fn(makeNode(1, "DIV", doc));
+  } finally {
+    await act(async () => {
+      await new Promise<void>((resolve) => originalSetTimeout(resolve, 25));
+    });
+    for (const id of activeTimers) {
+      originalClearTimeout(id);
+    }
+    activeTimers.clear();
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete g[k];
+      else g[k] = v;
+    }
+  }
+}
+
+async function drainMacrotasks(ms = 25) {
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+async function cleanupMountedRoot(
+  root: ReturnType<typeof createRoot> | null,
+  client?: QueryClient,
+) {
+  if (client) {
+    await client.cancelQueries();
+  }
+  if (root) {
+    await act(async () => {
+      root.unmount();
+    });
+  }
+  if (client) {
+    await client.cancelQueries();
+    client.clear();
+  }
+  await drainMacrotasks();
 }
 
 describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => {
   it("debe renderizar el encabezado, botón de guardado y los selectores de pestañas", () => {
-    const html = renderWithClient(<ConfiguracionPage />);
+    const { html, client } = renderWithClient(<ConfiguracionPage />);
+    client.clear();
 
     expect(html).toContain("Configuración");
     expect(html).toContain("Administra los parámetros comerciales");
@@ -88,7 +279,8 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
   });
 
   it("debe renderizar los datos del Perfil Comercial con el slug en Space Mono y el enlace del portal", () => {
-    const html = renderWithClient(<ConfiguracionPage initialTab="perfil" />);
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="perfil" />);
+    client.clear();
 
     expect(html).toContain("Barbería &amp; Spa Vintage");
     expect(html).toContain("barberia-vintage");
@@ -103,8 +295,10 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("conservaremos el historial");
   });
 
-  it("debe renderizar la pestaña de Políticas y Reservas con anticipo, switches y política de cancelación", () => {
-    const html = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
+  it("debe renderizar la pestaña de Políticas y Reservas con anticipo, switches y campos Próximamente deshabilitados", () => {
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
+    client.clear();
+
     expect(html).toContain("Cobro de Anticipo / Depósito");
     expect(html).toContain("Exigir anticipo obligatorio en el portal público");
     expect(html).toContain("20%");
@@ -114,15 +308,143 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("Correo electrónico obligatorio");
     expect(html).toContain("Permitir notas y comentarios del cliente");
     expect(html).toContain("Política de Cancelación y Reembolsos");
-    expect(html).toContain(
-      "Cancelaciones con al menos 24 horas de anticipación.",
-    );
+    expect(html).toContain("Cancelaciones con al menos 24 horas de anticipación.");
+    expect(html).toContain("Ventana de Anticipación para Reservas");
+    expect(html).toContain("Próximamente");
+    expect(html).toMatch(/<select[^>]*id="anticipacionMinima"[^>]*disabled/);
+    expect(html).toMatch(/<select[^>]*id="anticipacionMaxima"[^>]*disabled/);
+    expect(html).toContain("opacity-60 cursor-not-allowed");
   });
 
-  it("debe renderizar la pestaña de Plan y Suscripción con capacidad de sedes y botón Stripe", () => {
-    const html = renderWithClient(
+  it("debe renderizar Plantillas de Notificaciones con Próximamente, editor deshabilitado y selectores de previsualización activos", () => {
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="plantillas" />);
+    client.clear();
+
+    expect(html).toContain("Plantillas de Notificaciones");
+    expect(html).toContain("Próximamente");
+    expect(html).toContain("Personalización y envío automatizado próximamente disponible");
+    expect(html).toMatch(/<textarea[^>]*id="templateText"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>\{cliente\}<\/button>/);
+    expect(html).toMatch(/<button[^>]*>.*WhatsApp.*<\/button>/);
+    expect(html).toMatch(/<button[^>]*>.*SMS.*<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Confirmación inmediata<\/button>/);
+    expect(html).toContain("Guardar cambios");
+  });
+
+  it("debe aislar el estado de plantillas por canal y tipo en useConfiguracionForm sin sobrescribirse entre tipos", async () => {
+    await withMinimalDom(async (container) => {
+      const client = createTestQueryClient();
+      let latestForm!: ReturnType<typeof useConfiguracionForm>;
+
+      function Harness() {
+        latestForm = useConfiguracionForm(mockConfiguracion, "plantillas");
+        return null;
+      }
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(
+            <QueryClientProvider client={client}>
+              <Harness />
+            </QueryClientProvider>,
+          );
+        });
+
+        const initialRecWa = latestForm.plantillaWhatsApp;
+        const initialRecSms = latestForm.plantillaSMS;
+
+        await act(async () => {
+          latestForm.setTipoPlantilla("confirmacion");
+        });
+        const initialConfWa = latestForm.plantillaWhatsApp;
+        expect(initialConfWa).not.toBe(initialRecWa);
+
+        await act(async () => {
+          latestForm.setPlantillaWhatsApp("Confirmación personalizada");
+          latestForm.setCanalPlantilla("sms");
+        });
+        await act(async () => {
+          latestForm.insertVariable("{cliente}");
+          latestForm.setTipoPlantilla("cancelacion");
+        });
+        expect(latestForm.plantillaWhatsApp).not.toBe("Confirmación personalizada");
+
+        await act(async () => {
+          latestForm.setTipoPlantilla("recordatorio");
+        });
+        expect(latestForm.plantillaWhatsApp).toBe(initialRecWa);
+        expect(latestForm.plantillaSMS).toBe(initialRecSms);
+
+        await act(async () => {
+          latestForm.setTipoPlantilla("confirmacion");
+        });
+        expect(latestForm.plantillaWhatsApp).toBe("Confirmación personalizada");
+        expect(latestForm.plantillaSMS).toContain("{cliente}");
+      } finally {
+        await cleanupMountedRoot(root, client);
+      }
+    });
+  });
+
+  it("debe ocultar 'Guardar cambios' en Usuarios y roles y Plan y facturación", () => {
+    const usuariosRes = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      profesionales: [],
+    });
+    usuariosRes.client.clear();
+    expect(usuariosRes.html).not.toContain("Guardar cambios");
+
+    const suscripcionRes = renderWithClient(<ConfiguracionPage initialTab="suscripcion" />);
+    suscripcionRes.client.clear();
+    expect(suscripcionRes.html).not.toContain("Guardar cambios");
+  });
+
+  it("debe eliminar la fila ficticia 'Gerente de Operaciones' en Usuarios y mostrar estado vacío limpio", () => {
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      profesionales: [],
+    });
+    client.clear();
+
+    expect(html).not.toContain("Gerente de Operaciones");
+    expect(html).not.toContain("gerencia@negocio.com");
+    expect(html).not.toContain("Matriz Centro");
+    expect(html).toContain("Aún no hay especialistas adicionales registrados en el equipo.");
+  });
+
+  it("no debe disparar queries de suscripción ni profesionales cuando faltan capacidades billing:read y staff:read", () => {
+    const usuariosRes = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      capabilities: ["config:read"],
+      suscripcion: null,
+    });
+    expect(usuariosRes.client.getQueryCache().find({ queryKey: ["negocio", "profesionales", undefined] })).toBeUndefined();
+    expect(usuariosRes.client.getQueryCache().find({ queryKey: ["negocio", "suscripcion"] })?.state.fetchStatus).toBe("idle");
+    usuariosRes.client.clear();
+
+    const withStaff = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      capabilities: ["config:read", "staff:read"],
+      profesionales: [
+        {
+          id: "pro-1",
+          nombre: "Carlos",
+          apellido: "Ruiz",
+          cargo: "Barbero Senior",
+          email: "carlos@barberia.com",
+          activo: true,
+          serviciosIds: [],
+        },
+      ],
+    });
+    withStaff.client.clear();
+    expect(withStaff.html).toContain("Carlos Ruiz");
+    expect(withStaff.html).toContain("Barbero Senior");
+  });
+
+  it("debe renderizar la pestaña de Plan y Suscripción con capacidad de sedes, botón Stripe y badge real por estado", () => {
+    const { html, client } = renderWithClient(
       <ConfiguracionPage initialTab="suscripcion" />,
     );
+    client.clear();
 
     expect(html).toContain("Plan Pro Multi-Sede");
     expect(html).toContain("Activo");
@@ -131,20 +453,339 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("Gestionar facturación y pagos");
     expect(html).toContain("Citas y reservas ilimitadas");
     expect(html).toContain("Recordatorios automáticos");
+
+    const cases: Array<[string | undefined, string]> = [
+      ["active", "Activo"],
+      ["trialing", "Periodo de prueba"],
+      ["past_due", "Pago vencido"],
+      ["paused", "En pausa"],
+      ["canceled", "Cancelado"],
+      [undefined, "Sin plan"],
+    ];
+    for (const [estadoSuscripcion, expectedLabel] of cases) {
+      const badgeHtml = renderToStaticMarkup(
+        <ConfiguracionTabSuscripcion
+          planNombre="Pro"
+          estadoSuscripcion={estadoSuscripcion}
+          sucursalesUsadas={1}
+          sucursalesLimite={3}
+          portalLoading={false}
+          onOpenStripePortal={() => {}}
+        />,
+      );
+      expect(badgeHtml).toContain(expectedLabel);
+    }
+
+    const expiredTrialHtml = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Starter"
+        estadoSuscripcion="trialing"
+        estaVencida={true}
+        sucursalesUsadas={1}
+        sucursalesLimite={1}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+      />,
+    );
+    expect(expiredTrialHtml).toContain("Prueba vencida");
+    expect(expiredTrialHtml).toContain('role="status"');
+    expect(expiredTrialHtml).toContain("Tu suscripción o periodo de prueba ha expirado.");
+
+    const expiredActiveHtml = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Pro"
+        estadoSuscripcion="active"
+        estaVencida={true}
+        sucursalesUsadas={1}
+        sucursalesLimite={3}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+      />,
+    );
+    expect(expiredActiveHtml).toContain("Suscripción vencida");
+    expect(expiredActiveHtml).toContain('role="status"');
   });
 
   it("debe mostrar el esqueleto de carga cuando la consulta está en progreso", () => {
-    const html = renderWithClient(<ConfiguracionPage />, { isLoading: true });
+    const { html, client } = renderWithClient(<ConfiguracionPage />, { isLoading: true });
+    client.clear();
 
     expect(html).toContain("animate-pulse");
     expect(html).toContain('data-testid="config-loading"');
   });
 
   it("debe renderizar el banner accesible de error con botón de reintento si no se encuentra configuración", () => {
-    const html = renderWithClient(<ConfiguracionPage />, { config: null });
+    const { html, client } = renderWithClient(<ConfiguracionPage />, { config: null });
+    client.clear();
 
     expect(html).toContain("No se pudo cargar la configuración");
     expect(html).toContain("Reintentar");
     expect(html).toContain('role="alert"');
+  });
+
+  it("INC-04: debe deshabilitar #cobroAnticipo, #porcentajeAnticipo y preajustes con Próximamente", () => {
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
+    client.clear();
+
+    expect(html).toContain("Cobro de Anticipo / Depósito");
+    expect(html).toContain("Próximamente");
+    expect(html).toContain("Cobro de anticipos en línea mediante pasarela próximamente disponible");
+    expect(html).toMatch(/<button[^>]*id="cobroAnticipo"[^>]*disabled/);
+    expect(html).toMatch(/<input[^>]*id="porcentajeAnticipo"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>20%<\/button>/);
+    expect(html).toContain("opacity-60 cursor-not-allowed");
+  });
+
+  it("INC-05: debe mostrar Starter, Pro y Business y solo mostrar 'Gestionar en Stripe' cuando customerExternalId está definido", () => {
+    const withoutCustomer = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Starter"
+        estadoSuscripcion="trialing"
+        sucursalesUsadas={1}
+        sucursalesLimite={1}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+      />,
+    );
+    expect(withoutCustomer).toContain("Starter");
+    expect(withoutCustomer).toContain("$199 MXN/mes");
+    expect(withoutCustomer).toContain("Pro");
+    expect(withoutCustomer).toContain("$399 MXN/mes");
+    expect(withoutCustomer).toContain("Business");
+    expect(withoutCustomer).toContain("Cotización empresarial");
+    expect(withoutCustomer).not.toContain("Gestionar en Stripe");
+
+    const withCustomer = renderToStaticMarkup(
+      <ConfiguracionTabSuscripcion
+        planNombre="Pro"
+        estadoSuscripcion="active"
+        customerExternalId="cus_12345"
+        sucursalesUsadas={1}
+        sucursalesLimite={3}
+        portalLoading={false}
+        onOpenStripePortal={() => {}}
+        intervaloPlan="anual"
+      />,
+    );
+    expect(withCustomer).toContain("Gestionar en Stripe");
+    expect(withCustomer).toContain("$1,908 MXN/año");
+    expect(withCustomer).toContain("$3,828 MXN/año");
+  });
+
+  it("INC-05: useConfiguracionPortal debe enviar POST /api/negocio/suscripcion y manejar checkoutUrl y pending_confirmation", async () => {
+    const originalFetch = globalThis.fetch;
+    await withMinimalDom(async (container) => {
+      let latestPortal!: ReturnType<typeof useConfiguracionPortal>;
+      const g = globalThis as Record<string, unknown>;
+      const prevLocation = g.location;
+      const loc = { href: "https://agendur.test/configuracion?tab=suscripcion", origin: "https://agendur.test", search: "?tab=suscripcion" };
+      g.location = loc;
+
+      function Harness() {
+        latestPortal = useConfiguracionPortal("mi-negocio", "owner@test.com");
+        return null;
+      }
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(<Harness />);
+        });
+
+        const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+        globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+          calls.push({ url: String(url), body });
+          if (body.plan_nombre === "business") {
+            return Promise.resolve(new Response(JSON.stringify({ ok: true, estado: "pending_confirmation", message: "Solicitud registrada." }), { status: 200 }));
+          }
+          return Promise.resolve(new Response(JSON.stringify({ ok: true, checkoutUrl: "https://checkout.stripe.test/session_1" }), { status: 200 }));
+        }) as unknown as typeof fetch;
+
+        await act(async () => {
+          await latestPortal.handleCambiarPlan("pro");
+        });
+        expect(calls[0]).toEqual({
+          url: "/api/negocio/suscripcion",
+          body: {
+            plan_nombre: "pro",
+            intervalo: "mensual",
+            pasarela: "stripe",
+            successUrl: "https://agendur.test/configuracion?tab=suscripcion",
+            cancelUrl: "https://agendur.test/configuracion?tab=suscripcion",
+          },
+        });
+        expect(loc.href).toBe("https://checkout.stripe.test/session_1");
+
+        await act(async () => {
+          await latestPortal.handleCambiarPlan("business", "manual");
+        });
+        expect(calls[1]?.body.plan_nombre).toBe("business");
+        expect(calls[1]?.body.pasarela).toBe("manual");
+      } finally {
+        await cleanupMountedRoot(root);
+        notify.clear();
+        if (prevLocation === undefined) delete g.location;
+        else g.location = prevLocation;
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
+  it("INC-06: useConfiguracionForm debe sincronizar activeTab con ?tab= cuando initialTab es perfil", async () => {
+    await withMinimalDom(async (container) => {
+      const client = createTestQueryClient();
+      const g = globalThis as Record<string, unknown>;
+      const prevLocation = g.location;
+      g.location = { search: "?tab=suscripcion", href: "https://agendur.test/configuracion?tab=suscripcion" };
+
+      let latestForm!: ReturnType<typeof useConfiguracionForm>;
+      function Harness() {
+        latestForm = useConfiguracionForm(mockConfiguracion, "perfil");
+        return null;
+      }
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(
+            <QueryClientProvider client={client}>
+              <Harness />
+            </QueryClientProvider>,
+          );
+        });
+        expect(latestForm.activeTab).toBe("suscripcion");
+      } finally {
+        await cleanupMountedRoot(root, client);
+        if (prevLocation === undefined) delete g.location;
+        else g.location = prevLocation;
+      }
+    });
+  });
+
+  it("INC-06: ConfiguracionTabUsuarios debe listar ['negocio', 'personal'] y habilitar 'Invitar usuario' con staff:write", () => {
+    const personalList: PersonalMiembro[] = [
+      {
+        id: "col-1",
+        kind: "collaborator",
+        usuarioId: "usr-2",
+        nombre: "Lucía",
+        apellido: "Méndez",
+        email: "lucia@negocio.com",
+        telefono: null,
+        rol: "manager",
+        sucursalId: null,
+        activo: true,
+        servicioIds: [],
+      },
+      {
+        id: "pro-9",
+        kind: "professional",
+        usuarioId: null,
+        nombre: "Diego",
+        apellido: "Castro",
+        email: "diego@negocio.com",
+        telefono: null,
+        rol: "professional",
+        sucursalId: "suc-1",
+        activo: false,
+        servicioIds: [],
+      },
+    ];
+
+    const readOnly = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      capabilities: ["config:read", "staff:read"],
+      personal: personalList,
+      sucursales: [{ id: "suc-1", nombre: "Sede Norte", direccion: "Av 1", ciudad: "MTY", telefono: "8100000000", activa: true }],
+    });
+    readOnly.client.clear();
+    expect(readOnly.html).toContain("Lucía Méndez");
+    expect(readOnly.html).toContain("Diego Castro");
+    expect(readOnly.html).toContain("Todas las sedes");
+    expect(readOnly.html).toContain("Sede Norte");
+    expect(readOnly.html).toMatch(/<button[^>]*\sdisabled(?:=""|\s|>)[^>]*>.*?Invitar usuario.*?<\/button>/);
+
+    const writable = renderWithClient(<ConfiguracionPage initialTab="usuarios" />, {
+      capabilities: ["config:read", "staff:read", "staff:write"],
+      personal: personalList,
+      sucursales: [{ id: "suc-1", nombre: "Sede Norte", direccion: "Av 1", ciudad: "MTY", telefono: "8100000000", activa: true }],
+    });
+    writable.client.clear();
+    expect(writable.html).not.toMatch(/<button[^>]*\sdisabled(?:=""|\s|>)[^>]*>.*?Invitar usuario.*?<\/button>/);
+    expect(writable.html).toContain('aria-label="Rol de Lucía"');
+    expect(writable.html).toContain("Desactivar");
+    expect(writable.html).toContain("Activar");
+
+    const standaloneEmpty = renderToStaticMarkup(
+      <ConfiguracionTabUsuarios canWriteStaff={true} personal={[]} />,
+    );
+    expect(standaloneEmpty).toContain("Aún no hay especialistas adicionales registrados en el equipo.");
+  });
+
+  it("INC-06: usePersonal, useCreatePersonal y useUpdatePersonal deben usar /api/negocio/personal e invalidar cachés", async () => {
+    const originalFetch = globalThis.fetch;
+    await withMinimalDom(async (container) => {
+      const client = createTestQueryClient();
+      const invalidateSpy = spyOn(client, "invalidateQueries");
+      const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+
+      let root: ReturnType<typeof createRoot> | null = null;
+      try {
+        globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+          calls.push({
+            url: String(url),
+            method: init?.method || "GET",
+            body: init?.body ? JSON.parse(String(init.body)) : undefined,
+          });
+          return Promise.resolve(new Response(JSON.stringify({ ok: true, personal: [] }), { status: 200 }));
+        }) as unknown as typeof fetch;
+
+        let createHook!: ReturnType<typeof useCreatePersonal>;
+        let updateHook!: ReturnType<typeof useUpdatePersonal>;
+        function Harness() {
+          usePersonal(true);
+          createHook = useCreatePersonal();
+          updateHook = useUpdatePersonal();
+          return null;
+        }
+
+        root = createRoot(container as unknown as Element);
+        await act(async () => {
+          root!.render(
+            <QueryClientProvider client={client}>
+              <Harness />
+            </QueryClientProvider>,
+          );
+        });
+
+        const query = client.getQueryCache().find({ queryKey: ["negocio", "personal"] });
+        expect(query).toBeDefined();
+
+        await act(async () => {
+          await createHook.mutateAsync({ email: "recep@negocio.com", rol: "receptionist", sucursalId: "suc-1" });
+          await updateHook.mutateAsync({ id: "col-1", kind: "collaborator", rol: "manager", activo: false });
+        });
+
+        expect(calls).toContainEqual({ url: "/api/negocio/personal", method: "GET", body: undefined });
+        expect(calls).toContainEqual({
+          url: "/api/negocio/personal",
+          method: "POST",
+          body: { email: "recep@negocio.com", rol: "receptionist", sucursalId: "suc-1" },
+        });
+        expect(calls).toContainEqual({
+          url: "/api/negocio/personal",
+          method: "PATCH",
+          body: { id: "col-1", kind: "collaborator", rol: "manager", activo: false },
+        });
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "personal"] });
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["negocio", "profesionales"] });
+      } finally {
+        await cleanupMountedRoot(root, client);
+        invalidateSpy.mockRestore();
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });

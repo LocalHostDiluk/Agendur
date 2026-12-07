@@ -35,10 +35,13 @@ export function ConfiguracionTabRecordatorios({
       <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <MessageSquare className="w-5 h-5 text-grape" />
               <h2 className="font-bricolage font-bold text-lg text-text-primary">Plantillas de Notificaciones</h2>
-              <PendingBadge label="Beta" tooltip="Envío automatizado en fase de pruebas" />
+              <PendingBadge
+                label="Próximamente"
+                tooltip="Personalización y envío automatizado próximamente disponible"
+              />
             </div>
             <p className="text-xs text-text-secondary mt-1">
               Personaliza los mensajes directos que tus clientes reciben por WhatsApp y SMS para reducir ausencias.
@@ -103,9 +106,10 @@ export function ConfiguracionTabRecordatorios({
               <textarea
                 id="templateText"
                 rows={6}
+                disabled
                 value={activeTemplateText}
                 onChange={(e) => (canalPlantilla === "whatsapp" ? setPlantillaWhatsApp(e.target.value) : setPlantillaSMS(e.target.value))}
-                className="w-full p-3.5 rounded-[var(--radius-sm)] bg-surface border border-border text-sm text-text-primary focus:outline-hidden focus:ring-2 focus:ring-grape font-sans leading-relaxed"
+                className="w-full p-3.5 rounded-[var(--radius-sm)] bg-surface border border-border text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape font-sans leading-relaxed opacity-60 cursor-not-allowed"
               />
             </div>
 
@@ -116,8 +120,9 @@ export function ConfiguracionTabRecordatorios({
                   <button
                     key={v.key}
                     type="button"
+                    disabled
                     onClick={() => insertVariable(v.key)}
-                    className="px-2.5 py-1 rounded-[var(--radius-sm)] bg-surface-alt border border-border text-[11px] font-mono font-medium text-grape hover:bg-grape-soft transition-colors select-none"
+                    className="px-2.5 py-1 rounded-[var(--radius-sm)] bg-surface-alt border border-border text-[11px] font-mono font-medium text-grape select-none opacity-60 cursor-not-allowed"
                   >
                     {v.key}
                   </button>

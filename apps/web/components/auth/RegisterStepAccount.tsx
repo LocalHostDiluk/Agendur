@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RegisterPasswordStrength } from "./RegisterPasswordStrength";
@@ -19,11 +18,6 @@ interface RegisterStepAccountProps {
   onNext: () => void;
 }
 
-const stepVariants = {
-  enter: (dir: number) => ({ x: dir > 0 ? 30 : -30, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir > 0 ? -30 : 30, opacity: 0 }),
-};
 const termsUrl = process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terminos";
 const privacyUrl = process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacidad";
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape";
@@ -68,15 +62,13 @@ export function RegisterStepAccount(props: RegisterStepAccountProps) {
   const handleContinue = () => { pendingFocusRef.current = true; setAttempt((n) => n + 1); onNext(); };
 
   return (
-    <motion.div
-      key="step-1" custom={direction} variants={stepVariants}
-      initial="enter" animate="center" exit="exit" transition={{ duration: 0.28, ease: "easeOut" }}
+    <div
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
           pendingFocusRef.current = true; setAttempt((n) => n + 1);
         }
       }}
-      className="w-full space-y-4"
+      className={cn("w-full space-y-4", direction >= 0 ? "auth-step-enter-next" : "auth-step-enter-prev")}
     >
       <div className="space-y-1.5 text-center sm:text-left">
         <h1 className="text-[26px] sm:text-[28px] font-bricolage font-semibold text-text-primary tracking-tight">Crea tu cuenta</h1>
@@ -144,6 +136,6 @@ export function RegisterStepAccount(props: RegisterStepAccountProps) {
           ¿Ya tienes cuenta? <Link href="/login" className={cn("font-medium text-grape hover:underline rounded-xs", FOCUS_RING)}>Inicia sesión</Link>
         </p>
       </div>
-    </motion.div>
+    </div>
   );
 }

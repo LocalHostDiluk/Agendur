@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 
 /**
  * Endpoint de intercambio de código PKCE de autenticación.
- * Se ejecuta cuando el usuario hace clic en el enlace de confirmación enviado a su correo por Resend.
+ * Se ejecuta cuando el usuario hace clic en el enlace de confirmación enviado por el servicio de correo configurado en Supabase Auth.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -13,7 +13,10 @@ export async function GET(request: Request) {
 
   // Prevenir Open Redirect: permitir solo rutas relativas seguras
   const next =
-    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+    rawNext &&
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/\\")
       ? rawNext
       : "/dashboard";
 
@@ -23,7 +26,16 @@ export async function GET(request: Request) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
 
       if (!error) {
-        return NextResponse.redirect(`${origin}${next}`);
+        const redirectResponse = NextResponse.redirect(`${origin}${next}`);
+        redirectResponse.cookies.set("agendur_business", "", {
+          maxAge: 0,
+          expires: new Date(0),
+          path: "/",
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+        });
+        return redirectResponse;
       }
 
       Sentry.captureException(error);

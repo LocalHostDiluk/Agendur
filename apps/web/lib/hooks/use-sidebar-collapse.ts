@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-
-const COLLAPSE_STORAGE_KEY = "agendur_sidebar_collapsed";
+import { SIDEBAR_COLLAPSE_KEY } from "@/lib/utils/shell-navigation";
 
 let listeners: Array<() => void> = [];
 
@@ -16,7 +15,7 @@ export const sidebarStore = {
   subscribe(listener: () => void) {
     listeners = [...listeners, listener];
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === COLLAPSE_STORAGE_KEY) {
+      if (event.key === SIDEBAR_COLLAPSE_KEY) {
         listener();
       }
     };
@@ -26,21 +25,27 @@ export const sidebarStore = {
       window.removeEventListener("storage", handleStorage);
     };
   },
-  getSnapshot(): boolean {
-    if (typeof window === "undefined") return false;
+  getSnapshot(fallback = false): boolean {
+    if (typeof window === "undefined") return fallback;
     try {
-      return localStorage.getItem(COLLAPSE_STORAGE_KEY) === "true";
+      const saved = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
+      if (saved === "true") return true;
+      if (saved === "false") return false;
+      return fallback;
     } catch {
-      return false;
+      return fallback;
     }
   },
-  getServerSnapshot(): boolean {
-    return false;
+  getServerSnapshot(fallback = false): boolean {
+    return fallback;
   },
-  toggle() {
+  toggle(fallback = false) {
     try {
-      const next = !sidebarStore.getSnapshot();
-      localStorage.setItem(COLLAPSE_STORAGE_KEY, String(next));
+      const next = !sidebarStore.getSnapshot(fallback);
+      localStorage.setItem(SIDEBAR_COLLAPSE_KEY, String(next));
+      if (typeof document !== "undefined") {
+        document.cookie = `${SIDEBAR_COLLAPSE_KEY}=${next}; path=/; max-age=31536000; SameSite=Lax`;
+      }
       emitChange();
     } catch {
       // Ignorar en entornos restringidos
@@ -48,16 +53,25 @@ export const sidebarStore = {
   },
 };
 
-export function useSidebarCollapsed() {
+export function useSidebarCollapsed(initialCollapsed = false) {
+  const getClientSnapshot = useCallback(
+    () => sidebarStore.getSnapshot(initialCollapsed),
+    [initialCollapsed],
+  );
+  const getServerSnapshot = useCallback(
+    () => initialCollapsed,
+    [initialCollapsed],
+  );
+
   const isCollapsed = useSyncExternalStore(
     sidebarStore.subscribe,
-    sidebarStore.getSnapshot,
-    sidebarStore.getServerSnapshot,
+    getClientSnapshot,
+    getServerSnapshot,
   );
 
   const toggleCollapse = useCallback(() => {
-    sidebarStore.toggle();
-  }, []);
+    sidebarStore.toggle(initialCollapsed);
+  }, [initialCollapsed]);
 
   return { isCollapsed, toggleCollapse };
 }

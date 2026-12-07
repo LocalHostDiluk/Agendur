@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
-import { useAuthMe, useSucursales } from "@/lib/hooks";
+import { useAuthMe } from "@/lib/hooks/use-auth-me";
+import { useSucursales } from "@/lib/hooks/use-negocio-queries";
 import { useShellActions } from "@/lib/hooks/use-shell-actions";
 import { useShellBranch } from "@/lib/hooks/use-shell-branch";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -69,24 +69,17 @@ export function Sidebar({
 
   return (
     <>
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            key="sidebar-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/60 md:hidden"
-            aria-hidden="true"
-          />
-        )}
-      </AnimatePresence>
+      {isOpen && (
+        <div
+          onClick={onClose}
+          className="sidebar-backdrop-enter fixed inset-0 z-40 bg-black/60 md:hidden"
+          aria-hidden="true"
+        />
+      )}
 
       <aside
-        className={`fixed inset-y-0 start-0 z-50 bg-sidebar-bg text-[#A79FAE] flex flex-col justify-between p-3.5 shrink-0 transform-gpu will-change-transform transition-[transform,width] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:duration-200 md:ease-in-out md:static md:sticky md:top-0 md:h-screen md:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 start-0 z-50 bg-sidebar-bg text-[#A79FAE] flex flex-col justify-between p-3.5 shrink-0 transition-[transform,width] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:duration-200 md:ease-in-out md:static md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+          isOpen ? "translate-x-0 will-change-transform" : "-translate-x-full"
         } ${isCollapsed ? "w-[264px] md:w-[72px]" : "w-[264px]"}`}
         aria-label="Navegación del panel"
       >

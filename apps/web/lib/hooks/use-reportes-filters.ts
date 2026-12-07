@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSucursales } from "@/lib/hooks";
+import { useSucursales } from "./use-negocio-queries";
 import type { RangoRapido } from "@/lib/utils/reportes-data";
 
 export function useReportesFilters() {

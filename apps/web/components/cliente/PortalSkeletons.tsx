@@ -16,7 +16,8 @@ export { PortalCalendarSkeleton, PortalServicesSkeleton };
 export function PortalSkeletons() {
   return (
     <div
-      className="min-h-screen bg-[var(--paper,#F3EEDF)] text-text-primary flex flex-col lg:flex-row"
+      className="min-h-screen bg-[var(--paper,#F3EEDF)] text-[#211A26] [--surface:#FFFFFF] [--surface-alt:#F0ECE0] [--border:#E7E1D3] [--text-primary:#211A26] [--text-secondary:#6B6355] [--text-muted:#736A5A] [--grape:#6E49A6] [--grape-soft:rgba(110,73,166,0.12)] flex flex-col lg:flex-row"
+      style={{ colorScheme: "light" }}
       aria-busy="true"
       aria-label="Cargando portal de reservas"
     >
@@ -68,8 +69,8 @@ export function PortalSkeletons() {
         </p>
       </aside>
 
-      <main className="flex-1 p-4 sm:p-8 lg:p-12 max-w-4xl flex flex-col justify-between">
-        <div className="space-y-8">
+      <main className="flex-1 p-4 sm:p-8 lg:p-12 flex flex-col justify-between">
+        <div className="max-w-[560px] w-full mx-auto space-y-8">
           <div className="border-b border-border pb-4">
             <div className="flex items-center justify-between">
               {[1, 2, 3, 4].map((step, idx) => (

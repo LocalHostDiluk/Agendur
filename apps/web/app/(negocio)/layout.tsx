@@ -1,80 +1,90 @@
-"use client";
-
-import { useCallback, useState, useEffect } from "react";
-import {
-  Sidebar,
-  Header,
-  MobileNavigation,
-  ModalNuevaCitaManual,
-} from "@/components/negocio";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { NegocioShell } from "@/components/negocio/shell/NegocioShell";
 import { QueryProvider } from "@/components/providers/QueryProvider";
-import { useSucursales, useServicios } from "@/lib/hooks";
-import { useSidebarCollapsed } from "@/lib/hooks/use-sidebar-collapse";
+import { getCachedNegocioAccess, NegocioAccessError } from "@/lib/auth/negocio-access";
+import { getCachedAuthMePayload } from "@/lib/backend/auth/bootstrap";
+import { getCachedSucursales } from "@/lib/backend/sucursales/servicio";
+import { createServerQueryClient } from "@/lib/query/server-client";
+import { SIDEBAR_COLLAPSE_KEY } from "@/lib/utils/shell-navigation";
 
-function NegocioShell({ children }: { children: React.ReactNode }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
+function getRequestCookiesOrNull() {
+  try {
+    return cookies();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("outside a request scope")) {
+      return null;
+    }
+    throw error;
+  }
+}
 
-  const { isCollapsed, toggleCollapse } = useSidebarCollapsed();
+async function NegocioHydratedShell({
+  children,
+  cookiePromise,
+}: {
+  children: React.ReactNode;
+  cookiePromise: ReturnType<typeof cookies>;
+}) {
+  const cookieStore = await cookiePromise;
+  const initialCollapsed = cookieStore.get(SIDEBAR_COLLAPSE_KEY)?.value === "true";
+  const queryClient = createServerQueryClient();
 
-  const { data: sucursalesData } = useSucursales();
-  const { data: serviciosData } = useServicios();
-  const sucursales = sucursalesData?.sucursales ?? [];
-  const servicios = serviciosData?.servicios ?? [];
+  try {
+    const access = await getCachedNegocioAccess();
+    const [authResult, sucursalesResult] = await Promise.all([
+      getCachedAuthMePayload(),
+      getCachedSucursales(access),
+    ]);
 
-  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
-  const toggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), []);
+    if (authResult.ok) {
+      queryClient.setQueryData(["auth", "me"], {
+        success: true,
+        ok: true,
+        data: authResult.data,
+        ...authResult.data,
+      });
+    }
+    if (!(sucursalesResult instanceof NextResponse)) {
+      queryClient.setQueryData(["negocio", "sucursales"], {
+        success: true,
+        ok: true,
+        ...sucursalesResult,
+      });
+    }
+  } catch (error) {
+    if (error instanceof NegocioAccessError && error.status === 401) {
+      queryClient.clear();
+      redirect("/login");
+    }
+  }
 
-  // Manejar el evento personalizado agendur:open-new-appointment desde el FAB o cualquier origen
-  useEffect(() => {
-    const handleOpenAppointment = () => {
-      setIsAppointmentModalOpen(true);
-    };
-
-    window.addEventListener("agendur:open-new-appointment", handleOpenAppointment);
-    return () => {
-      window.removeEventListener("agendur:open-new-appointment", handleOpenAppointment);
-    };
-  }, []);
+  const dehydratedState = dehydrate(queryClient);
+  queryClient.clear();
 
   return (
-    <div className="min-h-screen flex bg-background text-text-primary transition-colors duration-200">
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={closeSidebar}
-        isCollapsed={isCollapsed}
-        onToggleCollapse={toggleCollapse}
-      />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header
-          onMenuToggle={toggleSidebar}
-          isSidebarCollapsed={isCollapsed}
-          onToggleCollapse={toggleCollapse}
-        />
-        <main className="p-4 sm:p-6 lg:p-8 flex-1 pb-24 sm:pb-6">{children}</main>
-      </div>
-
-      {/* Navegación móvil inferior fija con los 5 accesos y FAB flotante */}
-      <MobileNavigation
-        onMenuToggle={toggleSidebar}
-        onNewAppointment={() => setIsAppointmentModalOpen(true)}
-      />
-
-      {/* Modal de nueva cita manual activable desde el FAB o el evento global */}
-      <ModalNuevaCitaManual
-        isOpen={isAppointmentModalOpen}
-        onClose={() => setIsAppointmentModalOpen(false)}
-        sucursales={sucursales}
-        servicios={servicios}
-      />
-    </div>
+    <QueryProvider>
+      <HydrationBoundary state={dehydratedState}>
+        <NegocioShell initialCollapsed={initialCollapsed}>{children}</NegocioShell>
+      </HydrationBoundary>
+    </QueryProvider>
   );
 }
 
 export default function NegocioLayout({ children }: LayoutProps<"/">) {
+  const cookiePromise = getRequestCookiesOrNull();
+  if (!cookiePromise) {
+    return (
+      <QueryProvider>
+        <NegocioShell initialCollapsed={false}>{children}</NegocioShell>
+      </QueryProvider>
+    );
+  }
   return (
-    <QueryProvider>
-      <NegocioShell>{children}</NegocioShell>
-    </QueryProvider>
+    <NegocioHydratedShell cookiePromise={cookiePromise}>
+      {children}
+    </NegocioHydratedShell>
   );
 }

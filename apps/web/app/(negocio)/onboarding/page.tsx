@@ -1,68 +1,37 @@
-"use client";
-
-import { Button } from "@/components/ui/Button";
-import { useOnboardingForm } from "@/lib/hooks/use-onboarding-form";
+import { HydrationBoundary } from "@tanstack/react-query";
+import { NextResponse } from "next/server";
+import { hasCapability } from "@/lib/auth/negocio-access";
+import { getCachedConfiguracion } from "@/lib/backend/configuracion/configuracion";
 import {
-  OnboardingTicketBanner,
-  OnboardingCompleteCard,
-  OnboardingIdentityBusinessFields,
-  OnboardingFirstBranchFields,
-} from "@/components/negocio/onboarding";
+  buildDehydratedState,
+  getRequestCookiesOrNull,
+  resolveNegocioSsrContext,
+  wrapQueryPayload,
+} from "@/lib/query/ssr-prefetch";
+import { OnboardingView } from "./OnboardingView";
 
-export default function OnboardingPage() {
-  const { auth, sucursales, saving, formError, save, isLoading, hasError, values, setters } =
-    useOnboardingForm();
+async function OnboardingHydratedPage() {
+  const ctx = await resolveNegocioSsrContext();
+  if (!ctx) return <OnboardingView />;
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center p-12">
-        <p role="status" className="text-sm text-text-secondary">Cargando tus datos…</p>
-      </div>
-    );
-  }
-  if (auth && !auth.negocio) {
-    return (
-      <div className="mx-auto max-w-xl p-6 bg-surface border border-danger/30 rounded-[var(--radius-md)]">
-        <p role="alert" className="text-sm text-danger">Esta cuenta no tiene un negocio asociado. Contacta a soporte antes de crear una sucursal.</p>
-      </div>
-    );
-  }
-  if (hasError) {
-    return (
-      <div className="mx-auto max-w-xl p-6 bg-surface border border-danger/30 rounded-[var(--radius-md)]">
-        <p role="alert" className="text-sm text-danger">No pudimos cargar los datos de tu negocio. Recarga la página o vuelve a iniciar sesión.</p>
-      </div>
-    );
-  }
-  if ((sucursales?.sucursales.length ?? 0) > 0) {
-    return <OnboardingCompleteCard />;
-  }
+  const state = await buildDehydratedState(async (queryClient) => {
+    if (!hasCapability(ctx.access, "config:read")) return;
+    const configRes = await getCachedConfiguracion(ctx.access);
+    if (!(configRes instanceof NextResponse)) {
+      queryClient.setQueryData(["negocio", "configuracion"], wrapQueryPayload(configRes));
+    }
+  });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <OnboardingTicketBanner />
-
-      <form onSubmit={save} className="space-y-6">
-        <OnboardingIdentityBusinessFields {...values} {...setters} />
-        <OnboardingFirstBranchFields {...values} {...setters} />
-
-        {formError && (
-          <p role="alert" className="text-sm text-danger bg-danger-soft border border-danger/20 rounded-[var(--radius-md)] p-3">
-            {formError}
-          </p>
-        )}
-
-        <div>
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={saving}
-            disabled={saving || !sucursales}
-          >
-            Guardar y abrir panel
-          </Button>
-        </div>
-      </form>
-    </div>
+    <HydrationBoundary state={state}>
+      <OnboardingView />
+    </HydrationBoundary>
   );
+}
+
+export default function OnboardingPage() {
+  if (!getRequestCookiesOrNull()) {
+    return <OnboardingView />;
+  }
+  return <OnboardingHydratedPage />;
 }

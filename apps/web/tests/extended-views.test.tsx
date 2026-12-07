@@ -5,8 +5,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // Mock next/navigation
 mock.module("next/navigation", () => ({
-  useRouter: () => ({ push: mock(), replace: mock(), refresh: mock() }),
   usePathname: () => "/configuracion",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({
+    push: mock(),
+    replace: mock(),
+    prefetch: mock(),
+    back: mock(),
+    forward: mock(),
+    refresh: mock(),
+  }),
 }));
 
 import ConfiguracionPage from "@/app/(negocio)/configuracion/ConfiguracionView";
@@ -291,7 +299,8 @@ describe("Suite de Vistas Extendidas & Auditoría de Consistencia Global — Fas
       expect(html).toContain("Módulo Visual Preliminar de Transacciones");
       expect(html).toContain("border-dashed border-amber-500/30");
       expect(html).toContain("bg-amber-500/5");
-      expect(html).toContain("Stripe Connect Activo");
+      expect(html).toContain("Vista previa con datos simulados — Próximamente");
+      expect(html).not.toContain("Stripe Connect Activo");
     });
 
     it("renderiza el botón de exportación deshabilitado con PendingBadge", () => {
@@ -341,10 +350,12 @@ describe("Suite de Vistas Extendidas & Auditoría de Consistencia Global — Fas
       expect(html).toContain("Últimos 30 días");
       expect(html).toContain("Este mes");
 
-      // Botón de exportar reporte con PendingBadge
+      // Botón de exportar reporte con PendingBadge y banner de simulación
       expect(html).toContain("Exportar reporte");
       expect(html).toContain("Pendiente");
       expect(html).toContain("border-dashed border-amber-500/30");
+      expect(html).toContain("Datos Simulados");
+      expect(html).toContain("Vista previa con datos simulados — Próximamente");
     });
 
     it("renderiza las 3 secciones de gráficas Recharts con tokens oficiales (§6)", () => {

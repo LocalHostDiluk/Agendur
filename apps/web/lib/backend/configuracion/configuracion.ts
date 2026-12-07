@@ -1,15 +1,19 @@
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assertActiveSubscription } from "@/lib/payments/guards";
 import { apiError } from "@/lib/utils/api-error";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 
+const CONFIG_SELECT =
+  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default";
+
 export async function consultarConfiguracion(access: NegocioAccess) {
   const admin = createAdminClient();
 
   const { data: negocio, error: negError } = await admin
     .from("negocios")
-    .select("*")
+    .select(CONFIG_SELECT)
     .eq("id", access.negocioId)
     .maybeSingle();
 
@@ -37,20 +41,26 @@ export async function consultarConfiguracion(access: NegocioAccess) {
   };
 }
 
+export const getCachedConfiguracion = cache(consultarConfiguracion);
+
 export async function prepararActualizacionConfiguracion(access: NegocioAccess) {
   const admin = createAdminClient();
 
-  const { data: negocio, error: negError } = await admin
-    .from("negocios")
-    .select("id, telefono_cliente_requerido, email_cliente_requerido")
-    .eq("id", access.negocioId)
-    .maybeSingle();
+  const [negResult, subResult] = await Promise.allSettled([
+    admin
+      .from("negocios")
+      .select("id, telefono_cliente_requerido, email_cliente_requerido")
+      .eq("id", access.negocioId)
+      .maybeSingle(),
+    assertActiveSubscription(access.negocioId),
+  ]);
 
+  if (negResult.status === "rejected") throw negResult.reason;
+  const { data: negocio, error: negError } = negResult.value;
   if (negError || !negocio) {
     return apiError("No se encontró un negocio para esta cuenta.", undefined, { status: 404 });
   }
-
-  await assertActiveSubscription(negocio.id);
+  if (subResult.status === "rejected") throw subResult.reason;
 
   return { admin, negocio };
 }
@@ -163,7 +173,7 @@ export async function actualizarConfiguracion(context: Exclude<Awaited<ReturnTyp
     .from("negocios")
     .update(updatePayload)
     .eq("id", negocio.id)
-    .select("*")
+    .select(CONFIG_SELECT)
     .single();
 
   if (updateError || !updated) {

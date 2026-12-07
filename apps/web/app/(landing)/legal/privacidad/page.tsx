@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Aviso de Privacidad Integral | Agendur",
   description:
     "Aviso de Privacidad Integral de Agendur conforme a la LFPDPPP: tratamiento de datos personales de titulares de negocios, profesionales y clientes que agendan citas.",
-  robots: { index: false, follow: false },
+  robots: { index: true, follow: true },
 };
 
 const SECTIONS: LegalSectionItem[] = [

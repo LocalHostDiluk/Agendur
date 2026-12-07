@@ -3,6 +3,7 @@ export * from "./SucursalModalFields";
 export * from "./ModalNuevoServicio";
 export * from "./ServicioModalFields";
 export * from "./ModalNuevaCitaManual";
+export * from "./ModalNuevaCitaManualContent";
 export * from "./ModalCitaManualClientFields";
 export * from "./ModalCitaManualScheduleFields";
 export * from "./HorariosEspecialesPanel";

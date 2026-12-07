@@ -18,7 +18,7 @@ export function ConfiguracionLoading() {
             suscripción de tu negocio.
           </p>
         </div>
-        <SkeletonBlock className="h-[40px] w-36 rounded-[var(--radius-md)] shrink-0" />
+        <SkeletonBlock className="h-[40px] w-36 rounded-[var(--radius-md)] shrink-0 animate-pulse" />
       </div>
 
       {/* 5 Pestañas Superiores (§10) */}
@@ -45,6 +45,9 @@ export function ConfiguracionLoading() {
             <SkeletonBlock className="w-16 h-5 rounded-full" />
           </div>
           <SkeletonBlock className="h-12 w-full rounded-xl" />
+          <p className="text-xs text-text-secondary">
+            Este es el enlace directo a tu catálogo de citas para compartir por WhatsApp, Instagram y redes sociales. El identificador permanente garantiza que tus clientes siempre encuentren tu negocio.
+          </p>
         </div>
 
         <div className="bg-surface border border-border rounded-2xl p-6 space-y-6">

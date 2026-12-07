@@ -1,7 +1,4 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
 
 interface DashboardKpiCardProps {
   title: string;
@@ -20,13 +17,11 @@ export function DashboardKpiCard({
   metric, status, footer,
 }: DashboardKpiCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, delay, ease: [0.16, 1, 0.3, 1] }}
+    <div
+      style={delay ? { animationDelay: `${delay}s` } : undefined}
       className={highlighted
-        ? "bg-grape-soft/60 border border-grape/30 rounded-xl p-5 shadow-xs space-y-3 transition-colors relative"
-        : "bg-surface border border-border rounded-xl p-5 shadow-xs space-y-3 transition-colors"}
+        ? "kpi-card-enter bg-grape-soft/60 border border-grape/30 rounded-xl p-5 shadow-xs space-y-3 transition-colors relative"
+        : "kpi-card-enter bg-surface border border-border rounded-xl p-5 shadow-xs space-y-3 transition-colors"}
     >
       <div className="flex items-center justify-between text-text-secondary">
         <span className="text-[13px] font-medium tracking-normal text-text-secondary">
@@ -47,6 +42,6 @@ export function DashboardKpiCard({
         {status}
       </div>
       {footer}
-    </motion.div>
+    </div>
   );
 }

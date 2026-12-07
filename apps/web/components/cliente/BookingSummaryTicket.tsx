@@ -22,10 +22,10 @@ export function BookingSummaryTicket({
   moneda,
 }: BookingSummaryTicketProps) {
   return (
-    <div className="ticket-on-ink bg-[#FFFFFF] text-[#211A26] rounded-2xl p-6 shadow-2xl relative my-6">
+    <div className="ticket-on-ink bg-[#FFFFFF] text-[#211A26] [--grape:#6E49A6] rounded-2xl p-6 shadow-2xl relative my-6">
       {/* Encabezado */}
       <div className="text-center pb-2">
-        <span className="font-mono text-[11px] font-bold text-[#A39C8C] tracking-[0.1em] uppercase">
+        <span className="font-mono text-[11px] font-bold text-[#736A5A] tracking-[0.1em] uppercase">
           TU RESERVA
         </span>
       </div>
@@ -36,7 +36,7 @@ export function BookingSummaryTicket({
       <div className="space-y-3.5 py-1">
         {/* 1. Sucursal */}
         <div>
-          <div className="text-[12px] font-sans text-[#A39C8C]">Sucursal</div>
+          <div className="text-[12px] font-sans text-[#736A5A]">Sucursal</div>
           {sucursalActiva ? (
             <BlurText
               key={sucursalActiva.id}
@@ -51,7 +51,7 @@ export function BookingSummaryTicket({
 
         {/* 2. Fecha */}
         <div>
-          <div className="text-[12px] font-sans text-[#A39C8C]">Fecha</div>
+          <div className="text-[12px] font-sans text-[#736A5A]">Fecha</div>
           {fecha ? (
             <BlurText
               key={fecha}
@@ -66,7 +66,7 @@ export function BookingSummaryTicket({
 
         {/* 3. Servicio */}
         <div>
-          <div className="text-[12px] font-sans text-[#A39C8C]">Servicio</div>
+          <div className="text-[12px] font-sans text-[#736A5A]">Servicio</div>
           {servicioActivo ? (
             <BlurText
               key={servicioActivo.id}
@@ -81,7 +81,7 @@ export function BookingSummaryTicket({
 
         {/* 4. Hora */}
         <div>
-          <div className="text-[12px] font-sans text-[#A39C8C]">Hora</div>
+          <div className="text-[12px] font-sans text-[#736A5A]">Hora</div>
           {horaDisponible ? (
             <BlurText
               key={horaDisponible}
@@ -96,7 +96,7 @@ export function BookingSummaryTicket({
 
         {/* 5. Profesional */}
         <div>
-          <div className="text-[12px] font-sans text-[#A39C8C]">
+          <div className="text-[12px] font-sans text-[#736A5A]">
             Profesional
           </div>
           {profesionalActivo ? (

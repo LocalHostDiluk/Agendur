@@ -1,7 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
+import { assertTrustedOrigin } from "@/lib/security/origin";
 import { apiError, apiSuccess } from "@/lib/utils/api-error";
 
 export async function PUT(request: Request) {
+  const originError = assertTrustedOrigin(request);
+  if (originError) return originError;
   try {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();

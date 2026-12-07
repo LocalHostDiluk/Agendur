@@ -62,15 +62,19 @@ export function DashboardWelcomeCard({
           </span>
         </Button>
 
-        <Link
-          href={negocioSlug ? `/reserva/${negocioSlug}` : "/"}
-          target="_blank"
-        >
-          <Button variant="primary" size="sm">
+        {negocioSlug ? (
+          <Link href={`/reserva/${negocioSlug}`} target="_blank" prefetch={false}>
+            <Button variant="primary" size="sm">
+              <span>Ver portal público</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Button>
+          </Link>
+        ) : (
+          <Button variant="primary" size="sm" disabled aria-disabled="true">
             <span>Ver portal público</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Button>
-        </Link>
+        )}
       </div>
     </div>
   );

@@ -1,13 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  LayoutDashboard,
-  Calendar,
-  Store,
-  Users,
-  CreditCard,
-  BarChart3,
-  Settings,
-} from "lucide-react";
+import { LayoutDashboard, Calendar, Store, Users, CreditCard, BarChart3, Settings } from "lucide-react";
+
+export const SIDEBAR_COLLAPSE_KEY = "agendur_sidebar_collapsed";
 
 export interface NavModuleItem {
   name: string;
@@ -15,6 +9,15 @@ export interface NavModuleItem {
   icon: LucideIcon;
   disabled: boolean;
   badge?: string;
+  requiredCapability?: string;
+  keywords?: string;
+}
+
+export interface ShellSearchItem {
+  label: string;
+  href: string;
+  category: string;
+  keywords?: string;
 }
 
 export interface ShellSucursal {
@@ -26,51 +29,41 @@ export interface ShellSucursal {
 }
 
 export const navModules: NavModuleItem[] = [
-  {
-    name: "Inicio",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-    disabled: false,
-  },
-  {
-    name: "Calendario",
-    href: "/agendas",
-    icon: Calendar,
-    disabled: false,
-  },
-  {
-    name: "Servicios y sucursales",
-    href: "/sucursales",
-    icon: Store,
-    disabled: false,
-  },
-  {
-    name: "Personal",
-    href: "/personal",
-    icon: Users,
-    disabled: false,
-  },
-  {
-    name: "Pagos y facturación",
-    href: "/pagos",
-    icon: CreditCard,
-    disabled: false,
-    badge: "Nuevo",
-  },
-  {
-    name: "Reportes",
-    href: "/reportes",
-    icon: BarChart3,
-    disabled: false,
-    badge: "Nuevo",
-  },
-  {
-    name: "Configuración",
-    href: "/configuracion",
-    icon: Settings,
-    disabled: false,
-  },
+  { name: "Inicio", href: "/dashboard", icon: LayoutDashboard, disabled: false, keywords: "resumen metricas" },
+  { name: "Calendario", href: "/agendas", icon: Calendar, disabled: false, keywords: "citas agenda" },
+  { name: "Servicios y sucursales", href: "/sucursales", icon: Store, disabled: false, keywords: "sedes" },
+  { name: "Personal", href: "/personal", icon: Users, disabled: false, requiredCapability: "staff:read", keywords: "equipo especialistas" },
+  { name: "Pagos y facturación", href: "/pagos", icon: CreditCard, disabled: true, badge: "Pronto", requiredCapability: "billing:read" },
+  { name: "Reportes", href: "/reportes", icon: BarChart3, disabled: true, badge: "Pronto" },
+  { name: "Configuración", href: "/configuracion", icon: Settings, disabled: false, requiredCapability: "config:read", keywords: "ajustes cuenta" },
 ];
+
+const SHELL_QUICK_SHORTCUTS: ShellSearchItem[] = [
+  { label: "Suscripción y facturación", href: "/configuracion?tab=suscripcion", category: "Atajo", keywords: "plan pagos stripe" },
+  { label: "Horarios semanales", href: "/personal", category: "Atajo", keywords: "turnos disponibilidad" },
+];
+
+const normalizeSearchText = (value: string) =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export function filterShellSearch(query: string): ShellSearchItem[] {
+  const q = normalizeSearchText(query);
+  const items: ShellSearchItem[] = [
+    ...navModules.filter((m) => !m.disabled).map((m) => ({ label: m.name, href: m.href, category: "Sección", keywords: m.keywords })),
+    ...SHELL_QUICK_SHORTCUTS,
+  ];
+  return q ? items.filter((item) => normalizeSearchText(`${item.label} ${item.keywords ?? ""}`).includes(q)) : items;
+}
+
+export function filterNavModules(
+  modules: NavModuleItem[],
+  capabilities?: string[],
+): NavModuleItem[] {
+  if (!Array.isArray(capabilities)) return modules;
+  return modules.filter(
+    (item) => !item.requiredCapability || capabilities.includes(item.requiredCapability),
+  );
+}
 
 export const emptySubscribe = () => () => {};
 

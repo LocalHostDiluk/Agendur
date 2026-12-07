@@ -1,4 +1,3 @@
-import { CartesianGrid } from "recharts";
 import type { ReactNode } from "react";
 
 interface DashboardChartFrameProps {
@@ -41,16 +40,5 @@ export function DashboardChartFrame({ ariaLabel, descriptionId, title, summary, 
       </p>
       {children}
     </div>
-  );
-}
-
-export function getDashboardChartGrid() {
-  return (
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke="var(--border)"
-                    opacity={0.6}
-                  />
   );
 }

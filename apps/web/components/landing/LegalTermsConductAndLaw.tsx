@@ -1,4 +1,3 @@
-import { PendingField } from "@/components/landing/LegalDraftShell";
 import {
   termsSectionClass,
   termsHeadingClass,
@@ -10,12 +9,12 @@ export function LegalTermsConductAndLaw() {
     <>
       <section id="citas-y-anticipos" className={termsSectionClass}>
         <h2 className={termsHeadingClass}>
-          5. Relación entre Negocios y Clientes Finales (Reservas y Anticipos)
+          5. Relación entre Negocios y Clientes Finales (Reservas y Políticas)
         </h2>
         <div className={termsSummaryBoxClass}>
           <strong>En simple:</strong> Agendur provee la tecnología de reservas, pero
-          cada barbería, clínica o estudio es responsable del servicio que brinda, del
-          anticipo que solicita y de sus propias reglas de cancelación.
+          cada barbería, clínica o estudio es responsable del servicio que brinda, de
+          las condiciones acordadas en sede y de sus propias reglas de cancelación.
         </div>
         <p>
           Agendur actúa exclusivamente como proveedor de infraestructura tecnológica
@@ -25,22 +24,21 @@ export function LegalTermsConductAndLaw() {
         </p>
         <p>
           El Negocio es el único y directo responsable de la calidad, puntualidad,
-          higiene, precios y ejecución del servicio reservado, así como de configurar y
-          respetar el porcentaje de anticipo requerido (
-          <code>porcentaje_anticipo_default</code>) y los términos de su política de
+          higiene, precios y ejecución del servicio reservado, así como de informar las
+          condiciones de cobro en sede que apliquen y los términos de su política de
           cancelación, reprogramación o inasistencia (<code>politica_cancelacion</code>)
           mostrados y aceptados por el Cliente Final durante el proceso de reserva.
-          Cualquier reclamación, devolución de anticipo o controversia derivada de una
-          cita deberá gestionarse directamente ante el Negocio prestador del servicio.
+          Cualquier reclamación, devolución o controversia derivada de una cita deberá
+          gestionarse directamente ante el Negocio prestador del servicio.
         </p>
       </section>
 
       <section id="uso-aceptable" className={termsSectionClass}>
         <h2 className={termsHeadingClass}>6. Uso Aceptable y Conductas Prohibidas</h2>
         <div className={termsSummaryBoxClass}>
-          <strong>En simple:</strong> No uses Agendur para enviar spam por WhatsApp o
-          correo, extraer datos de forma automatizada ni suplantar la identidad de
-          otros negocios o personas.
+          <strong>En simple:</strong> No uses Agendur para enviar comunicaciones no
+          solicitadas (spam), extraer datos de forma automatizada ni suplantar la
+          identidad de otros negocios o personas.
         </div>
         <p>
           El usuario se obliga a utilizar la plataforma de conformidad con la ley y las
@@ -48,8 +46,8 @@ export function LegalTermsConductAndLaw() {
         </p>
         <ul className="list-disc space-y-1.5 pl-6">
           <li>
-            Utilizar los canales transaccionales de WhatsApp o correo electrónico para
-            el envío de publicidad no solicitada (<em>spam</em>), fraude, phishing o
+            Utilizar cualquier canal de notificación habilitado en la plataforma para el
+            envío de publicidad no solicitada (<em>spam</em>), fraude, phishing o
             comunicaciones ajenas a las citas agendadas.
           </li>
           <li>
@@ -76,7 +74,7 @@ export function LegalTermsConductAndLaw() {
         <p>
           Agendur aloja su base de datos y servicios de autenticación sobre
           infraestructura de alta disponibilidad en <strong>Supabase</strong> e
-          implementa monitoreo proactivo de errores y rendimiento en tiempo real mediante{" "}
+          implementa monitoreo proactivo de errores y rendimiento mediante{" "}
           <strong>Sentry</strong>. Las solicitudes de asistencia técnica se atienden en{" "}
           <a href="mailto:soporte@agendur.app" className="underline">
             soporte@agendur.app
@@ -84,15 +82,12 @@ export function LegalTermsConductAndLaw() {
           .
         </p>
         <p>
-          Sin perjuicio de los esfuerzos técnicos razonables para garantizar la
-          continuidad operativa, el servicio puede experimentar mantenimientos
-          programados o interrupciones atribuibles a proveedores externos de nube,
-          pasarelas de pago o redes de mensajería.{" "}
-          <PendingField>
-            Compromiso de SLA mensual garantizado para cuentas del plan Business y tope
-            de responsabilidad contractual
-          </PendingField>
-          .
+          Agendur mantiene un objetivo de disponibilidad mensual del{" "}
+          <strong>99.5%</strong>, excluyendo mantenimientos programados e interrupciones
+          atribuibles a proveedores externos de nube, pasarelas de pago o redes de
+          comunicación. La responsabilidad total acumulada de Agendur frente al Negocio
+          no excederá el monto efectivamente pagado por el Negocio durante los tres (3)
+          meses inmediatos anteriores al evento.
         </p>
       </section>
 
@@ -111,12 +106,10 @@ export function LegalTermsConductAndLaw() {
         </p>
         <p>
           Cualquier controversia derivada del uso de la plataforma se someterá a la
-          jurisdicción de los tribunales competentes con sede en la Ciudad de México (
-          <PendingField>
-            Confirmar fuero o ciudad definitiva de los tribunales competentes
-          </PendingField>
-          ), renunciando expresamente a cualquier otro fuero que pudiera corresponderles
-          por razón de sus domicilios presentes o futuros.
+          jurisdicción de los tribunales competentes con sede en la{" "}
+          <strong>Ciudad de México</strong>, Estados Unidos Mexicanos, renunciando
+          expresamente a cualquier otro fuero que pudiera corresponderles por razón de
+          sus domicilios presentes o futuros.
         </p>
       </section>
     </>

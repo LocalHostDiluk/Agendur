@@ -1,8 +1,7 @@
 "use client";
 
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import type { getDashboardDailySeries } from "@/lib/utils/dashboard-series";
-import { getDashboardChartGrid } from "./DashboardChartFrame";
 import { DashboardChartTooltip } from "./DashboardChartTooltip";
 
 interface DashboardCitasPlotProps {
@@ -17,7 +16,7 @@ export function DashboardCitasPlot({ citasPorDia, rangoCitas }: DashboardCitasPl
                   data={citasPorDia}
                   margin={{ top: 10, right: 10, left: -24, bottom: 0 }}
                 >
-                  {getDashboardChartGrid()}
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.6} />
                   <XAxis
                     dataKey="label"
                     tick={{ fill: "var(--text-muted)", fontSize: 11 }}
@@ -45,8 +44,7 @@ export function DashboardCitasPlot({ citasPorDia, rangoCitas }: DashboardCitasPl
                       stroke: "var(--surface)",
                       strokeWidth: 2,
                     }}
-                    animationDuration={600}
-                    animationEasing="ease-out"
+                    isAnimationActive={false}
                   />
                 </LineChart>
               </ResponsiveContainer>

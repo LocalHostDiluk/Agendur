@@ -1,4 +1,4 @@
-import { SkeletonBlock, SkeletonText } from "@/components/ui";
+import { SkeletonBlock, SkeletonText } from "@/components/ui/Skeleton";
 
 export function AgendaCronogramaSkeletonRow() {
   return (

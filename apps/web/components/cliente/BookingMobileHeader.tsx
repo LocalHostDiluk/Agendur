@@ -14,6 +14,10 @@ export function BookingMobileHeader({ negocio }: BookingMobileHeaderProps) {
           <img
             src={negocio.logo_url}
             alt={negocio.nombre_comercial}
+            width={32}
+            height={32}
+            decoding="async"
+            fetchPriority="high"
             className="h-8 w-8 rounded-lg object-cover"
           />
         ) : (

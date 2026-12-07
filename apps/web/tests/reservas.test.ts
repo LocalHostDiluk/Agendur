@@ -460,6 +460,28 @@ describe("Endpoints de Reservas y Negocio - Seguridad y Validaciones", () => {
           p_politica_cancelacion_aceptada_en: null,
         });
 
+        const spacedPhoneRes = await reservasHandler(new NextRequest("http://localhost:3000/api/cliente/reservas", {
+          method: "POST",
+          body: JSON.stringify({
+            sucursalId: "suc-1", servicioId: "serv-1", profesionalId: "prof-1",
+            clienteNombre: "Juan", clienteApellido: "Pérez", clientePhone: "+52 (55) 1234-5678",
+            clienteEmail: "juan@ejemplo.com", fecha: "2098-01-01", hora: "10:00", aceptaPrivacidad: true,
+          }),
+        }));
+        expect(spacedPhoneRes.status).toBe(201);
+        expect(rpcPayloads[4].p_cliente_telefono).toBe("+525512345678");
+
+        const badPhoneRes = await reservasHandler(new NextRequest("http://localhost:3000/api/cliente/reservas", {
+          method: "POST",
+          body: JSON.stringify({
+            sucursalId: "suc-1", servicioId: "serv-1", profesionalId: "prof-1",
+            clienteNombre: "Juan", clienteApellido: "Pérez", clientePhone: "---",
+            clienteEmail: "juan@ejemplo.com", fecha: "2098-01-01", hora: "10:00", aceptaPrivacidad: true,
+          }),
+        }));
+        expect(badPhoneRes.status).toBe(400);
+        expect((await badPhoneRes.json()).code).toBe("INVALID_BOOKING_DATA");
+
       } finally {
         (client as unknown as Record<string, unknown>).from = originalFrom;
         (client as unknown as Record<string, unknown>).rpc = originalRpc;

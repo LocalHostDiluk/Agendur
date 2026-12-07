@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
+import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -32,6 +33,9 @@ import { Footer } from "@/components/landing/Footer";
 import { landingCopy } from "@/lib/landing-i18n";
 import { CalendarRange } from "lucide-react";
 import LandingPage from "@/app/(landing)/page";
+import TermsPage, { metadata as termsMetadata } from "@/app/(landing)/legal/terminos/page";
+import PrivacyPage, { metadata as privacyMetadata } from "@/app/(landing)/legal/privacidad/page";
+import { validarPayloadRegistro } from "@/lib/backend/auth/validar-registro";
 
 // Helper to wrap with ThemeProvider & LandingLanguageProvider
 function renderWithTheme(component: React.ReactElement) {
@@ -51,8 +55,21 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       expect(html).toContain("Agendur");
       expect(html).toContain("Producto");
       expect(html).toContain("Precios");
+      expect(html).toContain("Beneficios");
       expect(html).toContain("Para tu negocio");
       expect(html).toContain("Contacto");
+      expect(html).toContain('href="#main-content"');
+      expect(html).toContain('href="/#como-funciona"');
+      expect(html).toContain('href="/#precios"');
+      expect(html).toContain('href="/beneficios"');
+      expect(html).toContain('href="/#diferenciadores"');
+      expect(html).toContain('href="/#contacto"');
+
+      const navbarSource = readFileSync(
+        new URL("../components/landing/Navbar.tsx", import.meta.url),
+        "utf8",
+      );
+      expect(navbarSource).not.toContain("FloatingNavbarWithCta");
     });
 
     it("incluye selector de idioma ES/EN y enlace a iniciar sesión", () => {
@@ -153,18 +170,37 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
   });
 
   describe("5. SocialProofMarquee Component", () => {
-    it("renderiza métricas destacadas y testimonios", () => {
+    it("renderiza capacidades verificables y tickets risográficos sin placeholder de foto", () => {
       const html = renderWithTheme(React.createElement(SocialProofMarquee));
-      expect(html).toContain("+500");
-      expect(html).toContain("negocios ya usan Agendur");
-      expect(html).toContain("-30%");
-      expect(html).toContain("12,000+");
-      expect(html).toContain("Foto pendiente");
+      expect(html).toContain("24/7");
+      expect(html).toContain("portal de reservas en línea");
+      expect(html).toContain("Multi-sede");
+      expect(html).toContain("horarios y equipo por sucursal");
+      expect(html).toContain("0 empalmes");
+      expect(html).toContain("bloqueo automático de turnos");
+      expect(html).toContain("#AG-01");
+      expect(html).toContain("#AG-02");
+      expect(html).toContain("#AG-03");
       expect(html).toContain("Mariana Torres");
       expect(html).toContain("Iván Salas");
       expect(html).toContain("Sofía Méndez");
       expect(html).toContain("Clínica San Lucas");
       expect(html).toContain("Barbería El Galgo");
+      expect(html).not.toContain("+500");
+      expect(html).not.toContain("-30%");
+      expect(html).not.toContain("12,000+");
+      expect(html).not.toContain("Foto pendiente");
+      expect(html).not.toContain("Photo pending");
+
+      expect(landingCopy.en.socialProof.metrics.map((m) => m.value)).toEqual([
+        "24/7",
+        "Multi-branch",
+        "0 overlaps",
+      ]);
+      expect("pricing" in landingCopy.es).toBe(false);
+      expect("pricing" in landingCopy.en).toBe(false);
+      expect("testimonials" in landingCopy.es.socialProof).toBe(false);
+      expect("testimonials" in landingCopy.en.socialProof).toBe(false);
     });
   });
 
@@ -219,6 +255,14 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const html = renderWithTheme(React.createElement(Footer));
       expect(html).toContain("Agendur");
       expect(html).toContain('id="contacto"');
+      expect(html).toContain('href="/#diferenciadores"');
+      expect(html).toContain('href="/#como-funciona"');
+      expect(html).toContain('href="/#contacto"');
+      expect(html).toContain('href="/beneficios"');
+      expect(html).toContain('href="/legal/privacidad"');
+      expect(html).toContain('href="/legal/terminos"');
+      expect(html.indexOf('href="/beneficios"')).toBeLessThan(html.indexOf("Legal"));
+      expect(html).not.toContain("Seguridad");
       expect(html).toContain("Idioma:");
       expect(html).toContain("ES");
       expect(html).toContain("EN");
@@ -231,6 +275,7 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const html = renderWithTheme(React.createElement(LandingPage));
 
       const posNav = html.indexOf("<header");
+      const posMain = html.indexOf('<main id="main-content">');
       const posHero = html.indexOf("Deja de perseguir citas");
       const posHow = html.indexOf("Cómo funciona");
       const posFeatures = html.indexOf('id="diferenciadores"');
@@ -240,13 +285,106 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const posFooter = html.indexOf("<footer");
 
       expect(posNav).toBeGreaterThan(-1);
-      expect(posHero).toBeGreaterThan(posNav);
+      expect(posMain).toBeGreaterThan(posNav);
+      expect(posHero).toBeGreaterThan(posMain);
       expect(posHow).toBeGreaterThan(posHero);
       expect(posFeatures).toBeGreaterThan(posHow);
       expect(posProof).toBeGreaterThan(posFeatures);
       expect(posPricing).toBeGreaterThan(posProof);
       expect(posFaq).toBeGreaterThan(posPricing);
       expect(posFooter).toBeGreaterThan(posFaq);
+      expect(html).not.toContain("Foto pendiente");
+    });
+  });
+
+  describe("10. Documentos Legales (/legal/terminos y /legal/privacidad) y validarPayloadRegistro", () => {
+    it("renderiza /legal/terminos sin marcadores pendientes ni funciones no activas e indexable", () => {
+      const html = renderWithTheme(React.createElement(TermsPage));
+      expect(html).toContain("Versión Vigente v1.0 · Septiembre 2026");
+      expect(html).toContain(
+        "Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.",
+      );
+      expect(html).toContain("Ciudad de México");
+      expect(html).toContain("99.5%");
+      expect(html).toContain("tres (3) meses");
+      expect(html).toContain("soporte@agendur.app");
+      expect(html).not.toContain("Por completar:");
+      expect(html).not.toContain("Versión Preliminar");
+      expect(html).not.toContain("cobro de anticipos en línea");
+      expect(html).not.toContain("cobro de anticipos online");
+      expect(html).not.toContain("recordatorios por WhatsApp");
+      expect(html).not.toContain("tiempo real");
+      expect(termsMetadata.robots).toEqual({ index: true, follow: true });
+    });
+
+    it("renderiza /legal/privacidad sin marcadores pendientes ni promesas de Realtime/WhatsApp e indexable", () => {
+      const html = renderWithTheme(React.createElement(PrivacyPage));
+      expect(html).toContain("Versión Vigente v1.0 · Septiembre 2026");
+      expect(html).toContain(
+        "Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.",
+      );
+      expect(html).toContain("privacidad@agendur.app");
+      expect(html).toContain("12 meses");
+      expect(html).toContain("Ciudad de México");
+      expect(html).toContain("LFPDPPP");
+      expect(html).not.toContain("Por completar:");
+      expect(html).not.toContain("Versión Preliminar");
+      expect(html).not.toContain("tiempo real");
+      expect(html).not.toContain("Realtime");
+      expect(html).not.toContain("por WhatsApp");
+      expect(privacyMetadata.robots).toEqual({ index: true, follow: true });
+    });
+
+    it("validarPayloadRegistro usa los fallbacks /legal/terminos y /legal/privacidad", () => {
+      const source = readFileSync(
+        new URL("../lib/backend/auth/validar-registro.ts", import.meta.url),
+        "utf8",
+      );
+      expect(source).toContain('process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terminos"');
+      expect(source).toContain('process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacidad"');
+      expect(source).not.toContain('|| "/terminos"');
+      expect(source).not.toContain('|| "/privacidad"');
+
+      const keys = [
+        "NEXT_PUBLIC_TERMS_URL",
+        "NEXT_PUBLIC_PRIVACY_URL",
+        "NEXT_PUBLIC_TERMS_VERSION",
+        "NEXT_PUBLIC_PRIVACY_VERSION",
+      ] as const;
+      const previous = keys.map((key) => process.env[key]);
+
+      try {
+        keys.forEach((key) => delete process.env[key]);
+        const result = validarPayloadRegistro({
+          email: "Admin@Agendur.app",
+          password: "clave-segura-1234",
+          confirmarPassword: "clave-segura-1234",
+          nombres: "Ana",
+          apellidos: "López",
+          nombreComercial: "Studio Centro",
+          giroComercial: "Barbería",
+          telefono: "+52 55 1234 5678",
+          rol: "Dueño",
+          sucursales: "1",
+          ciudad: "Ciudad de México",
+          aceptaTerminos: true,
+          aceptaPrivacidad: true,
+          termsVersionAccepted: "v1",
+          privacyVersionAccepted: "v1",
+        });
+
+        expect(result instanceof Response).toBe(false);
+        if (!(result instanceof Response)) {
+          expect(result.normalizedEmail).toBe("admin@agendur.app");
+          expect(result.termsVersion).toBe("v1");
+          expect(result.privacyVersion).toBe("v1");
+        }
+      } finally {
+        keys.forEach((key, index) => {
+          if (previous[index] === undefined) delete process.env[key];
+          else process.env[key] = previous[index];
+        });
+      }
     });
   });
 });

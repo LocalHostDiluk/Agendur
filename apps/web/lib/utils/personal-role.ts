@@ -1,6 +1,6 @@
-import type { BadgeVariant } from "@/components/ui/Badge";
+export type RoleBadgeVariant = "grape" | "neutral" | "info";
 
-export function getRoleBadgeVariant(rol?: string): BadgeVariant {
+export function getRoleBadgeVariant(rol?: string): RoleBadgeVariant {
   const r = (rol || "").toLowerCase();
   if (r.includes("admin")) return "grape";
   if (r.includes("recep")) return "neutral";

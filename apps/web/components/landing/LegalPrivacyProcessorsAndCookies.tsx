@@ -10,7 +10,7 @@ const SUBPROCESSORS = [
     name: "Supabase",
     region: "EE. UU.",
     description:
-      "Base de datos relacional PostgreSQL, autenticación de sesiones y sincronización Realtime de citas y disponibilidad.",
+      "Base de datos relacional PostgreSQL, autenticación de sesiones y almacenamiento seguro de agendas, sucursales y citas.",
   },
   {
     name: "Stripe",

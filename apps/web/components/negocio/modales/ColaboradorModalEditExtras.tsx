@@ -27,6 +27,9 @@ export function ColaboradorModalAvatarField({
           <img
             src={avatarUrl}
             alt={`Avatar de ${nombre || "colaborador"}`}
+            width={48}
+            height={48}
+            decoding="async"
             className="size-full object-cover"
           />
         ) : (

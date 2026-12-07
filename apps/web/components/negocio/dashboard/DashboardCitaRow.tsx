@@ -5,12 +5,23 @@ import { getDashboardAppointmentLabels } from "@/lib/utils/dashboard-appointment
 import { DashboardClienteAvatar } from "./DashboardClienteAvatar";
 import { DashboardStatusBadge } from "./DashboardStatusBadge";
 
+const MX_NUMBER_FMT = new Intl.NumberFormat("es-MX");
+
 interface DashboardCitaRowProps {
   cita: Cita;
+  sucursalNombre?: string;
+  servicioNombre?: string;
 }
 
-export function DashboardCitaRow({ cita }: DashboardCitaRowProps) {
+export function DashboardCitaRow({ cita, sucursalNombre, servicioNombre }: DashboardCitaRowProps) {
   const { clienteNombre, folio } = getDashboardAppointmentLabels(cita);
+  const sucursalLabel = sucursalNombre ?? cita.sucursal_id ?? cita.sucursalId ?? "—";
+  const servicioLabel =
+    servicioNombre ??
+    (cita as { nombre_servicio_snapshot?: string }).nombre_servicio_snapshot ??
+    cita.servicio_id ??
+    cita.servicioId ??
+    "—";
   return (
     <TableRow key={cita.id}>
       <TableCell>
@@ -36,15 +47,11 @@ export function DashboardCitaRow({ cita }: DashboardCitaRowProps) {
       <TableCell>
         <span className="inline-flex items-center gap-1.5 text-text-secondary text-xs">
           <Store className="w-3.5 h-3.5 text-text-muted shrink-0" />
-          <span className="truncate">
-            {cita.sucursal_id ?? cita.sucursalId ?? "—"}
-          </span>
+          <span className="truncate">{sucursalLabel}</span>
         </span>
       </TableCell>
       <TableCell>
-        <span className="font-medium text-text-primary text-xs">
-          {cita.servicio_id ?? cita.servicioId ?? "—"}
-        </span>
+        <span className="font-medium text-text-primary text-xs">{servicioLabel}</span>
       </TableCell>
       <TableCell>
         <div className="inline-flex items-center gap-1.5 text-text-secondary font-mono text-xs tabular-nums">
@@ -60,7 +67,7 @@ export function DashboardCitaRow({ cita }: DashboardCitaRowProps) {
         <span className="font-mono tabular-nums font-bold text-text-primary text-xs">
           {cita.precio_total === undefined
             ? "—"
-            : `$${Number(cita.precio_total).toLocaleString("es-MX")} MXN`}
+            : `$${MX_NUMBER_FMT.format(Number(cita.precio_total))} MXN`}
         </span>
       </TableCell>
       <TableCell className="text-right">

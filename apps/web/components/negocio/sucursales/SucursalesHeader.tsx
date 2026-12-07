@@ -7,15 +7,21 @@ export type SucursalesTab = "sucursales" | "servicios";
 
 interface SucursalesHeaderProps {
   activeTab: SucursalesTab;
+  canWriteBranches?: boolean;
+  canWriteServices?: boolean;
   onOpenModalSucursal: () => void;
   onOpenModalServicio: () => void;
 }
 
 export function SucursalesHeader({
   activeTab,
+  canWriteBranches = true,
+  canWriteServices = true,
   onOpenModalSucursal,
   onOpenModalServicio,
 }: SucursalesHeaderProps) {
+  const showAddButton = activeTab === "sucursales" ? canWriteBranches : canWriteServices;
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
@@ -28,27 +34,29 @@ export function SucursalesHeader({
         </p>
       </div>
 
-      <div className="flex items-center gap-3">
-        {activeTab === "sucursales" ? (
-          <Button
-            variant="primary"
-            onClick={onOpenModalSucursal}
-            className="min-h-[44px]"
-          >
-            <Plus className="w-4 h-4" strokeWidth={2} />
-            <span>Agregar Sucursal</span>
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            onClick={onOpenModalServicio}
-            className="min-h-[44px]"
-          >
-            <Plus className="w-4 h-4" strokeWidth={2} />
-            <span>Agregar Servicio</span>
-          </Button>
-        )}
-      </div>
+      {showAddButton && (
+        <div className="flex items-center gap-3">
+          {activeTab === "sucursales" ? (
+            <Button
+              variant="primary"
+              onClick={onOpenModalSucursal}
+              className="min-h-[44px]"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2} />
+              <span>Agregar Sucursal</span>
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={onOpenModalServicio}
+              className="min-h-[44px]"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2} />
+              <span>Agregar Servicio</span>
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

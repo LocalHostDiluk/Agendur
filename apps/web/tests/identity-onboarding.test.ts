@@ -6,6 +6,7 @@ import { POST as postSucursal } from "@/app/api/negocio/sucursales/route";
 import { PUT as putConfig } from "@/app/api/negocio/configuracion/route";
 import * as supabaseServer from "@/lib/supabase/server";
 import * as supabaseAdmin from "@/lib/supabase/admin";
+import { generateSlug } from "@/lib/utils/slug";
 import { NextRequest } from "next/server";
 
 const profileRequest = (body: unknown) => new Request("http://localhost/api/auth/profile", {
@@ -187,6 +188,10 @@ describe("Oleada 2 B: identidad autenticada", () => {
           return { select: () => ({ single: async () => ({ data: { id: "branch-1", ...payload }, error: null }) }) };
         },
       };
+      if (table === "horarios_sucursal") return {
+        select: () => ({ eq: async () => ({ data: [], error: null }) }),
+        insert: async () => ({ data: null, error: null }),
+      };
       throw new Error(`Tabla inesperada: ${table}`);
     };
     const request = (body: Record<string, unknown>) => new NextRequest("http://localhost/api/negocio/sucursales", {
@@ -207,5 +212,93 @@ describe("Oleada 2 B: identidad autenticada", () => {
       (client as unknown as { from: unknown }).from = originalFrom;
       server.mockRestore();
     }
+  });
+
+  it("GET me reutiliza availableBusinesses de resolveNegocioAccess e invoca listNegocioAccess una sola vez", async () => {
+    const provided = [
+      { id: "neg-1", nombre: "Mi negocio", role: "owner" as const },
+      { id: "neg-2", nombre: "Sucursal Norte", role: "manager" as const },
+    ];
+    access.availableBusinesses = provided;
+    const adminMock = () => ({
+      from: (table: string) => ({
+        select: () => ({ eq: () => table === "sucursales"
+          ? ({ count: 1, error: null, eq: () => ({ count: 1, error: null }) })
+          : ({
+              maybeSingle: async () => ({
+                data: table === "negocios"
+                  ? { id: "neg-1", nombre_comercial: "Mi negocio", slug: "mi-negocio", giro_comercial: "Salón", logo_url: null, moneda_principal: "MXN" }
+                  : table === "perfiles_usuario"
+                    ? { nombres: "Ana", apellidos: "López", telefono: null, locale: "es-MX" }
+                    : { plan_nombre: "starter", estado: "trialing" },
+                error: null,
+              }),
+            }) }),
+      }),
+    }) as unknown as ReturnType<typeof supabaseAdmin.createAdminClient>;
+    const admin = spyOn(supabaseAdmin, "createAdminClient").mockImplementation(adminMock);
+    try {
+      const response = await getMe();
+      expect(response.status).toBe(200);
+      const json = await response.json();
+      expect(json.availableBusinesses).toEqual(provided);
+      expect(accessSpies[2]).toHaveBeenCalledTimes(0);
+    } finally {
+      admin.mockRestore();
+    }
+
+    // Flujo completo con resolveNegocioAccess real: listNegocioAccess consulta una sola vez
+    accessSpies.forEach((spy) => spy.mockRestore());
+    let listQueries = 0;
+    const server = spyOn(supabaseServer, "createClient").mockResolvedValue({
+      auth: { getUser: async () => ({ data: { user: { id: "owner-1", email: "ana@example.com" } }, error: null }) },
+    } as unknown as Awaited<ReturnType<typeof supabaseServer.createClient>>);
+    const listSpy = spyOn(negocioAccess, "listNegocioAccess");
+    const realAdmin = spyOn(supabaseAdmin, "createAdminClient").mockImplementation(() => ({
+      from: (table: string) => {
+        if (table === "colaboradores") listQueries += 1;
+        const query = {
+          select: () => query,
+          eq: () => query,
+          is: () => query,
+          in: () => query,
+          order: () => query,
+          maybeSingle: async () => ({
+            data: table === "negocios"
+              ? { id: "neg-1", nombre_comercial: "Mi negocio", slug: "mi-negocio", giro_comercial: "Salón", logo_url: null, moneda_principal: "MXN" }
+              : table === "perfiles_usuario"
+                ? { nombres: "Ana", apellidos: "López", telefono: null, locale: "es-MX" }
+                : { plan_nombre: "starter", estado: "trialing" },
+            error: null,
+          }),
+          then: (resolve: (value: unknown) => unknown) => {
+            if (table === "negocios") return Promise.resolve({ data: [{ id: "neg-1", nombre_comercial: "Mi negocio" }], error: null }).then(resolve);
+            if (table === "sucursales") return Promise.resolve({ count: 1, error: null }).then(resolve);
+            return Promise.resolve({ data: [], error: null }).then(resolve);
+          },
+        };
+        return query;
+      },
+    }) as unknown as ReturnType<typeof supabaseAdmin.createAdminClient>);
+    try {
+      const response = await getMe();
+      expect(response.status).toBe(200);
+      const json = await response.json();
+      expect(json.availableBusinesses).toEqual([{ id: "neg-1", nombre: "Mi negocio", role: "owner" }]);
+      expect(listQueries).toBe(1);
+      expect(listSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      realAdmin.mockRestore();
+      listSpy.mockRestore();
+      server.mockRestore();
+    }
+  });
+});
+
+describe("MEJ-08: generateSlug fallback", () => {
+  it("devuelve 'negocio' cuando la entrada no contiene caracteres ASCII alfanuméricos", () => {
+    expect(generateSlug("!!!")).toBe("negocio");
+    expect(generateSlug("   ")).toBe("negocio");
+    expect(generateSlug("🌸")).toBe("negocio");
   });
 });

@@ -10,6 +10,7 @@ import {
 import {
   actualizarEstadoCitaNegocio,
   consultarCitasNegocio,
+  crearCitaManualNegocio,
 } from "@/lib/backend/reservas/citas-negocio";
 
 /**
@@ -37,7 +38,7 @@ function accessFailure(error: unknown): NextResponse | null {
  */
 export async function GET(request: NextRequest | Request): Promise<NextResponse> {
   try {
-    const access = await getAuthenticatedNegocio("appointments:read");
+    const access = await requireNegocioAccess("appointments:read");
     const url = new URL(request.url);
     const result = await consultarCitasNegocio(access, {
       sucursalId: url.searchParams.get("sucursalId"),
@@ -52,6 +53,26 @@ export async function GET(request: NextRequest | Request): Promise<NextResponse>
     if (denied) return denied;
     return apiError(error, "Error al obtener las citas del negocio.", {
       extra: { route: "GET /api/negocio/citas" },
+    });
+  }
+}
+
+/**
+ * POST /api/negocio/citas
+ * Registra una cita manual autenticada perteneciente al negocio.
+ */
+export async function POST(request: NextRequest | Request): Promise<NextResponse> {
+  try {
+    const access = await getAuthenticatedNegocio("appointments:write");
+    const body: unknown = await request.json().catch(() => null);
+    const result = await crearCitaManualNegocio(access, body);
+    if (result instanceof NextResponse) return result;
+    return apiSuccess(result, 201);
+  } catch (error: unknown) {
+    const denied = accessFailure(error);
+    if (denied) return denied;
+    return apiError(error, "Error al registrar la cita manual.", {
+      extra: { route: "POST /api/negocio/citas" },
     });
   }
 }

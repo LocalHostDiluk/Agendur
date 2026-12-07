@@ -10,7 +10,7 @@ interface PersonalControlsProps {
 export function PersonalControls({ activeTab, setActiveTab, totalColaboradores, sucursales,
   selectedSucursalId, setSelectedSucursalId, searchQuery, setSearchQuery }: PersonalControlsProps) {
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-h-[48px]">
       {/* Pills Switcher (§10: Directorio y Horarios semanales) */}
       <div
         className="flex items-center gap-1.5 p-1 bg-surface border border-border rounded-xl max-w-fit shrink-0"

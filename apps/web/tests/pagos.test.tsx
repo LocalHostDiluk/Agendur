@@ -35,7 +35,8 @@ describe("Módulo de Pagos y Facturación (/pagos) — Tests de UI/UX", () => {
 
     expect(html).toContain("Datos Simulados");
     expect(html).toContain("Módulo Visual Preliminar de Transacciones");
-    expect(html).toContain("Stripe Connect Activo");
+    expect(html).toContain("Vista previa con datos simulados — Próximamente");
+    expect(html).not.toContain("Stripe Connect Activo");
   });
 
   it("debe renderizar los 3 KPIs de Pagos con cifras en Space Mono 32px bold tabular-nums (§10, §382)", () => {
