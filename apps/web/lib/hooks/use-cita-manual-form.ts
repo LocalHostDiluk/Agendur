@@ -1,28 +1,28 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/query/api-client";
 import { useCreateCitaManual } from "./use-negocio-citas";
 import { useAuthMe } from "./use-auth-me";
-import { useCatalogo } from "./use-catalogo";
-import { useProfesionales } from "./use-negocio-queries";
 import { useDisponibilidad } from "./use-disponibilidad";
 import { notify } from "@/lib/utils/toast";
-import type { Sucursal, Servicio } from "@/lib/types";
+import type { Sucursal, Servicio, Profesional } from "@/lib/types";
 import {
   FRANJAS_HORARIAS, buildManualCitaPayload, getDefaultSucursalId, getDefaultServicioId,
   getEligibleProfesionales, getTodayIsoDate, resolveSelectedId, resolveSelectedSlot,
 } from "@/lib/utils/cita-manual-helpers";
 
+type ProfItem = Profesional & { serviciosIds: string[] };
 interface UseCitaManualFormArgs {
   isOpen: boolean; onClose: () => void; initialFecha?: string;
   sucursales: Sucursal[]; servicios: Servicio[]; onSuccess?: () => void;
 }
 
 export function useCitaManualForm({ isOpen, onClose, initialFecha, sucursales, servicios, onSuccess }: UseCitaManualFormArgs) {
+  const queryClient = useQueryClient();
   const createCitaManual = useCreateCitaManual();
   const { data: auth } = useAuthMe();
-  const { data: catalogoData } = useCatalogo(auth?.negocio?.slug);
-
   const [rawSucursalId, setRawSucursalId] = useState("");
   const [rawServicioId, setRawServicioId] = useState("");
   const [selectedProfesionalId, setSelectedProfesionalId] = useState("");
@@ -36,11 +36,21 @@ export function useCitaManualForm({ isOpen, onClose, initialFecha, sucursales, s
 
   const sucursalId = rawSucursalId || getDefaultSucursalId(sucursales);
   const servicioId = rawServicioId || getDefaultServicioId(servicios);
-  const { data: profData } = useProfesionales({ sucursalId, activo: true });
-  const profesionales = getEligibleProfesionales(profData?.profesionales ?? catalogoData?.data?.profesionales ?? [], sucursalId, servicioId);
+  const { data: profData } = useQuery({
+    queryKey: ["negocio", "profesionales", { sucursalId, activo: true }],
+    queryFn: ({ signal }) => {
+      const qs = sucursalId && sucursalId !== "todas" ? `sucursalId=${encodeURIComponent(sucursalId)}&activo=true` : "activo=true";
+      return apiFetch<{ profesionales: ProfItem[] }>(`/api/negocio/profesionales?${qs}`, { signal });
+    },
+    enabled: isOpen, staleTime: 5 * 60 * 1000, gcTime: 15 * 60 * 1000,
+  });
+  const fallbackProfs = !profData?.profesionales && isOpen
+    ? queryClient.getQueryData<{ profesionales?: ProfItem[] }>(["negocio", "profesionales", undefined])?.profesionales
+    : undefined;
+  const profesionales = getEligibleProfesionales(profData?.profesionales ?? fallbackProfs ?? [], sucursalId, servicioId);
   const profesionalId = resolveSelectedId(selectedProfesionalId, profesionales);
   const fecha = selectedFecha || initialFecha || getTodayIsoDate(auth?.negocio?.zona_horaria);
-  const { data: dispData } = useDisponibilidad({ sucursalId, servicioId, fecha, profesionalId: profesionalId || undefined });
+  const { data: dispData } = useDisponibilidad(isOpen ? { sucursalId, servicioId, fecha, profesionalId: profesionalId || undefined } : {});
   const horariosDisponibles = dispData?.horarios ?? FRANJAS_HORARIAS;
   const hora = resolveSelectedSlot(rawHora, horariosDisponibles);
 
@@ -66,16 +76,11 @@ export function useCitaManualForm({ isOpen, onClose, initialFecha, sucursales, s
       sucursalId, servicioId, profesionalId, fecha, hora,
       clienteNombre, clienteApellido, clientePhone, clienteEmail, notasCliente,
     });
-    if (res.error || !res.payload) {
-      if (res.error) notify.warning(res.error[0], res.error[1]);
-      return;
-    }
+    if (res.error || !res.payload) { if (res.error) notify.warning(res.error[0], res.error[1]); return; }
     try {
       await createCitaManual.mutateAsync(res.payload);
       notify.success("Cita agendada", "La cita se ha registrado en la agenda.");
-      onSuccess?.();
-      resetForm();
-      onClose();
+      onSuccess?.(); resetForm(); onClose();
     } catch (err: unknown) {
       notify.error(err, "No se pudo agendar la cita manual.");
     }

@@ -1,58 +1,83 @@
 import type { Cita } from "@/lib/types";
 import { parseReferenceDate } from "./dashboard-metrics";
 
+const DAY_LABEL_FMT = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
+const MONTH_LABEL_FMT = new Intl.DateTimeFormat("es-MX", { month: "short", timeZone: "UTC" });
+
+function formatUtcIsoDate(d: Date): string {
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getDashboardCitasWindow(hoy?: string | null): {
+  fechaInicio: string;
+  fechaFin: string;
+} {
+  const { year, month, day } = parseReferenceDate(hoy);
+  const start = new Date(Date.UTC(year, month - 6, 1, 12, 0, 0));
+  const end = new Date(Date.UTC(year, month - 1, day + 30, 12, 0, 0));
+  return {
+    fechaInicio: formatUtcIsoDate(start),
+    fechaFin: formatUtcIsoDate(end),
+  };
+}
+
 export function getDashboardDailySeries(
   citas: Cita[],
   rangoCitas: "30d" | "mes",
   hoy?: string | null,
 ) {
+  const countsByDate = new Map<string, number>();
+  for (const cita of citas) {
+    if (cita.fecha) {
+      countsByDate.set(cita.fecha, (countsByDate.get(cita.fecha) ?? 0) + 1);
+    }
+  }
+
   const series = [];
   const { year, month, day } = parseReferenceDate(hoy);
   const days = rangoCitas === "30d" ? 30 : day;
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(Date.UTC(year, month - 1, day - i, 12, 0, 0));
-    const yyyy = d.getUTCFullYear();
-    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(d.getUTCDate()).padStart(2, "0");
-    const dateStr = `${yyyy}-${mm}-${dd}`;
-    const count = citas.filter((c) => c.fecha === dateStr).length;
-    const label = d.toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    });
+    const dateStr = formatUtcIsoDate(d);
+    const label = DAY_LABEL_FMT.format(d);
     series.push({
       date: dateStr,
       label,
-      citas: count,
+      citas: countsByDate.get(dateStr) ?? 0,
     });
   }
   return series;
 }
 
 export function getDashboardMonthlySeries(citas: Cita[], hoy?: string | null) {
+  const incomeByMonth = new Map<string, number>();
+  for (const cita of citas) {
+    if (
+      !cita.fecha ||
+      (cita.estado !== "confirmada" && cita.estado !== "completada")
+    ) {
+      continue;
+    }
+    const prefix = cita.fecha.slice(0, 7);
+    incomeByMonth.set(
+      prefix,
+      (incomeByMonth.get(prefix) ?? 0) + (cita.precio_total ?? 0),
+    );
+  }
+
   const series = [];
   const { year, month } = parseReferenceDate(hoy);
   for (let i = 5; i >= 0; i--) {
     const d = new Date(Date.UTC(year, month - 1 - i, 1, 12, 0, 0));
-    const yyyy = d.getUTCFullYear();
-    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const prefix = `${yyyy}-${mm}`;
-    const monthLabel = d.toLocaleDateString("es-MX", {
-      month: "short",
-      timeZone: "UTC",
-    });
-    const total = citas
-      .filter(
-        (c) =>
-          c.fecha?.startsWith(prefix) &&
-          (c.estado === "confirmada" || c.estado === "completada"),
-      )
-      .reduce((sum, c) => sum + (c.precio_total ?? 0), 0);
+    const prefix = formatUtcIsoDate(d).slice(0, 7);
+    const monthLabel = MONTH_LABEL_FMT.format(d);
     series.push({
       month: prefix,
       label: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1),
-      ingresos: total,
+      ingresos: incomeByMonth.get(prefix) ?? 0,
     });
   }
   return series;

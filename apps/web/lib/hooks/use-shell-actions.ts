@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/utils/toast";
 import { useConfirmDialog } from "./use-confirm-dialog";
 
 export function useShellActions() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const { confirm: confirmAction, dialogProps: confirmDialogProps } =
     useConfirmDialog();
@@ -43,8 +45,17 @@ export function useShellActions() {
       body: JSON.stringify({ negocioId }),
     });
     if (res.ok) {
-      localStorage.removeItem("agendur_selected_sucursal_id");
-      window.location.assign("/dashboard");
+      try {
+        localStorage.removeItem("agendur_selected_sucursal_id");
+        window.dispatchEvent(
+          new CustomEvent("agendur:branch-change", {
+            detail: { sucursalId: "todas" },
+          }),
+        );
+      } catch {}
+      await queryClient.invalidateQueries();
+      router.push("/dashboard");
+      router.refresh();
     } else {
       notify.error("No se pudo cambiar el negocio");
     }

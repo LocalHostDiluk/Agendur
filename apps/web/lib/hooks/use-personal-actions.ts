@@ -5,12 +5,15 @@ import type { ColaboradorCreadoPayload } from "@/lib/utils/modal-colaborador-con
 interface PersonalActionsProps {
   setColaboradoresLocales: Dispatch<SetStateAction<UnifiedColaborador[]>>;
   refetchProfesionales: () => unknown;
-  refetchCatalogo: () => unknown;
+  refetchCatalogo?: () => unknown;
   refetchSucursales: () => unknown;
+  setColaboradorAEditar?: (colab: UnifiedColaborador | null) => void;
+  setIsEditModalOpen?: (open: boolean) => void;
 }
 
 export function usePersonalActions({
   setColaboradoresLocales, refetchProfesionales, refetchCatalogo, refetchSucursales,
+  setColaboradorAEditar, setIsEditModalOpen,
 }: PersonalActionsProps) {
   // Handler when a new professional is created in the modal
   const handleColaboradorCreado = (payload: ColaboradorCreadoPayload) => {
@@ -40,9 +43,14 @@ export function usePersonalActions({
 
   const handleRetryAll = () => {
     refetchProfesionales();
-    refetchCatalogo();
+    refetchCatalogo?.();
     refetchSucursales();
   };
 
-  return { handleColaboradorCreado, handleColaboradorActualizado, handleRetryAll };
+  const openEditarModal = (colab: UnifiedColaborador) => {
+    setColaboradorAEditar?.(colab);
+    setIsEditModalOpen?.(true);
+  };
+
+  return { handleColaboradorCreado, handleColaboradorActualizado, handleRetryAll, openEditarModal };
 }

@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient, type QueryKey } from "@tanstack/
 import { apiFetch } from "@/lib/query/api-client";
 
 const STALE_MS = 30 * 1000;
+const WEEKLY_CACHE = { staleTime: 5 * 60 * 1000, gcTime: 15 * 60 * 1000 } as const;
+type QueryCtx = { signal?: AbortSignal };
 const putJson = <T>(url: string, body: unknown) =>
   apiFetch<T>(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const invalidateAll = (qc: ReturnType<typeof useQueryClient>, keys: QueryKey[]) =>
@@ -23,7 +25,8 @@ export interface ProfessionalScheduleItem { dia_semana: number; hora_inicio: str
 export function useSpecialSchedules(tipo: SaveSpecialScheduleInput["tipo"], recursoId?: string) {
   return useQuery({
     queryKey: ["negocio", "horarios-especiales", tipo, recursoId],
-    queryFn: () => apiFetch<{ excepciones: SpecialSchedule[] }>(`/api/negocio/horarios-especiales?tipo=${tipo}&recursoId=${encodeURIComponent(recursoId!)}`),
+    queryFn: ({ signal }: QueryCtx = {}) =>
+      apiFetch<{ excepciones: SpecialSchedule[] }>(`/api/negocio/horarios-especiales?tipo=${tipo}&recursoId=${encodeURIComponent(recursoId!)}`, { signal }),
     enabled: Boolean(recursoId), staleTime: STALE_MS,
   });
 }
@@ -48,8 +51,9 @@ export function useDeleteSpecialSchedule() {
 export function useBranchWeeklySchedule(sucursalId?: string) {
   return useQuery({
     queryKey: ["negocio", "horarios-sucursal", sucursalId],
-    queryFn: () => apiFetch<{ horarios: BranchScheduleItem[] }>(`/api/negocio/sucursales/horarios?sucursalId=${encodeURIComponent(sucursalId!)}`),
-    enabled: Boolean(sucursalId), staleTime: STALE_MS,
+    queryFn: ({ signal }: QueryCtx = {}) =>
+      apiFetch<{ horarios: BranchScheduleItem[] }>(`/api/negocio/sucursales/horarios?sucursalId=${encodeURIComponent(sucursalId!)}`, { signal }),
+    enabled: Boolean(sucursalId), ...WEEKLY_CACHE,
   });
 }
 
@@ -62,11 +66,21 @@ export function useSaveBranchWeeklySchedule() {
   });
 }
 
-export function useProfessionalWeeklySchedule(profesionalId?: string) {
+export function useProfessionalWeeklySchedule(
+  profesionalId?: string,
+  initialHorarios?: ProfessionalScheduleItem[],
+) {
+  const hasInitial = Array.isArray(initialHorarios);
   return useQuery({
     queryKey: ["negocio", "horarios-profesional", profesionalId],
-    queryFn: () => apiFetch<{ horarios: ProfessionalScheduleItem[] }>(`/api/negocio/profesionales/horarios?profesionalId=${encodeURIComponent(profesionalId!)}`),
-    enabled: Boolean(profesionalId), staleTime: STALE_MS,
+    queryFn: ({ signal }: QueryCtx = {}) =>
+      apiFetch<{ horarios: ProfessionalScheduleItem[] }>(
+        `/api/negocio/profesionales/horarios?profesionalId=${encodeURIComponent(profesionalId!)}`,
+        { signal },
+      ),
+    enabled: Boolean(profesionalId) && !hasInitial,
+    ...(hasInitial ? { initialData: { horarios: initialHorarios } } : {}),
+    ...WEEKLY_CACHE,
   });
 }
 

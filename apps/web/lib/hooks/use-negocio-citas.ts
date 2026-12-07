@@ -12,7 +12,7 @@ export interface CitasFiltros {
 export function useCitasNegocio(filtros?: CitasFiltros) {
   return useQuery({
     queryKey: ["negocio", "citas", filtros],
-    queryFn: () => {
+    queryFn: ({ signal }: { signal?: AbortSignal } = {}) => {
       const searchParams = new URLSearchParams();
       if (filtros?.sucursalId)
         searchParams.set("sucursalId", filtros.sucursalId);
@@ -23,6 +23,7 @@ export function useCitasNegocio(filtros?: CitasFiltros) {
       const qs = searchParams.toString();
       return apiFetch<{ citas: Cita[] }>(
         `/api/negocio/citas${qs ? `?${qs}` : ""}`,
+        { signal },
       );
     },
     staleTime: 30 * 1000,
@@ -84,6 +85,7 @@ export function useUpdateCitaEstado() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["negocio", "citas"] });
+      queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });
     },
   });
 }

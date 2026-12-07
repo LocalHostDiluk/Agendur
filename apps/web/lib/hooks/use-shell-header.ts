@@ -44,6 +44,7 @@ export function useShellHeader() {
   }, []);
 
   useEffect(() => {
+    if (!notificationsOpen) return;
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target?.closest("[data-header-notifs]")) {
@@ -52,17 +53,19 @@ export function useShellHeader() {
     };
     window.addEventListener("click", handleGlobalClick);
     return () => window.removeEventListener("click", handleGlobalClick);
-  }, []);
+  }, [notificationsOpen]);
 
   const closeSearch = () => {
     setIsSearchOpen(false);
     setSearchQuery("");
   };
 
-  const searchResults = filterShellSearch(searchQuery);
+  const searchResults = isSearchOpen ? filterShellSearch(searchQuery) : [];
 
   const handleSearchSubmit = (href?: string) => {
-    const target = href || searchResults[0]?.href;
+    const target =
+      href ||
+      (isSearchOpen ? searchResults[0]?.href : filterShellSearch(searchQuery)[0]?.href);
     if (!target) return;
     router.push(target);
     closeSearch();

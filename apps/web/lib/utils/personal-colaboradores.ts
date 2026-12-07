@@ -5,30 +5,22 @@ export function mergePersonalColaboradores(
   catalogoData?: { data?: { profesionales?: Profesional[] } },
   colaboradoresLocales: UnifiedColaborador[] = [],
 ): UnifiedColaborador[] {
-    let remotos: UnifiedColaborador[] = [];
+  const source = profesionalesData?.profesionales ?? catalogoData?.data?.profesionales ?? [];
+  const map = new Map<string, UnifiedColaborador>();
 
-    if (profesionalesData?.profesionales) {
-      remotos = profesionalesData.profesionales.map((p) => ({
-        ...p,
-        serviciosIds: p.serviciosIds || [],
-        rol: p.cargo || "Especialista",
-        horarios: p.horarios || [],
-      }));
-    } else if (catalogoData?.data?.profesionales) {
-      remotos = (catalogoData.data.profesionales ?? []).map((p) => ({
-        ...p,
-        serviciosIds: p.serviciosIds || [],
-        rol: p.cargo || "Especialista",
-        horarios: p.horarios || [],
-      }));
-    }
+  for (const p of source) {
+    map.set(p.id, {
+      ...p,
+      serviciosIds: p.serviciosIds || [],
+      rol: p.cargo || "Especialista",
+      ...(Array.isArray(p.horarios) ? { horarios: p.horarios } : {}),
+    });
+  }
+  for (const localColab of colaboradoresLocales) {
+    map.set(localColab.id, localColab);
+  }
 
-    // Avoid duplicates by ID
-    const map = new Map<string, UnifiedColaborador>();
-    remotos.forEach((c) => map.set(c.id, c));
-    colaboradoresLocales.forEach((c) => map.set(c.id, c));
-
-    return Array.from(map.values());
+  return Array.from(map.values());
 }
 
 export function filterPersonalColaboradores(
@@ -37,29 +29,57 @@ export function filterPersonalColaboradores(
   searchQuery: string,
   servicios: Servicio[],
 ): UnifiedColaborador[] {
-    return todosLosColaboradores.filter((colab) => {
-      const matchSucursal =
-        selectedSucursalId === "todas" ||
-        colab.sucursal_id === selectedSucursalId;
+  const q = searchQuery.toLowerCase().trim();
+  const servicioNameById = q
+    ? new Map(servicios.map((s) => [s.id, s.nombre.toLowerCase()]))
+    : null;
 
-      if (!matchSucursal) return false;
+  return todosLosColaboradores.filter((colab) => {
+    if (selectedSucursalId !== "todas" && colab.sucursal_id !== selectedSucursalId) {
+      return false;
+    }
+    if (!q) return true;
 
-      if (!searchQuery.trim()) return true;
+    const nombreCompleto = `${colab.nombre} ${colab.apellido ?? ""}`.toLowerCase();
+    if (nombreCompleto.includes(q) || (colab.rol ?? "").toLowerCase().includes(q)) {
+      return true;
+    }
+    return (colab.serviciosIds || []).some((sId) => servicioNameById?.get(sId)?.includes(q));
+  });
+}
 
-      const q = searchQuery.toLowerCase().trim();
-      const nombreCompleto =
-        `${colab.nombre} ${colab.apellido ?? ""}`.toLowerCase();
-      const matchNombre = nombreCompleto.includes(q);
-      const matchRol = (colab.rol ?? "").toLowerCase().includes(q);
+export function buildPersonalDirectorioIndex(
+  sucursales: Sucursal[],
+  servicios: Servicio[],
+  citas: Cita[],
+) {
+  const sucursalMap = new Map(sucursales.map((s) => [s.id, s]));
+  const servicioMap = new Map(servicios.map((s) => [s.id, s]));
+  const citasByProf = new Map<string, Cita[]>();
 
-      // Check if services match search
-      const matchServicio = (colab.serviciosIds || []).some((sId) => {
-        const serv = servicios.find((s) => s.id === sId);
-        return serv?.nombre.toLowerCase().includes(q);
-      });
+  for (const cita of citas) {
+    if (!cita.profesional_id || cita.estado === "cancelada") continue;
+    const list = citasByProf.get(cita.profesional_id);
+    if (list) list.push(cita);
+    else citasByProf.set(cita.profesional_id, [cita]);
+  }
 
-      return matchNombre || matchRol || matchServicio;
-    });
+  return {
+    getColabDetails(colab: UnifiedColaborador) {
+      const sucursal = colab.sucursal_id ? sucursalMap.get(colab.sucursal_id) : undefined;
+      const serviciosDelColab: Servicio[] = [];
+      for (const sId of colab.serviciosIds || []) {
+        const serv = servicioMap.get(sId);
+        if (serv) serviciosDelColab.push(serv);
+      }
+      return {
+        sucursal,
+        serviciosDelColab,
+        citasAsignadas: citasByProf.get(colab.id) ?? [],
+        esActivo: colab.activo !== false,
+      };
+    },
+  };
 }
 
 export function getPersonalColaboradorDetails(

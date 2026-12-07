@@ -1,38 +1,31 @@
 import { useState } from "react";
-import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Profesional, Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
+import { apiFetch } from "@/lib/query/api-client";
 import { buildUniformProfessionalSchedule } from "@/lib/schedules/professional";
 import { notify } from "@/lib/utils/toast";
-import { useSaveProfessionalWeeklySchedule } from "./use-negocio-horarios";
-import { useUpdateProfesional } from "./use-negocio-mutations";
+import type { ProfessionalScheduleItem } from "./use-negocio-horarios";
 
 interface UseModalColaboradorEditParams {
-  colaborador: UnifiedColaborador;
-  sucursales: Sucursal[];
-  servicios: Servicio[];
-  onClose: () => void;
-  onColaboradorActualizado?: (colaborador: UnifiedColaborador) => void;
+  colaborador: UnifiedColaborador; sucursales: Sucursal[]; servicios: Servicio[];
+  onClose: () => void; onColaboradorActualizado?: (colaborador: UnifiedColaborador) => void;
 }
 
 function getInitialSchedule(colaborador: UnifiedColaborador) {
   const rows = colaborador.horarios;
-  if (rows && rows.length > 0) {
-    return {
-      dias: [...new Set(rows.map((h) => h.dia_semana))],
-      inicio: rows[0].hora_inicio.slice(0, 5) || "09:00",
-      fin: rows[0].hora_fin.slice(0, 5) || "18:00",
-    };
+  if (rows?.length) {
+    return { dias: [...new Set(rows.map((h) => h.dia_semana))], inicio: rows[0].hora_inicio.slice(0, 5) || "09:00", fin: rows[0].hora_fin.slice(0, 5) || "18:00" };
   }
-  return {
-    dias: colaborador.dias_laborables?.length ? colaborador.dias_laborables : [1, 2, 3, 4, 5, 6],
-    inicio: colaborador.hora_inicio?.slice(0, 5) || "09:00",
-    fin: colaborador.hora_fin?.slice(0, 5) || "18:00",
-  };
+  return { dias: colaborador.dias_laborables?.length ? colaborador.dias_laborables : [1, 2, 3, 4, 5, 6], inicio: colaborador.hora_inicio?.slice(0, 5) || "09:00", fin: colaborador.hora_fin?.slice(0, 5) || "18:00" };
 }
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
 
 export function useModalColaboradorEdit({
   colaborador, sucursales, servicios, onClose, onColaboradorActualizado,
 }: UseModalColaboradorEditParams) {
   const initialSchedule = getInitialSchedule(colaborador);
+  const queryClient = useQueryClient();
   const [nombre, setNombre] = useState(colaborador.nombre || "");
   const [apellido, setApellido] = useState(colaborador.apellido || "");
   const [sucursalId, setSucursalId] = useState(colaborador.sucursal_id || sucursales[0]?.id || "");
@@ -45,15 +38,26 @@ export function useModalColaboradorEdit({
   const [diasLaborables, setDiasLaborables] = useState<number[]>(initialSchedule.dias);
   const [horaInicio, setHoraInicio] = useState(initialSchedule.inicio);
   const [horaFin, setHoraFin] = useState(initialSchedule.fin);
-  const updateProfesional = useUpdateProfesional();
-  const saveSchedule = useSaveProfessionalWeeklySchedule();
 
-  const toggleServicio = (id: string) =>
-    setSelectedServicios((prev) => (prev.includes(id) ? prev.filter((sId) => sId !== id) : [...prev, id]));
-  const selectAllServicios = () =>
-    setSelectedServicios(selectedServicios.length === servicios.length ? [] : servicios.map((s) => s.id));
-  const toggleDia = (dia: number) =>
-    setDiasLaborables((prev) => (prev.includes(dia) ? prev.filter((d) => d !== dia) : [...prev, dia]));
+  const saveMutation = useMutation({
+    mutationFn: (horarios: ProfessionalScheduleItem[]) => Promise.all([
+      apiFetch<{ profesional: Profesional & { serviciosIds: string[] } }>("/api/negocio/profesionales", {
+        method: "PATCH", headers: JSON_HEADERS,
+        body: JSON.stringify({ id: colaborador.id, nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: sucursalId, cargo: rol, email: email.trim() || null, telefono: telefono.trim() || null, avatar_url: avatarUrl || null, serviciosIds: selectedServicios, activo }),
+      }),
+      apiFetch<{ horarios: ProfessionalScheduleItem[] }>("/api/negocio/profesionales/horarios", {
+        method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ profesionalId: colaborador.id, horarios }),
+      }),
+    ]),
+    onSuccess: () => {
+      [["negocio", "profesionales"], ["negocio", "suscripcion"], ["negocio", "horarios-profesional", colaborador.id], ["cliente", "catalogo"], ["cliente", "disponibilidad"]]
+        .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+    },
+  });
+
+  const toggleServicio = (id: string) => setSelectedServicios((p) => (p.includes(id) ? p.filter((s) => s !== id) : [...p, id]));
+  const selectAllServicios = () => setSelectedServicios(selectedServicios.length === servicios.length ? [] : servicios.map((s) => s.id));
+  const toggleDia = (dia: number) => setDiasLaborables((p) => (p.includes(dia) ? p.filter((d) => d !== dia) : [...p, dia]));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,21 +69,14 @@ export function useModalColaboradorEdit({
 
     const horariosPayload = buildUniformProfessionalSchedule(diasLaborables, horaInicio, horaFin);
     try {
-      const { profesional: updated } = await updateProfesional.mutateAsync({
-        id: colaborador.id, nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: sucursalId,
-        cargo: rol, email: email.trim() || null, telefono: telefono.trim() || null,
-        avatar_url: avatarUrl || null, serviciosIds: selectedServicios, activo,
-      });
-      const scheduleRes = await saveSchedule.mutateAsync({ profesionalId: colaborador.id, horarios: horariosPayload });
+      const [{ profesional: updated }, scheduleRes] = await saveMutation.mutateAsync(horariosPayload);
       const nextHorarios = scheduleRes?.horarios ?? horariosPayload;
       notify.success("Colaborador actualizado", `Se guardaron los cambios para ${updated.nombre} ${updated.apellido ?? ""}.`);
       onColaboradorActualizado?.({
-        ...colaborador, nombre: updated.nombre, apellido: updated.apellido ?? "",
-        sucursal_id: updated.sucursal_id ?? sucursalId, email: updated.email || null,
-        telefono: updated.telefono || null, avatar_url: updated.avatar_url || null,
-        cargo: updated.cargo || rol, rol: updated.cargo || rol,
-        serviciosIds: updated.serviciosIds ?? selectedServicios, activo: updated.activo ?? activo,
-        horarios: nextHorarios, hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables,
+        ...colaborador, nombre: updated.nombre, apellido: updated.apellido ?? "", sucursal_id: updated.sucursal_id ?? sucursalId,
+        email: updated.email || null, telefono: updated.telefono || null, avatar_url: updated.avatar_url || null,
+        cargo: updated.cargo || rol, rol: updated.cargo || rol, serviciosIds: updated.serviciosIds ?? selectedServicios,
+        activo: updated.activo ?? activo, horarios: nextHorarios, hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables,
       });
       onClose();
     } catch (err: unknown) {
@@ -92,6 +89,6 @@ export function useModalColaboradorEdit({
     email, setEmail, telefono, setTelefono, avatarUrl, setAvatarUrl,
     rol, setRol, selectedServicios, toggleServicio, selectAllServicios,
     activo, setActivo, diasLaborables, toggleDia, horaInicio, setHoraInicio,
-    horaFin, setHoraFin, isPending: updateProfesional.isPending || saveSchedule.isPending, handleSubmit,
+    horaFin, setHoraFin, isPending: saveMutation.isPending, handleSubmit,
   };
 }

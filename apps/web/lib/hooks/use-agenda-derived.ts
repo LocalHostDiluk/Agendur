@@ -1,9 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Cita } from "@/lib/types";
+import type { Cita, Profesional, Servicio, Sucursal } from "@/lib/types";
 import { parseYMD, addDaysYMD } from "@/lib/utils/agenda-date";
 import { getMonthDaysGrid } from "@/lib/utils/agenda-month-grid";
+
+const EMPTY_SUCURSALES: Sucursal[] = [];
+const EMPTY_SERVICIOS: Servicio[] = [];
+const EMPTY_PROFESIONALES: Profesional[] = [];
 
 interface AgendaDerivedInput {
   citasData: { citas: Cita[] } | undefined;
@@ -11,9 +15,15 @@ interface AgendaDerivedInput {
   mondayYMD: string;
   todayStr: string;
   selectedDate: string;
+  sucursales?: Sucursal[];
+  servicios?: Servicio[];
+  profesionales?: Profesional[];
 }
 
-export function useAgendaDerived({ citasData, filterProfesional, mondayYMD, todayStr, selectedDate }: AgendaDerivedInput) {
+export function useAgendaDerived({
+  citasData, filterProfesional, mondayYMD, todayStr, selectedDate,
+  sucursales = EMPTY_SUCURSALES, servicios = EMPTY_SERVICIOS, profesionales = EMPTY_PROFESIONALES,
+}: AgendaDerivedInput) {
   // Ordenar citas cronológicamente por hora_inicio y filtrar por profesional si aplica
   const citas = useMemo(() => {
     const list = citasData?.citas ?? [];
@@ -49,11 +59,11 @@ export function useAgendaDerived({ citasData, filterProfesional, mondayYMD, toda
     [selectedDate, todayStr],
   );
 
-  // Resumen de citas agrupadas por fecha
-  const citasByDay = useMemo(
-    () => Object.groupBy(citas, (c) => c.fecha),
-    [citas],
-  );
+  // Resumen de citas agrupadas por fecha y lookups O(1) por entidad
+  const citasByDay = useMemo(() => Object.groupBy(citas, (c) => c.fecha), [citas]);
+  const sucursalById = useMemo(() => new Map(sucursales.map((s) => [s.id, s])), [sucursales]);
+  const servicioById = useMemo(() => new Map(servicios.map((s) => [s.id, s])), [servicios]);
+  const profesionalById = useMemo(() => new Map(profesionales.map((p) => [p.id, p])), [profesionales]);
 
-  return { citas, weekDays, monthDays, citasByDay };
+  return { citas, weekDays, monthDays, citasByDay, sucursalById, servicioById, profesionalById };
 }

@@ -1,6 +1,6 @@
 import type { Cita, Servicio, Sucursal, Profesional, EstadoCita } from "@/lib/types";
 
-export function formatDateSpanish(dateStr: string): string {
+function formatDateSpanish(dateStr: string): string {
   if (!dateStr) return "";
   const parts = dateStr.split("-");
   if (parts.length === 3) {
@@ -16,7 +16,7 @@ export function formatDateSpanish(dateStr: string): string {
   return dateStr;
 }
 
-export function getBadgeConfig(estado: EstadoCita): {
+function getBadgeConfig(estado: EstadoCita): {
   label: string;
   variant: "success" | "warning" | "danger" | "grape" | "neutral";
 } {

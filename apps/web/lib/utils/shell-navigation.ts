@@ -1,6 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import { LayoutDashboard, Calendar, Store, Users, CreditCard, BarChart3, Settings } from "lucide-react";
 
+export const SIDEBAR_COLLAPSE_KEY = "agendur_sidebar_collapsed";
+
 export interface NavModuleItem {
   name: string;
   href: string;

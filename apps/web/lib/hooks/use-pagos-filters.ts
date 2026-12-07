@@ -9,12 +9,14 @@ export function usePagosFilters() {
   const [selectedTx, setSelectedTx] = useState<Transaccion | null>(null);
 
   const transaccionesFiltradas = useMemo(() => {
+    const normalizedQuery = searchTerm.trim().toLowerCase();
     return TRANSACCIONES_MOCK.filter((tx) => {
       const matchSearch =
-        tx.clienteNombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tx.clienteEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tx.txCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tx.servicio.toLowerCase().includes(searchTerm.toLowerCase());
+        !normalizedQuery ||
+        tx.clienteNombre.toLowerCase().includes(normalizedQuery) ||
+        tx.clienteEmail.toLowerCase().includes(normalizedQuery) ||
+        tx.txCode.toLowerCase().includes(normalizedQuery) ||
+        tx.servicio.toLowerCase().includes(normalizedQuery);
 
       const matchEstado =
         estadoFilter === "todos" ? true : tx.estado === estadoFilter;

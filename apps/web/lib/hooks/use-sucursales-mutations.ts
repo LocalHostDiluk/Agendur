@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useUpdateServicio } from "./use-negocio-mutations";
 import { useConfirmDialog } from "./use-confirm-dialog";
 import { apiFetch } from "@/lib/query/api-client";
@@ -13,23 +13,27 @@ interface UseSucursalesMutationsParams {
   refetchServicios: () => unknown;
 }
 
-export function useSucursalesMutations({ refetchSucursales, refetchServicios }: UseSucursalesMutationsParams) {
+export function useSucursalesMutations(params: UseSucursalesMutationsParams) {
   const queryClient = useQueryClient();
   const [updatingBranchId, setUpdatingBranchId] = useState<string | null>(null);
   const [updatingServiceId, setUpdatingServiceId] = useState<string | null>(null);
   const confirmDialog = useConfirmDialog();
   const updateServicio = useUpdateServicio();
+  const invalidate = (keys: QueryKey[]) =>
+    Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
   const handleToggleSucursalActiva = async (suc: Sucursal) => {
     try {
       setUpdatingBranchId(suc.id);
       await apiFetch<{ sucursal: Sucursal }>("/api/negocio/sucursales", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: suc.id, activa: !suc.activa }),
       });
-      await queryClient.invalidateQueries({ queryKey: ["negocio", "sucursales"] });
-      refetchSucursales();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["negocio", "sucursales"], refetchType: "none" }),
+        invalidate([["cliente", "catalogo"], ["auth", "me"]]),
+      ]);
+      params.refetchSucursales();
       notify.success(
         !suc.activa ? "Sucursal activada" : "Sucursal pausada",
         !suc.activa ? "La sucursal vuelve a recibir citas." : "La sucursal quedó pausada en el portal.",
@@ -45,6 +49,7 @@ export function useSucursalesMutations({ refetchSucursales, refetchServicios }: 
     try {
       setUpdatingServiceId(id);
       await updateServicio.mutateAsync({ id, activo: !activoActual });
+      await invalidate([["cliente", "catalogo"], ["auth", "me"]]);
       notify.success(
         !activoActual ? "Servicio activado" : "Servicio pausado",
         !activoActual ? "El servicio vuelve a estar disponible para reservas." : "El servicio ya no aparecerá en el portal de clientes.",
@@ -63,8 +68,8 @@ export function useSucursalesMutations({ refetchSucursales, refetchServicios }: 
     if (!ok) return;
     try {
       await apiFetch(`/api/negocio/sucursales?id=${encodeURIComponent(suc.id)}`, { method: "DELETE" });
+      await invalidate([["negocio", "sucursales"], ["cliente", "catalogo"], ["auth", "me"]]);
       notify.success("Sucursal eliminada", `La sucursal "${suc.nombre}" ha sido eliminada.`);
-      refetchSucursales();
     } catch (err: unknown) {
       notify.error(err, "No se pudo eliminar la sucursal.");
     }
@@ -77,8 +82,8 @@ export function useSucursalesMutations({ refetchSucursales, refetchServicios }: 
     if (!ok) return;
     try {
       await apiFetch(`/api/negocio/servicios?id=${encodeURIComponent(serv.id)}`, { method: "DELETE" });
+      await invalidate([["negocio", "servicios"], ["cliente", "catalogo"], ["auth", "me"]]);
       notify.success("Servicio eliminado", `El servicio "${serv.nombre}" ha sido eliminado.`);
-      refetchServicios();
     } catch (err: unknown) {
       notify.error(err, "No se pudo eliminar el servicio.");
     }
