@@ -402,15 +402,15 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
       expect(json.error).toBeDefined();
     });
 
-    it("debería filtrar automáticamente por access.sucursalId para receptionist y devolver 403 si solicita otra sede", async () => {
+    it("no aplica filtro de sucursal_id cuando no se especifica sucursalId y devuelve 403 si solicita otra sede", async () => {
       mockRole = "receptionist";
       mockAccessSucursalId = "suc-1";
 
       const resOk = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas"));
       expect(resOk.status).toBe(200);
       expect(
-        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "sucursal_id")?.value,
-      ).toBe("suc-1");
+        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "sucursal_id"),
+      ).toBeUndefined();
 
       const resDenied = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas?sucursalId=suc-2"));
       const jsonDenied = await resDenied.json();

@@ -67,6 +67,7 @@ export function ModalNuevoColaborador({
             sucursales={sucursales} rol={form.rol} onChangeRol={form.setRol}
             telefono={form.telefono} onChangeTelefono={form.setTelefono}
             email={form.email} onChangeEmail={form.setEmail}
+            password={form.password} onChangePassword={form.setPassword}
           />
 
           <ColaboradorModalHorarioField

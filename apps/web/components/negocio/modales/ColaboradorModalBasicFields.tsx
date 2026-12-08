@@ -22,13 +22,16 @@ interface ColaboradorModalBasicFieldsProps {
   onChangeTelefono: (val: string) => void;
   email: string;
   onChangeEmail: (val: string) => void;
+  password?: string;
+  onChangePassword?: (val: string) => void;
   afterNameSlot?: React.ReactNode;
 }
 
 export function ColaboradorModalBasicFields({
   idPrefix, rolLabel, nombre, onChangeNombre, apellido, onChangeApellido,
   sucursalId, onChangeSucursalId, sucursales, rol, onChangeRol,
-  telefono, onChangeTelefono, email, onChangeEmail, afterNameSlot,
+  telefono, onChangeTelefono, email, onChangeEmail, password = "", onChangePassword = () => {},
+  afterNameSlot,
 }: ColaboradorModalBasicFieldsProps) {
   return (
     <>
@@ -113,6 +116,20 @@ export function ColaboradorModalBasicFields({
             onChange={(e) => onChangeEmail(e.target.value)} placeholder="colaborador@negocio.com"
             className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-sm text-text-primary focus:outline-hidden focus:ring-2 focus:ring-grape min-h-[44px]"
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor={`${idPrefix}-password`} className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+            Contraseña de Acceso
+          </label>
+          <input
+            id={`${idPrefix}-password`} type="password" value={password}
+            onChange={(e) => onChangePassword(e.target.value)} placeholder="••••••••"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-sm text-text-primary focus:outline-hidden focus:ring-2 focus:ring-grape min-h-[44px]"
+          />
+          <p className="text-[10px] text-text-muted">
+            Se creará la cuenta de acceso con este correo y contraseña para que el colaborador pueda iniciar sesión directamente.
+          </p>
         </div>
       </div>
     </>

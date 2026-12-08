@@ -3,35 +3,37 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import {
   getRequestCookiesOrNull,
   resolveNegocioSsrContext,
-  hasActiveNegocioSubscription,
   buildDehydratedState,
   wrapQueryPayload,
 } from "@/lib/query/ssr-prefetch";
 import { consultarServicios } from "@/lib/backend/servicios/catalogo";
 import { consultarProfesionales } from "@/lib/backend/profesionales/consultar-profesionales";
 import { consultarCitasNegocio } from "@/lib/backend/reservas/citas-negocio";
-import { getTodayString } from "@/lib/utils/agenda-date";
+import {
+  getTodayString,
+  getMondayOfDate,
+  getSundayOfDate,
+} from "@/lib/utils/agenda-date";
 import AgendasView from "./AgendasView";
 
 async function AgendasHydratedPage() {
   const ctx = await resolveNegocioSsrContext();
   if (!ctx) return <AgendasView />;
 
-  const initialDate = getTodayString(ctx.me?.negocio?.zona_horaria);
+  const today = getTodayString(ctx.me?.negocio?.zona_horaria);
+  const monday = getMondayOfDate(today);
+  const sunday = getSundayOfDate(today);
+
   const dehydratedState = await buildDehydratedState(async (queryClient) => {
     const [serviciosRes, profesionalesRes, citasRes] = await Promise.all([
       consultarServicios(ctx.access).catch(() => null),
       consultarProfesionales(ctx.access, null, null).catch(() => null),
-      hasActiveNegocioSubscription(ctx.access.negocioId, ctx.me).then((active) =>
-        active
-          ? consultarCitasNegocio(ctx.access, {
-              sucursalId: null,
-              fechaInicio: initialDate,
-              fechaFin: initialDate,
-              estado: null,
-            }).catch(() => null)
-          : null,
-      ),
+      consultarCitasNegocio(ctx.access, {
+        sucursalId: null,
+        fechaInicio: monday,
+        fechaFin: sunday,
+        estado: null,
+      }).catch(() => null),
     ]);
 
     if (serviciosRes) {
@@ -45,7 +47,7 @@ async function AgendasHydratedPage() {
     }
     if (citasRes && !(citasRes instanceof NextResponse)) {
       queryClient.setQueryData(
-        ["negocio", "citas", { fechaInicio: initialDate, fechaFin: initialDate }],
+        ["negocio", "citas", { fechaInicio: monday, fechaFin: sunday }],
         wrapQueryPayload(citasRes),
       );
     }
@@ -53,7 +55,7 @@ async function AgendasHydratedPage() {
 
   return (
     <HydrationBoundary state={dehydratedState}>
-      <AgendasView initialDate={initialDate} />
+      <AgendasView initialDate={today} />
     </HydrationBoundary>
   );
 }

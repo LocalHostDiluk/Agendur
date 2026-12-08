@@ -7,7 +7,7 @@ import type { useAgendaUi } from "./use-agenda-ui";
 
 type AgendaRangeInput = Pick<ReturnType<typeof useAgendaUi>, "selectedDate" | "viewMode" | "filterSucursal" | "filterEstado">;
 
-export function useAgendaRange({ selectedDate, viewMode, filterSucursal, filterEstado }: AgendaRangeInput) {
+export function useAgendaRange({ selectedDate, viewMode, filterEstado }: Omit<AgendaRangeInput, "filterSucursal">) {
   // Rango de fechas según la vista activa
   const mondayYMD = useMemo(
     () => getMondayOfDate(selectedDate),
@@ -43,7 +43,6 @@ export function useAgendaRange({ selectedDate, viewMode, filterSucursal, filterE
       estado?: EstadoCita;
     } = {};
 
-    if (filterSucursal) res.sucursalId = filterSucursal;
     if (filterEstado) res.estado = filterEstado;
 
     if (viewMode === "cronograma") {
@@ -59,7 +58,6 @@ export function useAgendaRange({ selectedDate, viewMode, filterSucursal, filterE
 
     return res;
   }, [
-    filterSucursal,
     filterEstado,
     viewMode,
     selectedDate,

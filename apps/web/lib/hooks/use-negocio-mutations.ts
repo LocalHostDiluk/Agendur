@@ -11,6 +11,10 @@ export interface CreatePersonalPayload {
   sucursalId?: string;
   nombre?: string;
   apellido?: string;
+  telefono?: string;
+  password?: string;
+  servicioIds?: string[];
+  horarios?: Array<{ dia_semana: number; hora_inicio: string; hora_fin: string }>;
 }
 
 export interface UpdatePersonalPayload {
