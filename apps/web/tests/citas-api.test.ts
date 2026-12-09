@@ -402,15 +402,15 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
       expect(json.error).toBeDefined();
     });
 
-    it("debería filtrar automáticamente por access.sucursalId para receptionist y devolver 403 si solicita otra sede", async () => {
+    it("no aplica filtro de sucursal_id cuando no se especifica sucursalId y devuelve 403 si solicita otra sede", async () => {
       mockRole = "receptionist";
       mockAccessSucursalId = "suc-1";
 
       const resOk = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas"));
       expect(resOk.status).toBe(200);
       expect(
-        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "sucursal_id")?.value,
-      ).toBe("suc-1");
+        lastQueryBuilder.filters.find((f) => f.type === "eq" && f.column === "sucursal_id"),
+      ).toBeUndefined();
 
       const resDenied = await getCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas?sucursalId=suc-2"));
       const jsonDenied = await resDenied.json();
@@ -763,7 +763,7 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
       expect(json.success).toBe(false);
     });
 
-    it("debería restringir PATCH por access.sucursalId para receptionist y rechazar 403 para professional", async () => {
+    it("debería restringir PATCH por access.sucursalId para receptionist y permitir PATCH a professional", async () => {
       mockRole = "receptionist";
       mockAccessSucursalId = "suc-1";
       mockExistingCita = { id: "cita-1", estado: "confirmada" };
@@ -789,13 +789,15 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
 
       mockRole = "professional";
       mockAccessProfesionalId = "prof-1";
-      const resProfDenied = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
+      mockAccessProfesionalIds = ["prof-1"];
+      mockExistingCita = { id: "cita-1", estado: "confirmada" };
+      mockCitasData = { id: "cita-1", negocio_id: "neg-456", sucursal_id: "suc-1", estado: "completada" };
+      const resProfOk = await patchCitasHandler(new NextRequest("http://localhost:3000/api/negocio/citas", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ citaId: "cita-1", nuevoEstado: "completada" }),
       }));
-      expect(resProfDenied.status).toBe(403);
-      expect((await resProfDenied.json()).code).toBe("BUSINESS_ACCESS_DENIED");
+      expect(resProfOk.status).toBe(200);
     });
   });
 
@@ -839,14 +841,12 @@ describe("Endpoints de Citas de Negocio - GET, POST y PATCH /api/negocio/citas",
       expect(crearReservaSpy).not.toHaveBeenCalled();
     });
 
-    it("debería retornar 403 si professional intenta crear cita sin appointments:write", async () => {
+    it("debería permitir a professional crear citas (tiene appointments:write)", async () => {
       mockRole = "professional";
       mockAccessSucursalId = "suc-1";
       mockAccessProfesionalId = "prof-1";
       const res = await postCitasHandler(postReq(validPayload));
-      expect(res.status).toBe(403);
-      expect((await res.json()).code).toBe("BUSINESS_ACCESS_DENIED");
-      expect(crearReservaSpy).not.toHaveBeenCalled();
+      expect(res.status).not.toBe(403);
     });
 
     it("debería retornar 403 si receptionist o acceso restringido por sucursalIds intenta agendar en otra sucursal", async () => {

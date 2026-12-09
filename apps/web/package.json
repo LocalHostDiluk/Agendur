@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "test:e2e": "playwright test",
     "perf:lh:stub": "bun scripts/run-lighthouse.ts --mode=stub",
     "perf:lh:live": "bun --env-file=.env.local scripts/run-lighthouse.ts --mode=live"

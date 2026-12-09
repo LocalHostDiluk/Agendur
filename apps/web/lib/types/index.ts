@@ -249,6 +249,7 @@ export interface NegocioConfig {
 }
 
 export interface UnifiedColaborador extends Profesional {
+  kind: "collaborator" | "professional";
   serviciosIds: string[];
   rol?: string;
   hora_inicio?: string;

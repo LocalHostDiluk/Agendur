@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Sucursal, Servicio } from "@/lib/types";
 import { notify } from "@/lib/utils/toast";
-import { useCreateProfesional } from "./use-negocio-mutations";
+import { useCreatePersonal } from "./use-negocio-mutations";
 import { buildUniformProfessionalSchedule } from "@/lib/schedules/professional";
 import type { ColaboradorCreadoPayload } from "@/lib/utils/modal-colaborador-constants";
 
@@ -11,6 +11,13 @@ interface UseModalColaboradorCreateParams {
   onClose: () => void;
   onColaboradorCreado?: (colaborador: ColaboradorCreadoPayload) => void;
 }
+
+const ROL_MAP: Record<string, "manager" | "receptionist" | "professional"> = {
+  Especialista: "professional",
+  Recepcionista: "receptionist",
+  Administrador: "manager",
+  Asistente: "receptionist",
+};
 
 export function useModalColaboradorCreate({
   sucursales,
@@ -26,11 +33,12 @@ export function useModalColaboradorCreate({
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
   const [rol, setRol] = useState("Especialista");
+  const [password, setPassword] = useState("");
   const [selectedServicios, setSelectedServicios] = useState<string[]>([]);
   const [horaInicio, setHoraInicio] = useState("09:00");
   const [horaFin, setHoraFin] = useState("18:00");
   const [diasLaborables, setDiasLaborables] = useState<number[]>([1, 2, 3, 4, 5, 6]);
-  const createProfesional = useCreateProfesional();
+  const createPersonal = useCreatePersonal();
 
   const toggleServicio = (id: string) =>
     setSelectedServicios((prev) => (prev.includes(id) ? prev.filter((sId) => sId !== id) : [...prev, id]));
@@ -40,42 +48,71 @@ export function useModalColaboradorCreate({
     setSelectedServicios(selectedServicios.length === servicios.length ? [] : servicios.map((s) => s.id));
 
   const resetForm = () => {
-    setNombre(""); setApellido(""); setEmail(""); setTelefono(""); setRol("Especialista");
-    setSelectedServicios([]); setHoraInicio("09:00"); setHoraFin("18:00"); setDiasLaborables([1, 2, 3, 4, 5, 6]);
+    setNombre(""); setApellido(""); setEmail(""); setTelefono(""); setPassword("");
+    setRol("Especialista"); setSelectedServicios([]); setHoraInicio("09:00"); setHoraFin("18:00");
+    setDiasLaborables([1, 2, 3, 4, 5, 6]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombre.trim()) return void notify.warning("Campo requerido", "El nombre es obligatorio.");
     if (!apellido.trim()) return void notify.warning("Campo requerido", "El apellido es obligatorio.");
+    if (!email.trim()) return void notify.warning("Campo requerido", "El correo electrónico es obligatorio.");
     if (!activeSucursalId) return void notify.warning("Campo requerido", "Selecciona una sucursal para el colaborador.");
     if (diasLaborables.length === 0) return void notify.warning("Horario requerido", "Selecciona al menos un día laboral.");
     if (horaInicio >= horaFin) return void notify.warning("Horario inválido", "La hora de salida debe ser posterior a la entrada.");
+    if (!password.trim()) {
+      return void notify.warning("Campo requerido", "La contraseña es obligatoria para crear la cuenta de acceso del colaborador.");
+    }
+    if (password.length < 6) {
+      return void notify.warning("Contraseña inválida", "La contraseña debe tener al menos 6 caracteres.");
+    }
 
     try {
-      const { profesional: prof } = await createProfesional.mutateAsync({
-        nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: activeSucursalId, cargo: rol,
-        email: email.trim() || null, telefono: telefono.trim() || null, serviciosIds: selectedServicios,
-        horarios: buildUniformProfessionalSchedule(diasLaborables, horaInicio, horaFin), activo: true,
+      const horarios = buildUniformProfessionalSchedule(diasLaborables, horaInicio, horaFin);
+      const rolStaff = ROL_MAP[rol] ?? "professional";
+
+      const { personal } = await createPersonal.mutateAsync({
+        email: email.trim().toLowerCase(),
+        rol: rolStaff,
+        sucursalId: activeSucursalId,
+        nombre: nombre.trim(),
+        apellido: apellido.trim(),
+        telefono: telefono.trim() || undefined,
+        password: password.trim() || undefined,
+        servicioIds: selectedServicios,
+        horarios,
       });
-      notify.success("Colaborador registrado", `${prof.nombre} ${prof.apellido ?? ""} ha sido agregado al equipo de trabajo.`);
+
+      notify.success("Colaborador registrado", `${personal.nombre ?? ""} ${personal.apellido ?? ""} ha sido agregado al equipo y puede iniciar sesión con su correo y contraseña.`);
+
       onColaboradorCreado?.({
-        id: prof.id, nombre: prof.nombre, apellido: prof.apellido ?? "", sucursal_id: prof.sucursal_id ?? activeSucursalId,
-        email: prof.email || "", telefono: prof.telefono || "", serviciosIds: prof.serviciosIds ?? selectedServicios,
-        rol: prof.cargo || rol, hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables, activo: true,
+        id: personal.id,
+        nombre: personal.nombre,
+        apellido: personal.apellido,
+        sucursal_id: personal.sucursalId || activeSucursalId,
+        email: personal.email || "",
+        telefono: personal.telefono || "",
+        serviciosIds: personal.servicioIds || [],
+        rol: personal.rol,
+        hora_inicio: horaInicio,
+        hora_fin: horaFin,
+        dias_laborables: diasLaborables,
+        activo: personal.activo,
       });
       resetForm();
       onClose();
     } catch (err: unknown) {
-      notify.error("No se pudo registrar", err instanceof Error ? err.message : "Error al registrar colaborador.");
+      const message = err instanceof Error ? err.message : "Error al registrar colaborador.";
+      notify.error("No se pudo registrar", message);
     }
   };
 
   return {
     nombre, setNombre, apellido, setApellido, sucursalId: activeSucursalId, setSucursalId,
-    email, setEmail, telefono, setTelefono, rol, setRol,
+    email, setEmail, telefono, setTelefono, rol, setRol, password, setPassword,
     selectedServicios, toggleServicio, selectAllServicios,
     horaInicio, setHoraInicio, horaFin, setHoraFin, diasLaborables, toggleDia,
-    isPending: createProfesional.isPending, handleSubmit,
+    isPending: createPersonal.isPending, handleSubmit,
   };
 }

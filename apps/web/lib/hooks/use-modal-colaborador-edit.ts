@@ -21,6 +21,22 @@ function getInitialSchedule(colaborador: UnifiedColaborador) {
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
+const ROL_MAP_EDIT: Record<string, "manager" | "receptionist"> = {
+  Administrador: "manager",
+  Gerente: "manager",
+  manager: "manager",
+  Recepcionista: "receptionist",
+  receptionist: "receptionist",
+};
+
+function esProfesional(colaborador: UnifiedColaborador): boolean {
+  return colaborador.kind === "professional" || colaborador.rol === "professional";
+}
+
+function rolParaBackend(rol: string): "manager" | "receptionist" | string {
+  return ROL_MAP_EDIT[rol] ?? rol;
+}
+
 export function useModalColaboradorEdit({
   colaborador, sucursales, servicios, onClose, onColaboradorActualizado,
 }: UseModalColaboradorEditParams) {
@@ -39,19 +55,34 @@ export function useModalColaboradorEdit({
   const [horaInicio, setHoraInicio] = useState(initialSchedule.inicio);
   const [horaFin, setHoraFin] = useState(initialSchedule.fin);
 
+  const isProf = esProfesional(colaborador);
+
   const saveMutation = useMutation({
-    mutationFn: (horarios: ProfessionalScheduleItem[]) => Promise.all([
-      apiFetch<{ profesional: Profesional & { serviciosIds: string[] } }>("/api/negocio/profesionales", {
+    mutationFn: async (horarios: ProfessionalScheduleItem[]) => {
+      if (isProf) {
+        return Promise.all([
+          apiFetch<{ profesional: Profesional & { serviciosIds: string[] } }>("/api/negocio/profesionales", {
+            method: "PATCH", headers: JSON_HEADERS,
+            body: JSON.stringify({ id: colaborador.id, kind: "professional", nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: sucursalId, cargo: rol, email: email.trim() || null, telefono: telefono.trim() || null, avatar_url: avatarUrl || null, serviciosIds: selectedServicios, activo }),
+          }),
+          apiFetch<{ horarios: ProfessionalScheduleItem[] }>("/api/negocio/profesionales/horarios", {
+            method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ profesionalId: colaborador.id, horarios }),
+          }),
+        ]);
+      }
+      return apiFetch<{ personal: unknown }>("/api/negocio/personal", {
         method: "PATCH", headers: JSON_HEADERS,
-        body: JSON.stringify({ id: colaborador.id, nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: sucursalId, cargo: rol, email: email.trim() || null, telefono: telefono.trim() || null, avatar_url: avatarUrl || null, serviciosIds: selectedServicios, activo }),
-      }),
-      apiFetch<{ horarios: ProfessionalScheduleItem[] }>("/api/negocio/profesionales/horarios", {
-        method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ profesionalId: colaborador.id, horarios }),
-      }),
-    ]),
+        body: JSON.stringify({ id: colaborador.id, kind: "collaborator", nombre: nombre.trim(), apellido: apellido.trim(), sucursalId, rol: rolParaBackend(rol), email: email.trim() || null, telefono: telefono.trim() || null, activo }),
+      });
+    },
     onSuccess: () => {
-      [["negocio", "profesionales"], ["negocio", "suscripcion"], ["negocio", "horarios-profesional", colaborador.id], ["cliente", "catalogo"], ["cliente", "disponibilidad"]]
-        .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+      if (isProf) {
+        [["negocio", "profesionales"], ["negocio", "suscripcion"], ["negocio", "horarios-profesional", colaborador.id], ["cliente", "catalogo"], ["cliente", "disponibilidad"]]
+          .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+      } else {
+        [["negocio", "personal"], ["negocio", "profesionales"]]
+          .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+      }
     },
   });
 
@@ -64,20 +95,32 @@ export function useModalColaboradorEdit({
     if (!nombre.trim()) return void notify.warning("Campo requerido", "El nombre es obligatorio.");
     if (!apellido.trim()) return void notify.warning("Campo requerido", "El apellido es obligatorio.");
     if (!sucursalId) return void notify.warning("Campo requerido", "Selecciona una sucursal para el colaborador.");
+    if (!isProf && (rol !== "manager" && rol !== "receptionist")) return void notify.warning("Rol inválido", "Selecciona un rol válido para el colaborador.");
     if (diasLaborables.length === 0) return void notify.warning("Horario requerido", "Selecciona al menos un día laboral.");
     if (horaInicio >= horaFin) return void notify.warning("Horario inválido", "La hora de salida debe ser posterior a la entrada.");
 
     const horariosPayload = buildUniformProfessionalSchedule(diasLaborables, horaInicio, horaFin);
     try {
-      const [{ profesional: updated }, scheduleRes] = await saveMutation.mutateAsync(horariosPayload);
-      const nextHorarios = scheduleRes?.horarios ?? horariosPayload;
-      notify.success("Colaborador actualizado", `Se guardaron los cambios para ${updated.nombre} ${updated.apellido ?? ""}.`);
-      onColaboradorActualizado?.({
-        ...colaborador, nombre: updated.nombre, apellido: updated.apellido ?? "", sucursal_id: updated.sucursal_id ?? sucursalId,
-        email: updated.email || null, telefono: updated.telefono || null, avatar_url: updated.avatar_url || null,
-        cargo: updated.cargo || rol, rol: updated.cargo || rol, serviciosIds: updated.serviciosIds ?? selectedServicios,
-        activo: updated.activo ?? activo, horarios: nextHorarios, hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables,
-      });
+      const result = await saveMutation.mutateAsync(horariosPayload);
+      if (isProf) {
+        const [{ profesional: updated }, scheduleRes] = await result as unknown as [{ profesional: Profesional & { serviciosIds: string[] } }, { horarios: ProfessionalScheduleItem[] }];
+        const nextHorarios = scheduleRes?.horarios ?? horariosPayload;
+        notify.success("Colaborador actualizado", `Se guardaron los cambios para ${updated.nombre} ${updated.apellido ?? ""}.`);
+        onColaboradorActualizado?.({
+          ...colaborador, nombre: updated.nombre, apellido: updated.apellido ?? "", sucursal_id: updated.sucursal_id ?? sucursalId,
+          email: updated.email || null, telefono: updated.telefono || null, avatar_url: updated.avatar_url || null,
+          cargo: updated.cargo || rol, rol: updated.cargo || rol, serviciosIds: updated.serviciosIds ?? selectedServicios,
+          activo: updated.activo ?? activo, horarios: nextHorarios, hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables,
+        });
+      } else {
+        notify.success("Colaborador actualizado", `Se guardaron los cambios para ${nombre} ${apellido}.`);
+        onColaboradorActualizado?.({
+          ...colaborador, nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: sucursalId,
+          email: email.trim() || null, telefono: telefono.trim() || null, avatar_url: avatarUrl || null,
+          cargo: rol, rol: rol as "manager" | "receptionist", serviciosIds: [],
+          activo, horarios: [], hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables,
+        });
+      }
       onClose();
     } catch (err: unknown) {
       notify.error("No se pudo actualizar", err instanceof Error ? err.message : "Error al actualizar colaborador.");

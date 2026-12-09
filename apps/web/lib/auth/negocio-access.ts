@@ -49,6 +49,7 @@ export const ROLE_CAPABILITIES: Record<
     "services:read",
     "services:write",
     "staff:read",
+    "staff:write",
   ],
   receptionist: [
     "appointments:read",
@@ -56,9 +57,11 @@ export const ROLE_CAPABILITIES: Record<
     "branches:read",
     "services:read",
     "staff:read",
+    "staff:write",
   ],
   professional: [
     "appointments:read",
+    "appointments:write",
     "branches:read",
     "services:read",
   ],

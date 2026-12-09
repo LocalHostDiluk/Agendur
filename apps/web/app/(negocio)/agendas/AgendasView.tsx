@@ -38,7 +38,7 @@ export default function AgendasView({ initialDate }: { initialDate?: string } = 
 
   const range = useAgendaRange({
     selectedDate: ui.selectedDate, viewMode: ui.viewMode,
-    filterSucursal: ui.filterSucursal, filterEstado: ui.filterEstado,
+    filterEstado: ui.filterEstado,
   });
   const { data: citasData, isLoading: loadingCitas, isError: errorCitas, refetch: refetchCitas } = useCitasNegocio(range.filtrosQuery);
   const derived = useAgendaDerived({

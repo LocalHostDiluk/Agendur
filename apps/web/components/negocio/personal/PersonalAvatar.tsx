@@ -1,4 +1,6 @@
-interface PersonalAvatarProps { nombre: string; apellido?: string; className: string }
+interface PersonalAvatarProps { nombre?: string | null; apellido?: string | null; className: string }
 export function PersonalAvatar({ nombre, apellido, className }: PersonalAvatarProps) {
-  return <div className={className}>{nombre[0]}{(apellido || "")[0] || ""}</div>;
+  const initial = (nombre || "")[0] || "?";
+  const second = (apellido || "")[0] || "";
+  return <div className={className}>{initial}{second}</div>;
 }

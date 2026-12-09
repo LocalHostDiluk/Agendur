@@ -4,6 +4,7 @@ export function mergePersonalColaboradores(
   profesionalesData?: { profesionales?: Profesional[] },
   catalogoData?: { data?: { profesionales?: Profesional[] } },
   colaboradoresLocales: UnifiedColaborador[] = [],
+  colaboradoresData: UnifiedColaborador[] = [],
 ): UnifiedColaborador[] {
   const source = profesionalesData?.profesionales ?? catalogoData?.data?.profesionales ?? [];
   const map = new Map<string, UnifiedColaborador>();
@@ -11,13 +12,14 @@ export function mergePersonalColaboradores(
   for (const p of source) {
     map.set(p.id, {
       ...p,
+      kind: "professional",
       serviciosIds: p.serviciosIds || [],
       rol: p.cargo || "Especialista",
       ...(Array.isArray(p.horarios) ? { horarios: p.horarios } : {}),
     });
   }
-  for (const localColab of colaboradoresLocales) {
-    map.set(localColab.id, localColab);
+  for (const colab of [...colaboradoresData, ...colaboradoresLocales]) {
+    map.set(colab.id, colab);
   }
 
   return Array.from(map.values());

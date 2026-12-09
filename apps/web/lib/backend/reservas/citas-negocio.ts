@@ -68,8 +68,7 @@ export async function consultarCitasNegocio(
 
   const admin = createAdminClient();
   let query = admin.from("citas").select(CITA_SELECT).eq("negocio_id", access.negocioId);
-  const scopedBranch = access.profesionalIds ? sucursalId : access.sucursalId ?? sucursalId;
-  if (scopedBranch) query = query.eq("sucursal_id", scopedBranch);
+  if (sucursalId) query = query.eq("sucursal_id", sucursalId);
   if (access.profesionalIds) query = query.in("profesional_id", access.profesionalIds);
   else if (access.profesionalId) query = query.eq("profesional_id", access.profesionalId);
   if (fechaInicio) query = query.gte("fecha", fechaInicio);
