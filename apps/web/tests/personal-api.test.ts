@@ -273,7 +273,7 @@ describe("/api/negocio/personal", () => {
     const fixture = staffFixture();
     const response = await POST(new NextRequest("http://localhost/api/negocio/personal", { method: "POST", body: JSON.stringify({ rol: "manager", email: " MANAGER@example.com ", sucursalId: "foreign" }) }));
     expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ success: true, ok: true, personal: { id: "new-collaborator", usuario_id: "user-3", rol: "manager", sucursal_id: null, activo: true } });
+    expect(await response.json()).toEqual({ success: true, ok: true, personal: { id: "new-collaborator", usuario_id: "user-3", rol: "manager", sucursal_id: null, activo: true, nombre: "", apellido: "" } });
     expect(fixture.writes[0].payload).toEqual({ negocio_id: "business-1", usuario_id: "user-3", rol: "manager", sucursal_id: null, activo: true });
   });
 

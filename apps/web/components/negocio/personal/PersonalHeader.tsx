@@ -3,9 +3,10 @@ import { ShieldCheck, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 interface PersonalHeaderProps {
   canWriteStaff: boolean; setIsPermisosModalOpen: (open: boolean) => void;
-  setIsModalOpen: (open: boolean) => void;
+  setIsModalOpen?: (open: boolean) => void; staffLimitReached?: boolean; esOwner?: boolean;
 }
-export function PersonalHeader({ canWriteStaff, setIsPermisosModalOpen, setIsModalOpen }: PersonalHeaderProps) {
+export function PersonalHeader({ canWriteStaff, setIsPermisosModalOpen, setIsModalOpen, staffLimitReached, esOwner }: PersonalHeaderProps) {
+  const puedeRegistrarColaborador = esOwner && canWriteStaff && Boolean(setIsModalOpen);
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
       <div>
@@ -18,7 +19,7 @@ export function PersonalHeader({ canWriteStaff, setIsPermisosModalOpen, setIsMod
         </p>
       </div>
 
-      {/* Action Buttons: Roles y Permisos + Registrar Colaborador */}
+      {/* Action Buttons: Roles y Permisos + Registrar Colaborador (solo owner) */}
       {canWriteStaff && <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
         <Button
           type="button"
@@ -30,15 +31,25 @@ export function PersonalHeader({ canWriteStaff, setIsPermisosModalOpen, setIsMod
           <span>Roles y Permisos</span>
         </Button>
 
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => setIsModalOpen(true)}
-          className="gap-2"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Registrar Colaborador</span>
-        </Button>
+        {puedeRegistrarColaborador && (
+          <>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => setIsModalOpen!(true)}
+              disabled={staffLimitReached}
+              className="gap-2"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>{staffLimitReached ? "Límite de colaboradores alcanzado" : "Registrar Colaborador"}</span>
+            </Button>
+            {staffLimitReached && (
+              <span className="text-xs text-text-secondary">
+                Mejora tu suscripción para agregar más colaboradores
+              </span>
+            )}
+          </>
+        )}
       </div>}
     </div>
   );

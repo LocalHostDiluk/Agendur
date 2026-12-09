@@ -22,6 +22,7 @@ import {
 } from "@/lib/hooks/use-negocio-horarios";
 import { filterNavModules, navModules } from "@/lib/utils/shell-navigation";
 import { ROLE_CAPABILITIES, type NegocioRole } from "@/lib/auth/negocio-access";
+import type { UnifiedColaborador } from "@/lib/types";
 
 const mockSucursales = [
   {
@@ -63,7 +64,7 @@ const mockServicios = [
   },
 ];
 
-const mockProfesionales = [
+const mockProfesionales: UnifiedColaborador[] = [
   {
     id: "prof-1",
     nombre: "Alejandro",
@@ -72,6 +73,7 @@ const mockProfesionales = [
     avatar_url: null,
     activo: true,
     serviciosIds: ["serv-1", "serv-2"],
+    kind: "professional",
   },
   {
     id: "prof-2",
@@ -81,6 +83,7 @@ const mockProfesionales = [
     avatar_url: null,
     activo: true,
     serviciosIds: ["serv-1"],
+    kind: "professional",
   },
 ];
 
@@ -176,11 +179,11 @@ describe("Directorio real de personal", () => {
     const html = render("owner");
     for (const value of ["Ana", "López", "Central", "Corte", "Registrar Colaborador", "Desactivar"]) expect(html).toContain(value);
   });
-  it("mantiene el directorio de recepción sin controles de administración", () => {
+  it("mantiene el directorio de recepción sin botón de registrar colaborador", () => {
     const html = render("receptionist");
     expect(html).toContain("Ana");
     expect(html).not.toContain("Registrar Colaborador");
-    expect(html).not.toContain("Desactivar");
+    expect(html).toContain("Desactivar");
   });
   it("no expone el directorio al profesional", () => {
     const html = render("professional");
@@ -209,6 +212,7 @@ describe("Directorio real de personal", () => {
           activo: true,
           cargo: "Administrador",
           serviciosIds: [],
+          kind: "professional",
         },
         {
           id: "prof-recep",
@@ -219,6 +223,7 @@ describe("Directorio real de personal", () => {
           activo: true,
           cargo: "Recepcionista",
           serviciosIds: [],
+          kind: "professional",
         },
       ],
     });
@@ -262,6 +267,7 @@ describe("Directorio real de personal", () => {
           activo: true,
           telefono: "+52 55 1234 5678",
           serviciosIds: [],
+          kind: "professional",
         },
       ],
     });
@@ -302,15 +308,15 @@ describe("Directorio real de personal", () => {
     expect(configHtml).toContain("Volver al dashboard");
   });
 
-  it("pasa canWriteStaff a PersonalHorarios para restringir edición de horarios especiales a roles con staff:write", () => {
+  it("pasa canWriteStaff a PersonalHorarios para permitir edición de horarios especiales a roles con staff:write", () => {
     const ownerHtml = render("owner", "horarios");
     expect(ownerHtml).toContain("Guardar horario");
 
     const managerHtml = render("manager", "horarios");
-    expect(managerHtml).not.toContain("Guardar horario");
+    expect(managerHtml).toContain("Guardar horario");
 
     const receptionistHtml = render("receptionist", "horarios");
-    expect(receptionistHtml).not.toContain("Guardar horario");
+    expect(receptionistHtml).toContain("Guardar horario");
   });
 });
 
@@ -612,12 +618,12 @@ describe("Horarios semanales en PersonalHorarios, ModalEditarColaborador y hooks
 });
 
 describe("Edición rápida de horarios, backdrop de roles y sincronización de sucursal en Personal (T5)", () => {
-  it("render('owner', 'horarios') muestra 'Editar horario' y oculta el botón para receptionist", () => {
+  it("render('owner', 'horarios') muestra 'Editar horario' y lo muestra también para receptionist", () => {
     const ownerHtml = render("owner", "horarios");
     expect(ownerHtml).toContain("Editar horario");
 
     const recepHtml = render("receptionist", "horarios");
-    expect(recepHtml).not.toContain("Editar horario");
+    expect(recepHtml).toContain("Editar horario");
   });
 
   it("usePersonalActions expone openEditarModal y PersonalColaboradorActions abre edición al pulsar 'Ver horarios'", () => {

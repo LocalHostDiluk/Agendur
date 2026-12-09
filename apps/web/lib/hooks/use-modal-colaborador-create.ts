@@ -84,7 +84,7 @@ export function useModalColaboradorCreate({
         horarios,
       });
 
-      notify.success("Colaborador registrado", `${personal.nombre} ${personal.apellido ?? ""} ha sido agregado al equipo y puede iniciar sesión con su correo y contraseña.`);
+      notify.success("Colaborador registrado", `${personal.nombre ?? ""} ${personal.apellido ?? ""} ha sido agregado al equipo y puede iniciar sesión con su correo y contraseña.`);
 
       onColaboradorCreado?.({
         id: personal.id,
@@ -103,7 +103,8 @@ export function useModalColaboradorCreate({
       resetForm();
       onClose();
     } catch (err: unknown) {
-      notify.error("No se pudo registrar", err instanceof Error ? err.message : "Error al registrar colaborador.");
+      const message = err instanceof Error ? err.message : "Error al registrar colaborador.";
+      notify.error("No se pudo registrar", message);
     }
   };
 

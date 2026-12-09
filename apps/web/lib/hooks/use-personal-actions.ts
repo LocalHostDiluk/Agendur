@@ -19,8 +19,9 @@ export function usePersonalActions({
   const handleColaboradorCreado = (payload: ColaboradorCreadoPayload) => {
     const nuevo: UnifiedColaborador = {
       id: payload.id,
-      nombre: payload.nombre,
-      apellido: payload.apellido,
+      kind: payload.rol === "professional" ? "professional" : "collaborator",
+      nombre: payload.nombre ?? "",
+      apellido: payload.apellido ?? "",
       sucursal_id: payload.sucursal_id,
       email: payload.email || null,
       telefono: payload.telefono || null,

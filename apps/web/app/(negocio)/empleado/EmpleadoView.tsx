@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { apiFetch } from "@/lib/query/api-client";
+import { notify } from "@/lib/utils/toast";
 import type { EstadoCita } from "@/lib/types";
 
 const ESTADO_LABEL: Record<EstadoCita, string> = { pendiente_pago: "Pendiente de pago", confirmada: "Confirmada", completada: "Completada", cancelada: "Cancelada", no_asistio: "No asistió" };
@@ -27,7 +28,10 @@ export default function EmpleadoView({ initialCitasFiltros, canReadAppointments,
   const citas = citasData?.citas ?? [];
   const puedeEditarHorario = rol === "professional" && Boolean(profesionalId) && canWriteAppointments;
 
-  const cambiarEstado = async (id: string, e: EstadoCita) => { try { await updateCita.mutateAsync({ citaId: id, nuevoEstado: e }); } catch {} };
+  const cambiarEstado = async (id: string, e: EstadoCita) => {
+    try { await updateCita.mutateAsync({ citaId: id, nuevoEstado: e }); }
+    catch (err: unknown) { notify.error("No se pudo actualizar", err instanceof Error ? err.message : "Error al cambiar el estado de la cita."); }
+  };
   const guardarHorario = async () => {
     if (!profesionalId) return;
     try { await apiFetch("/api/negocio/profesionales/horarios", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profesionalId, horarios: dias.map((d) => ({ dia_semana: d, hora_inicio: hi, hora_fin: hf })) }) }); setEditando(false); } catch {}

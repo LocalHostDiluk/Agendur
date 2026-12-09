@@ -46,12 +46,19 @@ it("agrupa los profesionales de varias sedes y no expone negocios desactivados",
 
 describe("matriz de capacidades del negocio", () => {
   it("reserva configuración, facturación y personal al propietario", () => {
-    for (const role of ["manager", "receptionist", "professional"] as const) {
-      const access = accessFor(role);
-      expect(hasCapability(access, "config:read")).toBe(false);
-      expect(hasCapability(access, "billing:read")).toBe(false);
-      expect(hasCapability(access, "staff:write")).toBe(false);
-    }
+    const manager = accessFor("manager");
+    const receptionist = accessFor("receptionist");
+    expect(hasCapability(manager, "config:read")).toBe(false);
+    expect(hasCapability(manager, "billing:read")).toBe(false);
+    expect(hasCapability(manager, "staff:write")).toBe(true);
+    expect(hasCapability(receptionist, "config:read")).toBe(false);
+    expect(hasCapability(receptionist, "billing:read")).toBe(false);
+    expect(hasCapability(receptionist, "staff:write")).toBe(true);
+
+    const professional = accessFor("professional");
+    expect(hasCapability(professional, "config:read")).toBe(false);
+    expect(hasCapability(professional, "billing:read")).toBe(false);
+    expect(hasCapability(professional, "staff:write")).toBe(false);
 
     const owner = accessFor("owner");
     expect(hasCapability(owner, "config:read")).toBe(true);
@@ -75,10 +82,12 @@ describe("matriz de capacidades del negocio", () => {
     expect(hasCapability(receptionist, "appointments:write")).toBe(true);
     expect(hasCapability(receptionist, "branches:write")).toBe(false);
     expect(hasCapability(receptionist, "services:write")).toBe(false);
+    expect(hasCapability(receptionist, "staff:write")).toBe(true);
 
     const professional = accessFor("professional");
     expect(hasCapability(professional, "appointments:read")).toBe(true);
-    expect(hasCapability(professional, "appointments:write")).toBe(false);
+    expect(hasCapability(professional, "appointments:write")).toBe(true);
     expect(hasCapability(professional, "staff:read")).toBe(false);
+    expect(hasCapability(professional, "staff:write")).toBe(false);
   });
 });

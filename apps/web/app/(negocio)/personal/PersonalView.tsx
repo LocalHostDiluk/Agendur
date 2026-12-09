@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert } from "lucide-react";
 import { useAuthMe } from "@/lib/hooks/use-auth-me";
-import { useSucursales, useServicios, useProfesionales } from "@/lib/hooks/use-negocio-queries";
+import { useSucursales, useServicios, useProfesionales, usePersonal } from "@/lib/hooks/use-negocio-queries";
 import { useCitasNegocio, type CitasFiltros } from "@/lib/hooks/use-negocio-citas";
 import { useDeleteProfesional, useUpdateProfesional } from "@/lib/hooks/use-negocio-mutations";
 import { useConfirmDialog } from "@/lib/hooks/use-confirm-dialog";
@@ -52,6 +52,7 @@ export default function PersonalView({
   const canReadStaff = auth?.access?.capabilities.includes("staff:read") ?? false;
   const canWriteStaff = auth?.access?.capabilities.includes("staff:write") ?? false;
   const { data: profesionalesData, isLoading: profesionalesLoading, isError: profesionalesError, refetch: refetchProfesionales } = useProfesionales();
+  const { data: personalData, isLoading: personalLoading, isError: personalError } = usePersonal();
   const { data: sucursalesData, isLoading: sucursalesLoading, isError: sucursalesError, refetch: refetchSucursales } = useSucursales();
   const { data: serviciosData } = useServicios();
   const { data: citasData } = useCitasNegocio(initialCitasFiltros);
@@ -62,14 +63,30 @@ export default function PersonalView({
   const sucursales = useMemo(() => sucursalesData?.sucursales ?? [], [sucursalesData?.sucursales]);
   const servicios = useMemo(() => serviciosData?.servicios ?? [], [serviciosData?.servicios]);
   const citas = useMemo(() => citasData?.citas ?? [], [citasData?.citas]);
+  const serverColaboradores = useMemo(() =>
+    (personalData?.personal ?? []).map((p) => ({
+      id: p.id, kind: p.kind, nombre: p.nombre, apellido: p.apellido,
+      sucursal_id: p.sucursalId ?? undefined, email: p.email, telefono: p.telefono,
+      rol: p.rol, serviciosIds: p.servicioIds, activo: p.activo, usuario_id: p.usuarioId,
+    })),
+    [personalData?.personal],
+  );
   const todosLosColaboradores = useMemo(
-    () => mergePersonalColaboradores(profesionalesData, cachedCatalogo, colaboradoresLocales),
-    [profesionalesData, cachedCatalogo, colaboradoresLocales],
+    () => mergePersonalColaboradores(
+      serverColaboradores.length === 0 ? profesionalesData : undefined,
+      cachedCatalogo,
+      colaboradoresLocales,
+      serverColaboradores,
+    ),
+    [profesionalesData, cachedCatalogo, colaboradoresLocales, serverColaboradores],
   );
   const colaboradoresFiltrados = useMemo(
     () => filterPersonalColaboradores(todosLosColaboradores, selectedSucursalId, searchQuery, servicios),
     [todosLosColaboradores, selectedSucursalId, searchQuery, servicios],
   );
+
+  const limiteProfesionales = auth?.suscripcion?.limite_profesionales ?? 0;
+  const staffLimitReached = limiteProfesionales > 0 && todosLosColaboradores.length >= limiteProfesionales;
   const { handleColaboradorCreado, handleColaboradorActualizado, handleRetryAll, openEditarModal } = usePersonalActions({
     setColaboradoresLocales, refetchProfesionales, refetchSucursales, setColaboradorAEditar, setIsEditModalOpen,
   });
@@ -77,8 +94,8 @@ export default function PersonalView({
     confirmDialog, updateProfesional, deleteProfesional, setColaboradoresLocales,
   });
 
-  const isLoading = (authLoading || profesionalesLoading || sucursalesLoading) && !profesionalesData && !cachedCatalogo;
-  const isError = (authError || profesionalesError || sucursalesError) && !profesionalesData && !cachedCatalogo;
+  const isLoading = (authLoading || profesionalesLoading || sucursalesLoading || personalLoading) && !profesionalesData && !cachedCatalogo;
+  const isError = (authError || profesionalesError || sucursalesError || personalError) && !profesionalesData && !cachedCatalogo;
 
   return (
     <>
@@ -97,7 +114,7 @@ export default function PersonalView({
         </div>
       ) : (
         <div className="max-w-7xl mx-auto space-y-6 pb-12">
-          <PersonalHeader canWriteStaff={canWriteStaff} setIsPermisosModalOpen={setIsPermisosModalOpen} setIsModalOpen={setIsModalOpen} />
+          <PersonalHeader canWriteStaff={canWriteStaff} setIsPermisosModalOpen={setIsPermisosModalOpen} setIsModalOpen={setIsModalOpen} staffLimitReached={staffLimitReached} esOwner={auth?.access?.role === "owner"} />
           <PersonalControls activeTab={activeTab} setActiveTab={setActiveTab} totalColaboradores={todosLosColaboradores.length} sucursales={sucursales} selectedSucursalId={selectedSucursalId} setSelectedSucursalId={setSelectedSucursalId} searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
           {isLoading && <PersonalLoading />}
           {!isLoading && isError && <PersonalError handleRetryAll={handleRetryAll} />}

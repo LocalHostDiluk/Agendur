@@ -54,7 +54,11 @@ export function apiError(
       : rawMessage;
 
   if (isInvalidUuidSyntax ? false : (options?.capture ?? status >= 500)) {
-    Sentry.captureException(error, { extra: options?.extra });
+    try {
+      Sentry.captureException(error, { extra: options?.extra });
+    } catch {
+      // Evitar que Sentry lance una excepción secundaria que oculte el error original
+    }
   }
 
   const code = options?.code ?? (isInvalidUuidSyntax ? "INVALID_UUID" : errorCode);

@@ -324,7 +324,7 @@ describe("Endpoints de Gestión de Profesionales - /api/negocio/profesionales", 
   });
 
   describe("RBAC staff:write en mutaciones", () => {
-    it("rechaza con 403 al rol manager en POST, PATCH y DELETE exigiendo staff:write", async () => {
+    it("permite al rol manager con staff:write en POST, PATCH y DELETE", async () => {
       mockRole = "manager";
 
       const postRes = await POST(new NextRequest("http://localhost/api/negocio/profesionales", {
@@ -339,10 +339,21 @@ describe("Endpoints de Gestión de Profesionales - /api/negocio/profesionales", 
         method: "DELETE",
       }));
 
-      expect(postRes.status).toBe(403);
-      expect(patchRes.status).toBe(403);
-      expect(delRes.status).toBe(403);
+      expect(postRes.status).not.toBe(403);
+      expect(patchRes.status).not.toBe(403);
+      expect(delRes.status).not.toBe(403);
       expect(requestedCapabilities).toEqual(["staff:write", "staff:write", "staff:write"]);
+    });
+
+    it("rechaza con 403 al rol professional sin staff:write", async () => {
+      mockRole = "professional";
+
+      const postRes = await POST(new NextRequest("http://localhost/api/negocio/profesionales", {
+        method: "POST",
+        body: JSON.stringify({ nombre: "Elena", apellido: "Ríos", sucursal_id: "suc-1" }),
+      }));
+
+      expect(postRes.status).toBe(403);
     });
   });
 
