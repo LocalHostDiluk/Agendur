@@ -6,7 +6,6 @@ import { Button } from "@/components/ui";
 import { notify } from "@/lib/utils/toast";
 
 interface Props {
-  token: string | null;
   codigo: string | null;
   clienteNombre: string | null;
   negocioSlug: string | null;
@@ -14,9 +13,9 @@ interface Props {
   regenerando?: boolean;
 }
 
-export function FidelidadQrCard({ token, codigo, clienteNombre, negocioSlug, onRegenerarCodigo, regenerando }: Props) {
+export function FidelidadQrCard({ codigo, clienteNombre, negocioSlug, onRegenerarCodigo, regenerando }: Props) {
   const origin = typeof window !== "undefined" ? window.location.origin : "https://agendur.com";
-  const url = token && negocioSlug ? `${origin}/reserva/${negocioSlug}?fidelidad=${encodeURIComponent(token)}` : "";
+  const url = codigo && negocioSlug ? `${origin}/reserva/${negocioSlug}?fidelidad=${encodeURIComponent(codigo)}` : "";
 
   const copy = async (value: string, label: string) => {
     if (!value) return;

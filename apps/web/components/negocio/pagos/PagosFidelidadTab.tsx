@@ -7,7 +7,6 @@ import {
   useAsegurarTarjetaFidelidad,
   useFidelidadNegocio,
   useRegenerarCodigoFidelidad,
-  useValidarVisitaFidelidad,
 } from "@/lib/hooks/use-negocio-fidelidad";
 import { FidelidadClienteBar } from "./FidelidadClienteBar";
 import { FidelidadQrCard } from "./FidelidadQrCard";
@@ -16,10 +15,9 @@ import { notify } from "@/lib/utils/toast";
 export function PagosFidelidadTab() {
   const { data: auth } = useAuthMe();
   const { data, isLoading, isError, error, refetch } = useFidelidadNegocio();
-  const validar = useValidarVisitaFidelidad();
   const asegurar = useAsegurarTarjetaFidelidad();
   const regenerar = useRegenerarCodigoFidelidad();
-  const [selectedToken, setSelectedToken] = useState<string | null>(null);
+  const [selectedCodigo, setSelectedCodigo] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [clienteId, setClienteId] = useState("");
 
@@ -31,21 +29,8 @@ export function PagosFidelidadTab() {
     return tarjetas.filter((item) => `${item.cliente_nombre} ${item.cliente_apellido ?? ""}`.toLowerCase().includes(q));
   }, [tarjetas, query]);
 
-  const selected = tarjetas.find((item) => item.tarjeta.token === selectedToken) ?? tarjetas[0] ?? null;
+  const selected = tarjetas.find((item) => item.tarjeta.codigo === selectedCodigo) ?? tarjetas[0] ?? null;
   const slug = auth?.negocio?.slug ?? null;
-
-  const onValidar = async (token: string) => {
-    try {
-      const result = await validar.mutateAsync({ token });
-      if (result.alreadyCounted) {
-        notify.info("Visita ya registrada", "Esta tarjeta ya tenía un registro para esa cita.");
-      } else {
-        notify.success("Visita registrada", "Se marcó una visita pagada/completada en la tarjeta.");
-      }
-    } catch (err) {
-      notify.error(err, "No se pudo validar la visita.");
-    }
-  };
 
   if (isLoading) return <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-text-secondary">Cargando fidelidad...</div>;
   if (isError) {
@@ -63,7 +48,6 @@ export function PagosFidelidadTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
       <FidelidadQrCard
-        token={selected?.tarjeta.token ?? null}
         codigo={selected?.tarjeta.codigo ?? null}
         clienteNombre={selected ? `${selected.cliente_nombre} ${selected.cliente_apellido ?? ""}`.trim() : null}
         negocioSlug={slug}
@@ -113,7 +97,7 @@ export function PagosFidelidadTab() {
             onClick={async () => {
               try {
                 const res = await asegurar.mutateAsync({ clienteId });
-                setSelectedToken(res.tarjeta.token);
+                setSelectedCodigo(res.tarjeta.codigo ?? null);
                 notify.success(res.created ? "Tarjeta creada" : "Tarjeta lista", "Ya puedes mostrar el QR o compartir el código.");
               } catch (err) { notify.error(err, "No se pudo crear la tarjeta."); }
             }}
@@ -138,9 +122,7 @@ export function PagosFidelidadTab() {
                 descuento={item.descuento_porcentaje}
                 recompensa={item.recompensa_label}
                 selected={selected?.tarjeta.id === item.tarjeta.id}
-                onSelect={() => setSelectedToken(item.tarjeta.token)}
-                onValidar={() => void onValidar(item.tarjeta.token)}
-                loading={validar.isPending}
+                onSelect={() => setSelectedCodigo(item.tarjeta.codigo ?? null)}
               />
             ))}
           </div>

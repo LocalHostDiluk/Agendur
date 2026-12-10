@@ -326,10 +326,11 @@ export interface FidelidadTarjeta {
   id: string;
   negocio_id: string;
   cliente_id: string;
-  token: string;
+  token?: string | null;
   codigo?: string | null;
   visitas_ciclo: number;
   total_visitas_acumuladas: number;
+  total_canjes_acumulados?: number;
   ultima_visita_at: string | null;
   created_at: string;
   updated_at: string;

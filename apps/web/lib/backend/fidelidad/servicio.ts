@@ -12,17 +12,13 @@ import {
 import type { FidelidadResumen, FidelidadTarjeta } from "@/lib/types";
 
 const CARD_SELECT_BASE =
-  "id, negocio_id, cliente_id, token, visitas_ciclo, total_visitas_acumuladas, ultima_visita_at, created_at, updated_at";
-const CARD_SELECT = `${CARD_SELECT_BASE}, codigo`;
+  "id, negocio_id, cliente_id, codigo, visitas_ciclo, total_visitas_acumuladas, total_canjes_acumulados, ultima_visita_at, created_at, updated_at";
+const CARD_SELECT = CARD_SELECT_BASE;
 
 type ClienteMini = { id: string; nombre: string; apellido: string | null };
 
 const FIDELITY_MIGRATION_MESSAGE =
   "Fidelidad no disponible: falta aplicar la migración de base de datos (fidelidad_tarjetas/fidelidad_movimientos) en el proyecto Supabase usado por este entorno.";
-
-function newToken(): string {
-  return randomBytes(24).toString("base64url");
-}
 
 function newCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -65,7 +61,7 @@ function toResumen(tarjeta: FidelidadTarjeta, cliente: ClienteMini | undefined):
   };
 }
 
-async function selectCardMaybe(admin: ReturnType<typeof createAdminClient>, negocioId: string, field: "token" | "id" | "cliente_id" | "codigo", value: string) {
+async function selectCardMaybe(admin: ReturnType<typeof createAdminClient>, negocioId: string, field: "id" | "cliente_id" | "codigo", value: string) {
   const res = await admin.from("fidelidad_tarjetas").select(CARD_SELECT).eq("negocio_id", negocioId).eq(field, value).maybeSingle();
   if (res.error && /codigo|column/i.test(`${res.error.message ?? ""} ${res.error.details ?? ""}`)) {
     const fallback = await admin.from("fidelidad_tarjetas").select(CARD_SELECT_BASE).eq("negocio_id", negocioId).eq(field, value).maybeSingle();
@@ -77,13 +73,9 @@ async function selectCardMaybe(admin: ReturnType<typeof createAdminClient>, nego
 }
 
 async function findCardByTokenOrCode(admin: ReturnType<typeof createAdminClient>, negocioId: string, tokenOrCode: string) {
-  const value = tokenOrCode.trim();
-  const byToken = await selectCardMaybe(admin, negocioId, "token", value);
-  if (byToken) return byToken;
-
-  // codigo column may not exist yet in older migration; try safely
+  const value = tokenOrCode.trim().toUpperCase();
   try {
-    return await selectCardMaybe(admin, negocioId, "codigo", value.toUpperCase());
+    return await selectCardMaybe(admin, negocioId, "codigo", value);
   } catch (error) {
     const e = error as { message?: string; code?: string; details?: string };
     const msg = `${e.message ?? ""} ${e.code ?? ""} ${e.details ?? ""}`;
@@ -154,7 +146,6 @@ export async function asegurarTarjetaFidelidad(access: NegocioAccess, clienteId:
     const insertPayload: Record<string, unknown> = {
       negocio_id: access.negocioId,
       cliente_id: clienteId,
-      token: newToken(),
       codigo: newCode(),
       visitas_ciclo: 0,
       total_visitas_acumuladas: 0,
