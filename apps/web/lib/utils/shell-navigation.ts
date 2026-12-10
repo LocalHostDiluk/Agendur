@@ -33,7 +33,7 @@ export const navModules: NavModuleItem[] = [
   { name: "Calendario", href: "/agendas", icon: Calendar, disabled: false, keywords: "citas agenda" },
   { name: "Servicios y sucursales", href: "/sucursales", icon: Store, disabled: false, keywords: "sedes" },
   { name: "Personal", href: "/personal", icon: Users, disabled: false, requiredCapability: "staff:read", keywords: "equipo especialistas" },
-  { name: "Pagos y facturación", href: "/pagos", icon: CreditCard, disabled: true, badge: "Pronto", requiredCapability: "billing:read" },
+  { name: "Pagos y fidelidad", href: "/pagos", icon: CreditCard, disabled: false, requiredCapability: "billing:read", keywords: "fidelidad lealtad qr descuentos" },
   { name: "Reportes", href: "/reportes", icon: BarChart3, disabled: true, badge: "Pronto" },
   { name: "Configuración", href: "/configuracion", icon: Settings, disabled: false, requiredCapability: "config:read", keywords: "ajustes cuenta" },
 ];
@@ -83,7 +83,7 @@ export function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/agendas")) return "Calendario";
   if (pathname.startsWith("/sucursales")) return "Servicios y sucursales";
   if (pathname.startsWith("/personal")) return "Personal";
-  if (pathname.startsWith("/pagos")) return "Pagos y facturación";
+  if (pathname.startsWith("/pagos")) return "Pagos y fidelidad";
   if (pathname.startsWith("/reportes")) return "Reportes";
   if (pathname.startsWith("/configuracion")) return "Configuración";
   return "Inicio";

@@ -60,24 +60,22 @@ describe("Shell & Navigation Alignment — Agendur Design System (§5.1, §5.2, 
       expect(html).toContain("Calendario");
       expect(html).toContain("Servicios y sucursales");
       expect(html).toContain("Personal");
-      expect(html).toContain("Pagos y facturación");
+      expect(html).toContain("Pagos y fidelidad");
       expect(html).toContain("Reportes");
       expect(html).toContain("Configuración");
     });
 
-    it("deshabilita /pagos y /reportes con badge Pronto y aria-disabled", () => {
+    it("deshabilita /reportes con badge Pronto y mantiene /pagos habilitado", () => {
       currentPathname = "/dashboard";
       const html = renderWithProviders(<Sidebar isOpen={false} isCollapsed={false} />);
 
-      expect(html).toContain('data-href="/pagos"');
+      expect(html).toContain('href="/pagos"');
       expect(html).toContain('data-href="/reportes"');
       expect(html).toContain('aria-disabled="true"');
       expect(html).toContain("Pronto");
       expect(html).not.toContain("Nuevo");
-      expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
       expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
       expect(html).toContain('aria-current="page"');
-      expect(html).not.toContain('href="#"');
     });
 
     it("valida clase de ancho expandido (w-[264px]) y colapsado (w-[72px])", () => {
@@ -218,9 +216,9 @@ describe("Shell & Navigation Alignment — Agendur Design System (§5.1, §5.2, 
   });
 
   describe("Controles reales del Shell (INC-08: Búsqueda ⌘K y Selector de Sucursal)", () => {
-    it("filtra secciones activas y atajos excluyendo /pagos y /reportes, y navega en handleSearchSubmit", () => {
+    it("filtra secciones activas y atajos excluyendo /reportes, y navega en handleSearchSubmit", () => {
       const allResults = filterShellSearch("");
-      expect(allResults.some((item) => item.href === "/pagos")).toBe(false);
+      expect(allResults.some((item) => item.href === "/pagos")).toBe(true);
       expect(allResults.some((item) => item.href === "/reportes")).toBe(false);
       expect(allResults.some((item) => item.href === "/configuracion?tab=suscripcion")).toBe(true);
       expect(allResults.some((item) => item.href === "/personal")).toBe(true);

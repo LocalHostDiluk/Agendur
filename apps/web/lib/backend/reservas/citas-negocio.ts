@@ -5,6 +5,7 @@ import { apiError, isValidResourceId } from "@/lib/utils/api-error";
 import { isCalendarDate } from "@/lib/utils/business-date";
 import type { Cita, EstadoCita } from "@/lib/types";
 import { crearReservaCita, markSubscriptionVerified, type CrearReservaInput } from "./crear-reserva";
+import { validarVisitaFidelidad } from "@/lib/backend/fidelidad/servicio";
 
 const ESTADOS_CITA: readonly EstadoCita[] = ["pendiente_pago", "confirmada", "completada", "cancelada", "no_asistio"] as const;
 
@@ -172,6 +173,25 @@ export async function actualizarEstadoCitaNegocio(
       return apiError("El horario de esta cita entra en conflicto con otra reservación activa.", undefined, { status: 409, code: "SLOT_UNAVAILABLE" });
     }
     return apiError(updateError, "Error al actualizar el estado de la cita.", { extra: { route: "PATCH /api/negocio/citas", citaId } });
+  }
+
+  // Fidelidad automática: al completar una cita, validar visita si el cliente tiene tarjeta activa.
+  // El índice único en fidelidad_movimientos (tarjeta_id, cita_id) evita duplicados.
+  if (nuevoEstado === "completada") {
+    try {
+      const { data: tarjeta } = await admin
+        .from("fidelidad_tarjetas")
+        .select("codigo")
+        .eq("negocio_id", access.negocioId)
+        .eq("cliente_id", (updatedCita as CitaApiRow).cliente_id)
+        .maybeSingle();
+
+      if (tarjeta?.codigo) {
+        await validarVisitaFidelidad(access, { codigo: tarjeta.codigo as string, citaId });
+      }
+    } catch {
+      // No bloquear la respuesta de la cita si la fidelidad falla o ya existe movimiento para esta cita.
+    }
   }
 
   return { cita: citaConContratoLegacy(updatedCita as CitaApiRow) };

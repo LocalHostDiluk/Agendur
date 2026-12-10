@@ -320,3 +320,40 @@ export interface ConfirmDialogProps extends ConfirmDialogOptions {
   onCancel: () => void;
   className?: string;
 }
+
+export type FidelidadMovimientoTipo = "visita" | "canje" | "reinicio";
+
+export interface FidelidadTarjeta {
+  id: string;
+  negocio_id: string;
+  cliente_id: string;
+  token?: string | null;
+  codigo?: string | null;
+  visitas_ciclo: number;
+  total_visitas_acumuladas: number;
+  total_canjes_acumulados?: number;
+  ultima_visita_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FidelidadMovimiento {
+  id: string;
+  negocio_id: string;
+  tarjeta_id: string;
+  cita_id: string | null;
+  tipo: FidelidadMovimientoTipo;
+  visitas_resultantes: number;
+  descuento_porcentaje: number;
+  creado_por: string | null;
+  created_at: string;
+}
+
+export interface FidelidadResumen {
+  tarjeta: FidelidadTarjeta;
+  cliente_nombre: string;
+  cliente_apellido: string | null;
+  descuento_porcentaje: number;
+  recompensa_label: string;
+  siguiente_meta: number | null;
+}

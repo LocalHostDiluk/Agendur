@@ -13,7 +13,7 @@ export function Navbar() {
   const links = [
     [t.nav.product, "/#como-funciona"],
     [t.nav.pricing, "/#precios"],
-    [t.nav.benefits, "/beneficios"],
+    [t.nav.benefits, "/#beneficios"],
     [t.nav.forBusiness, "/#diferenciadores"],
     [t.nav.contact, "/#contacto"],
   ] as const;

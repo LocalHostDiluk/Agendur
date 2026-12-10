@@ -1512,7 +1512,30 @@ describe("MEJ-09 / MEJ-10 / MEJ-01 — Validación UUID/22P02, E.164 Sucursales,
   });
 
   it("apiError mapea código PostgreSQL 22P02 a HTTP 400 INVALID_UUID sin reportar a Sentry", async () => {
-    const sentrySpy = spyOn(Sentry, "captureException").mockImplementation(() => "" as never);
+    const current = (Sentry as unknown as { captureException?: (...args: unknown[]) => unknown }).captureException;
+    const captureCalls: unknown[][] = [];
+    const replacement = (...args: unknown[]) => {
+      captureCalls.push(args);
+      return "";
+    };
+
+    let restore: () => void = () => undefined;
+    if (current && typeof (current as { mockImplementation?: unknown }).mockImplementation === "function") {
+      const mocked = current as unknown as {
+        mockImplementation: (fn: (...args: unknown[]) => unknown) => unknown;
+        mockRestore?: () => void;
+        mockClear?: () => void;
+      };
+      mocked.mockClear?.();
+      mocked.mockImplementation(replacement);
+      restore = () => {
+        mocked.mockRestore?.();
+      };
+    } else {
+      const spy = spyOn(Sentry, "captureException").mockImplementation(replacement as never);
+      restore = () => spy.mockRestore();
+    }
+
     try {
       const res = apiError({ code: "22P02", message: "invalid input syntax for type uuid" });
       const json = await res.json();
@@ -1520,7 +1543,7 @@ describe("MEJ-09 / MEJ-10 / MEJ-01 — Validación UUID/22P02, E.164 Sucursales,
       expect(json.success).toBe(false);
       expect(json.ok).toBe(false);
       expect(json.code).toBe("INVALID_UUID");
-      expect(sentrySpy).not.toHaveBeenCalled();
+      expect(captureCalls).toHaveLength(0);
 
       const customRes = apiError({ code: "22P02" }, "Ruta inválida.", {
         status: 400,
@@ -1529,7 +1552,7 @@ describe("MEJ-09 / MEJ-10 / MEJ-01 — Validación UUID/22P02, E.164 Sucursales,
       expect(customRes.status).toBe(400);
       expect((await customRes.json()).code).toBe("INVALID_PATH");
     } finally {
-      sentrySpy.mockRestore();
+      restore();
     }
   });
 

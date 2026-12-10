@@ -24,8 +24,10 @@ describe("Módulo de Pagos y Facturación (/pagos) — Tests de UI/UX", () => {
   it("debe renderizar el encabezado y el botón de exportar con PendingBadge", () => {
     const html = renderWithClient(<PagosPage />);
 
-    expect(html).toContain("Pagos y Facturación");
+    expect(html).toContain("Pagos y Fidelidad");
     expect(html).toContain("Supervisa los cobros de anticipos");
+    expect(html).toContain("Transacciones");
+    expect(html).toContain("Fidelidad");
     expect(html).toContain("Exportar transacciones");
     expect(html).toContain("Pendiente");
   });
