@@ -325,9 +325,9 @@ describe("Página de Sucursales y Servicios (apps/web/app/(negocio)/sucursales/p
     const writableHtml = renderComponent(<SucursalesPage />);
     expect(writableHtml).toContain('aria-label="Editar sucursal Sucursal Central Polanco"');
     expect(writableHtml).toContain('aria-label="Editar sucursal Sucursal Roma Norte"');
-    expect(writableHtml).toContain('aria-label="Pausar sucursal Sucursal Central Polanco"');
-    expect(writableHtml).toContain('aria-label="Activar sucursal Sucursal Roma Norte"');
-    expect(writableHtml).toMatch(/disabled=""[^>]*aria-label="Pausar sucursal Sucursal Central Polanco"|aria-label="Pausar sucursal Sucursal Central Polanco"[^>]*disabled=""/);
+    // Pausar/activar es ahora un interruptor (role="switch") cuyo estado lo da aria-checked.
+    expect(writableHtml).toContain('role="switch" aria-checked="true" aria-label="Disponible para reservas: Sucursal Central Polanco" title="La sucursal matriz no puede pausarse" disabled=""');
+    expect(writableHtml).toContain('role="switch" aria-checked="false" aria-label="Disponible para reservas: Sucursal Roma Norte" title="Activar sucursal"');
 
     for (const role of ["receptionist", "professional"] as const) {
       const readOnlyHtml = renderComponent(<SucursalesPage />, {
@@ -339,6 +339,7 @@ describe("Página de Sucursales y Servicios (apps/web/app/(negocio)/sucursales/p
       expect(readOnlyHtml).not.toContain("Editar sucursal");
       expect(readOnlyHtml).not.toContain("Pausar sucursal");
       expect(readOnlyHtml).not.toContain("Activar sucursal");
+      expect(readOnlyHtml).not.toContain('role="switch"');
     }
 
     const readOnlyCard = renderToStaticMarkup(

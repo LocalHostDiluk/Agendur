@@ -19,8 +19,10 @@ import { PersonalHeader } from "@/components/negocio/personal/PersonalHeader";
 import { PersonalControls } from "@/components/negocio/personal/PersonalControls";
 import { PersonalHorarios } from "@/components/negocio/personal/PersonalHorarios";
 import { PersonalModals } from "@/components/negocio/personal/PersonalModals";
+import { ListNoResults } from "@/components/ui/ListNoResults";
 import type { Profesional, UnifiedColaborador } from "@/lib/types";
 import { mergePersonalColaboradores, filterPersonalColaboradores } from "@/lib/utils/personal-colaboradores";
+import { countByEstado, matchesEstado, type EstadoFiltro } from "@/lib/utils/list-filters";
 import { PersonalLoading } from "./loading";
 
 export default function PersonalView({
@@ -35,6 +37,7 @@ export default function PersonalView({
   const [activeTab, setActiveTab] = useState<"directorio" | "horarios">(initialTab);
   const [selectedSucursalId, setSelectedSucursalId] = useState<string>("todas");
   const [searchQuery, setSearchQuery] = useState("");
+  const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>("todos");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isPermisosModalOpen, setIsPermisosModalOpen] = useState(initialPermisosOpen);
@@ -81,9 +84,12 @@ export default function PersonalView({
     [profesionalesData, cachedCatalogo, colaboradoresLocales, serverColaboradores],
   );
   const colaboradoresFiltrados = useMemo(
-    () => filterPersonalColaboradores(todosLosColaboradores, selectedSucursalId, searchQuery, servicios),
-    [todosLosColaboradores, selectedSucursalId, searchQuery, servicios],
+    () => filterPersonalColaboradores(todosLosColaboradores, selectedSucursalId, searchQuery, servicios)
+      .filter((c) => matchesEstado(c.activo !== false, estadoFiltro)),
+    [todosLosColaboradores, selectedSucursalId, searchQuery, servicios, estadoFiltro],
   );
+  const estadoCounts = useMemo(() => countByEstado(todosLosColaboradores, (c) => c.activo !== false), [todosLosColaboradores]);
+  const limpiarFiltros = () => { setSearchQuery(""); setEstadoFiltro("todos"); setSelectedSucursalId("todas"); };
 
   const limiteProfesionales = auth?.suscripcion?.limite_profesionales ?? 0;
   const staffLimitReached = limiteProfesionales > 0 && todosLosColaboradores.length >= limiteProfesionales;
@@ -115,15 +121,16 @@ export default function PersonalView({
       ) : (
         <div className="max-w-7xl mx-auto space-y-6 pb-12">
           <PersonalHeader canWriteStaff={canWriteStaff} setIsPermisosModalOpen={setIsPermisosModalOpen} setIsModalOpen={setIsModalOpen} staffLimitReached={staffLimitReached} esOwner={auth?.access?.role === "owner"} />
-          <PersonalControls activeTab={activeTab} setActiveTab={setActiveTab} totalColaboradores={todosLosColaboradores.length} sucursales={sucursales} selectedSucursalId={selectedSucursalId} setSelectedSucursalId={setSelectedSucursalId} searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+          <PersonalControls activeTab={activeTab} setActiveTab={setActiveTab} totalColaboradores={todosLosColaboradores.length} sucursales={sucursales} selectedSucursalId={selectedSucursalId} setSelectedSucursalId={setSelectedSucursalId} searchQuery={searchQuery} setSearchQuery={setSearchQuery} estado={estadoFiltro} setEstado={setEstadoFiltro} counts={estadoCounts} visibleCount={colaboradoresFiltrados.length} />
           {isLoading && <PersonalLoading />}
           {!isLoading && isError && <PersonalError handleRetryAll={handleRetryAll} />}
-          {!isLoading && !isError && colaboradoresFiltrados.length === 0 && <PersonalEmpty searchQuery={searchQuery} setSearchQuery={setSearchQuery} setIsModalOpen={setIsModalOpen} />}
+          {!isLoading && !isError && todosLosColaboradores.length === 0 && <PersonalEmpty searchQuery={searchQuery} setSearchQuery={setSearchQuery} setIsModalOpen={setIsModalOpen} />}
+          {!isLoading && !isError && todosLosColaboradores.length > 0 && colaboradoresFiltrados.length === 0 && <ListNoResults title="Ningún colaborador coincide" onClear={limpiarFiltros} />}
           {!isLoading && !isError && colaboradoresFiltrados.length > 0 && (
-            <>
+            <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
               {activeTab === "directorio" && <PersonalDirectorio colaboradoresFiltrados={colaboradoresFiltrados} sucursales={sucursales} servicios={servicios} citas={citas} canWriteStaff={canWriteStaff} setActiveTab={setActiveTab} setColaboradorAEditar={setColaboradorAEditar} setIsEditModalOpen={setIsEditModalOpen} handleToggleActivo={handleToggleActivo} handleEliminarColaborador={handleEliminarColaborador} />}
               {activeTab === "horarios" && <PersonalHorarios colaboradoresFiltrados={colaboradoresFiltrados} todosLosColaboradores={todosLosColaboradores} sucursales={sucursales} canWrite={canWriteStaff} onEditHorario={openEditarModal} />}
-            </>
+            </div>
           )}
           <PersonalModals isPermisosModalOpen={isPermisosModalOpen} setIsPermisosModalOpen={setIsPermisosModalOpen} isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen} isEditModalOpen={isEditModalOpen} setIsEditModalOpen={setIsEditModalOpen} colaboradorAEditar={colaboradorAEditar} setColaboradorAEditar={setColaboradorAEditar} sucursales={sucursales} servicios={servicios} handleColaboradorCreado={handleColaboradorCreado} handleColaboradorActualizado={handleColaboradorActualizado} dialogProps={confirmDialog.dialogProps} />
         </div>

@@ -47,3 +47,4 @@ export * from "./use-modal-colaborador-edit";
 export * from "./use-modal-colaborador-escape";
 export * from "./use-modal-servicio-form";
 export * from "./use-modal-sucursal-form";
+export * from "./use-list-filters";
