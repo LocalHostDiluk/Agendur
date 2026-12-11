@@ -67,23 +67,20 @@ export function useBookingForm({
       aceptaPrivacidad: privacidad, aceptaPoliticaCancelacion: cancelacion,
       ...(turnstileToken ? { turnstileToken } : {}), idempotencyKey: attemptRef.current.key,
     };
-    for (let i = 0; i < candidatos.length; i++) {
-      try {
-        const result = await reserva.mutateAsync({ ...payload, profesionalId: candidatos[i] });
-        const token = result.cita.gestion_token ?? null;
-        setCita(result.cita); setGestionToken(token); triggerBookingConfetti();
-        if (token && negocio.slug && typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
-          window.history.replaceState(null, "", `/reserva/${negocio.slug}/cita/${token}`);
-        }
-        return;
-      } catch (cause) {
-        const isConflict = cause instanceof ApiClientError && cause.status === 409;
-        if (isConflict && i < candidatos.length - 1) continue;
-        setTurnstileToken(""); setTurnstileResetKey((k) => k + 1);
-        setError(isConflict ? SLOT_CONFLICT_MSG : (cause instanceof Error ? cause.message : "No se pudo completar la reserva. Intenta de nuevo."));
-        if (isConflict) await onSlotConflict?.();
-        return;
+    try {
+      const result = await reserva.mutateAsync({ ...payload, profesionalId: candidatos[0], profesionalesAlternos: candidatos.slice(1) });
+      const token = result.cita.gestion_token ?? null;
+      setCita(result.cita); setGestionToken(token); triggerBookingConfetti();
+      if (token && negocio.slug && typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+        window.history.replaceState(null, "", `/reserva/${negocio.slug}/cita/${token}`);
       }
+      return;
+    } catch (cause) {
+      const isConflict = cause instanceof ApiClientError && cause.status === 409;
+      setTurnstileToken(""); setTurnstileResetKey((k) => k + 1);
+      setError(isConflict ? SLOT_CONFLICT_MSG : (cause instanceof Error ? cause.message : "No se pudo completar la reserva. Intenta de nuevo."));
+      if (isConflict) await onSlotConflict?.();
+      return;
     }
   }
 

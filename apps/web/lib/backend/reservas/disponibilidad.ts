@@ -226,12 +226,7 @@ export async function obtenerDisponibilidad(params: DisponibilidadParams): Promi
   return horarios;
 }
 
-function addDaysIso(dateStr: string, offset: number): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + offset, 12, 0, 0));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
-}
-
+const LOTE_SUGERENCIAS = 7;
 /**
  * Busca hasta `limite` próximas fechas reales con al menos un horario disponible.
  */
@@ -240,11 +235,12 @@ export async function obtenerProximasFechasDisponibles(
   maxDiasBuscar = 14,
   limite = 3,
 ): Promise<string[]> {
+  // Por lotes en paralelo: en serie eran ~14 días × 4 viajes a la BD (varios segundos) y el portal parecía congelado.
   const encontradas: string[] = [];
-  for (let offset = 1; offset <= maxDiasBuscar && encontradas.length < limite; offset++) {
-    const candidata = addDaysIso(params.fecha, offset);
-    const horarios = await obtenerDisponibilidad({ ...params, fecha: candidata });
-    if (horarios.length > 0) encontradas.push(candidata);
+  for (let offset = 1; offset <= maxDiasBuscar && encontradas.length < limite; offset += LOTE_SUGERENCIAS) {
+    const lote = Array.from({ length: Math.min(LOTE_SUGERENCIAS, maxDiasBuscar - offset + 1) }, (_, i) => sumarDias(params.fecha, offset + i));
+    const resultados = await Promise.all(lote.map((fecha) => obtenerDisponibilidad({ ...params, fecha })));
+    lote.forEach((fecha, i) => { if (resultados[i].length > 0 && encontradas.length < limite) encontradas.push(fecha); });
   }
   return encontradas;
 }

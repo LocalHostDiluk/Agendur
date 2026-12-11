@@ -712,7 +712,8 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
         globalThis.fetch = mock((_url: string | URL | Request, init?: RequestInit) => {
           const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
           postedBodies.push(body);
-          if (mode === "partial-409" && body.profesionalId === "prof-1") {
+          // El servidor prueba los alternos con un solo token de Turnstile (simulado aquí).
+          if (mode === "partial-409" && body.profesionalId === "prof-1" && !(body.profesionalesAlternos as string[] | undefined)?.length) {
             return Promise.resolve(
               new Response(JSON.stringify({ code: "SLOT_UNAVAILABLE", error: "Ocupado" }), {
                 status: 409,
@@ -788,7 +789,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
           expect(mounted.getCurrent().cita?.id).toBe("cita-100");
           expect(conflicts).toBe(0);
 
-          // Caso 2: sin disponiblesPorHora, prof-1 da 409 y reintenta con prof-2
+          // Caso 2: sin disponiblesPorHora, una sola solicitud con prof-1 y prof-2 como alterno
           postedBodies.length = 0;
           mode = "partial-409";
           await mounted.rerender({
@@ -811,7 +812,9 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
               preventDefault() {},
             } as unknown as React.FormEvent<HTMLFormElement>);
           });
-          expect(postedBodies.map((b) => b.profesionalId)).toEqual(["prof-1", "prof-2"]);
+          expect(postedBodies).toHaveLength(1);
+          expect(postedBodies[0].profesionalId).toBe("prof-1");
+          expect(postedBodies[0].profesionalesAlternos).toEqual(["prof-2"]);
           expect(mounted.getCurrent().cita?.id).toBe("cita-100");
           expect(conflicts).toBe(0);
 
@@ -826,7 +829,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
               preventDefault() {},
             } as unknown as React.FormEvent<HTMLFormElement>);
           });
-          expect(postedBodies).toHaveLength(2);
+          expect(postedBodies).toHaveLength(1);
           expect(mounted.getCurrent().error).toBe(
             "Ese horario acaba de ocuparse. Por favor elige otro horario disponible.",
           );

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { NextRequest } from "next/server";
 import { consultarCatalogoNegocio } from "@/lib/backend/reservas/catalogo-publico";
+import { obtenerProximasFechasDisponibles } from "@/lib/backend/reservas/disponibilidad";
 import { filtrarSucursalesPorAlcance, puedeGestionarRol, sucursalFueraDeAlcance } from "@/lib/backend/personal/alcance";
 import { POST, PATCH } from "@/app/api/negocio/personal/route";
 import { eliminarProfesional } from "@/lib/backend/profesionales/eliminar-profesional";
@@ -124,6 +125,64 @@ describe("Baja de personal", () => {
     } finally {
       client.from = originalFrom;
       client.auth.admin.deleteUser = originalDelete;
+    }
+  });
+});
+
+describe("Sugerencias de próximas fechas", () => {
+  it("consulta los días en paralelo para no congelar el paso de servicio", async () => {
+    const client = supabaseAdmin.getAdminClient() as any;
+    const originalFrom = client.from;
+    let enVuelo = 0, maxEnVuelo = 0;
+    client.from = (table: string) => {
+      const q: any = tableMock({}, {})(table);
+      if (table === "sucursales") {
+        q.maybeSingle = async () => {
+          maxEnVuelo = Math.max(maxEnVuelo, ++enVuelo);
+          await new Promise((r) => setTimeout(r, 5));
+          enVuelo--;
+          return { data: null, error: null };
+        };
+      }
+      return q;
+    };
+    try {
+      expect(await obtenerProximasFechasDisponibles({ sucursalId: "s", servicioId: "x", fecha: "2098-01-01" })).toEqual([]);
+      expect(maxEnVuelo).toBeGreaterThan(1);
+    } finally {
+      client.from = originalFrom;
+    }
+  });
+});
+
+describe("POST /api/cliente/reservas con 'cualquier profesional'", () => {
+  it("prueba los alternos en el servidor con un solo token de Turnstile", async () => {
+    const reservas = await import("@/lib/backend/reservas/crear-reserva");
+    const turnstile = await import("@/lib/security/turnstile");
+    const { POST: crearReserva } = await import("@/app/api/cliente/reservas/route");
+    const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222";
+    const probados: string[] = [];
+    const enforceSpy = spyOn(turnstile, "shouldEnforceTurnstile").mockReturnValue(true);
+    const verifySpy = spyOn(turnstile, "verifyTurnstileToken").mockResolvedValue({ success: true } as never);
+    const crearSpy = spyOn(reservas, "crearReservaCita").mockImplementation((async (input: { profesionalId: string }) => {
+      probados.push(input.profesionalId);
+      if (input.profesionalId === P1) throw Object.assign(new Error("Ocupado"), { status: 409, code: "SLOT_UNAVAILABLE" });
+      return { id: "cita-1" };
+    }) as never);
+    try {
+      const res = await crearReserva(new NextRequest("http://localhost/api/cliente/reservas", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sucursalId: "33333333-3333-4333-8333-333333333333", servicioId: "44444444-4444-4444-8444-444444444444",
+          profesionalId: P1, profesionalesAlternos: [P2], clienteNombre: "Ana", clienteApellido: "Paz",
+          clientePhone: "+525512345678", fecha: "2098-01-05", hora: "10:00", aceptaPrivacidad: true, turnstileToken: "tok",
+        }),
+      }));
+      expect(res.status).toBe(201);
+      expect(probados).toEqual([P1, P2]);
+      expect(verifySpy).toHaveBeenCalledTimes(1);
+    } finally {
+      enforceSpy.mockRestore(); verifySpy.mockRestore(); crearSpy.mockRestore();
     }
   });
 });
