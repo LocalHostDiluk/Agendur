@@ -1375,6 +1375,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
         sucursal_id: "suc-1",
         activo: true,
         serviciosIds: ["srv-1"],
+        kind: "professional",
       },
       {
         id: "prof-2",
@@ -1383,6 +1384,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
         sucursal_id: "suc-1",
         activo: true,
         serviciosIds: ["srv-1"],
+        kind: "professional",
       },
     ];
 
