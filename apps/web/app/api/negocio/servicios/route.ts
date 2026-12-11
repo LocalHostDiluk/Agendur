@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { NegocioAccessError, requireNegocioAccess, type NegocioCapability, type NegocioAccess } from "@/lib/auth/negocio-access";
 import { apiError, apiSuccess } from "@/lib/utils/api-error";
-import { consultarServicios, crearServicio, actualizarServicio, eliminarServicio } from "@/lib/backend/servicios/catalogo";
+import { consultarServicios, crearServicio, actualizarServicio, eliminarServicio, reordenarServicios } from "@/lib/backend/servicios/catalogo";
 
 async function getAuthenticatedNegocio(
   capability: NegocioCapability,
@@ -78,6 +78,22 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     if (denied) return denied;
     return apiError(error, "Error interno al eliminar el servicio.", {
       extra: { route: "DELETE /api/negocio/servicios" },
+    });
+  }
+}
+
+export async function PUT(request: NextRequest): Promise<NextResponse> {
+  try {
+    const access = await getAuthenticatedNegocio("services:write");
+    const body: unknown = await request.json().catch(() => null);
+    const result = await reordenarServicios(access, body);
+    if (result instanceof NextResponse) return result;
+    return apiSuccess(result);
+  } catch (error: unknown) {
+    const denied = accessFailure(error);
+    if (denied) return denied;
+    return apiError(error, "Error interno al reordenar los servicios.", {
+      extra: { route: "PUT /api/negocio/servicios" },
     });
   }
 }

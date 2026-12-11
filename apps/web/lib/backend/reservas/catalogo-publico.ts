@@ -146,7 +146,7 @@ export async function consultarCatalogoNegocio(slug: string) {
         .order("es_matriz", { ascending: false }),
       adminClient
         .from("servicios")
-        .select("id, nombre, descripcion, duracion_minutos, precio, activo")
+        .select("id, nombre, descripcion, duracion_minutos, precio, activo, orden")
         .eq("negocio_id", negocioId)
         .eq("activo", true)
         .order("nombre", { ascending: true }),
@@ -167,7 +167,8 @@ export async function consultarCatalogoNegocio(slug: string) {
   return {
     negocio,
     sucursales: sucursales || [],
-    servicios: servicios || [],
+    // Orden manual del negocio; sort estable conserva el orden alfabético en empates.
+    servicios: [...(servicios || [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
     profesionales,
     reservasHabilitadas,
     ...resumenHorarios,

@@ -1,6 +1,6 @@
 import { describe, it, expect, spyOn, beforeEach, afterEach } from "bun:test";
 import { NextRequest } from "next/server";
-import { GET, POST, PATCH } from "@/app/api/negocio/servicios/route";
+import { GET, POST, PATCH, PUT } from "@/app/api/negocio/servicios/route";
 import * as supabaseServer from "@/lib/supabase/server";
 import * as negocioAccess from "@/lib/auth/negocio-access";
 import * as supabaseAdmin from "@/lib/supabase/admin";
@@ -43,6 +43,11 @@ describe("Endpoints de Gestión de Servicios - /api/negocio/servicios", () => {
 
     eq(column: string, value: unknown) {
       this.filters.push({ type: "eq", column, value });
+      return this;
+    }
+
+    in(column: string, value: unknown) {
+      this.filters.push({ type: "in", column, value });
       return this;
     }
 
@@ -606,6 +611,28 @@ describe("Endpoints de Gestión de Servicios - /api/negocio/servicios", () => {
       const orderCall = lastBuilder.orders.find((o) => o.column === "nombre");
       expect(orderCall).toBeDefined();
       expect(orderCall?.options).toEqual({ ascending: true });
+    });
+  });
+
+  describe("PUT /api/negocio/servicios (reordenar)", () => {
+    const ID1 = "11111111-1111-1111-1111-111111111111";
+    const ID2 = "22222222-2222-2222-2222-222222222222";
+    const put = (body: unknown) => PUT(new NextRequest("http://localhost:3000/api/negocio/servicios", { method: "PUT", body: JSON.stringify(body) }));
+
+    it("guarda el orden filtrando siempre por negocio", async () => {
+      const res = await put({ ids: [ID2, ID1] });
+      expect(res.status).toBe(200);
+      const updates = queryBuilders.filter((b) => b.updatePayload);
+      expect(updates.map((b) => b.updatePayload)).toEqual([{ orden: 0 }, { orden: 1 }]);
+      for (const b of updates) expect(b.filters).toContainEqual({ type: "eq", column: "negocio_id", value: "neg-456" });
+    });
+
+    it("rechaza duplicados y servicios ajenos", async () => {
+      expect((await put({ ids: [ID1, ID1] })).status).toBe(400);
+      expect((await put({ ids: "x" })).status).toBe(400);
+      mockServiciosList = [{ id: ID1 }];
+      expect((await put({ ids: [ID1, ID2] })).status).toBe(404);
+      expect(queryBuilders.some((b) => b.updatePayload)).toBe(false);
     });
   });
 });

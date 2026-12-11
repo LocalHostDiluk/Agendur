@@ -6,7 +6,7 @@ import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { validarNuevoServicio, validarCambiosServicio } from "./validar-servicio";
 
 const SERVICIO_SELECT =
-  "id, negocio_id, nombre, descripcion, duracion_minutos, buffer_minutos, precio, activo, created_at, updated_at";
+  "id, negocio_id, nombre, descripcion, duracion_minutos, buffer_minutos, precio, activo, orden, created_at, updated_at";
 
 export async function consultarServicios(access: NegocioAccess) {
   let allowedServiceIds: string[] | null = null;
@@ -28,7 +28,7 @@ export async function consultarServicios(access: NegocioAccess) {
 
   if (allowedServiceIds) query = query.in("id", allowedServiceIds);
 
-  const { data: servicios, error } = await query.order("nombre", { ascending: true });
+  const { data: servicios, error } = await query.order("orden", { ascending: true }).order("nombre", { ascending: true });
 
   if (error) {
     throw error;
@@ -160,4 +160,33 @@ export async function eliminarServicio(access: NegocioAccess, id: string | null)
   }
 
   return { deleted: true };
+}
+
+const MAX_REORDEN = 500;
+
+/** Guarda el orden manual del catálogo: `ids` debe listar servicios del propio negocio. */
+export async function reordenarServicios(access: NegocioAccess, body: unknown) {
+  const ids = (body as { ids?: unknown } | null)?.ids;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_REORDEN || !ids.every((id) => typeof id === "string" && id.trim())) {
+    return apiError("Lista de servicios inválida.", undefined, { status: 400, code: "INVALID_ORDER" });
+  }
+  if (new Set(ids).size !== ids.length) {
+    return apiError("La lista de servicios tiene duplicados.", undefined, { status: 400, code: "INVALID_ORDER" });
+  }
+
+  const { data: propios, error: findError } = await adminClient
+    .from("servicios").select("id").eq("negocio_id", access.negocioId).in("id", ids);
+  if (findError) throw findError;
+  if ((propios ?? []).length !== ids.length) {
+    return apiError("Algún servicio no pertenece a este negocio.", undefined, { status: 404 });
+  }
+
+  const results = await Promise.all(
+    (ids as string[]).map((id, orden) =>
+      adminClient.from("servicios").update({ orden }).eq("id", id).eq("negocio_id", access.negocioId),
+    ),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw failed.error;
+  return { ordenados: ids.length };
 }

@@ -68,6 +68,7 @@ export interface Servicio {
   buffer_minutos?: number;
   precio: number;
   activo?: boolean;
+  orden?: number;
   created_at?: string;
   updated_at?: string;
 }

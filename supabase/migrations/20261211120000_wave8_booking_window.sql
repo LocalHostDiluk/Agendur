@@ -6,3 +6,9 @@ ALTER TABLE public.negocios
     CHECK (anticipacion_minima_minutos BETWEEN 0 AND 10080),
   ADD COLUMN IF NOT EXISTS anticipacion_maxima_dias integer NOT NULL DEFAULT 90
     CHECK (anticipacion_maxima_dias BETWEEN 1 AND 365);
+
+-- Orden manual del catálogo de servicios (botón "Reordenar" del panel).
+ALTER TABLE public.servicios
+  ADD COLUMN IF NOT EXISTS orden integer NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS servicios_negocio_orden_idx ON public.servicios (negocio_id, orden, nombre);

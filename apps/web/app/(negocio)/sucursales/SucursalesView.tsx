@@ -47,7 +47,7 @@ export function SucursalesView() {
       />
       <SucursalesTabs
         activeTab={activeTab} onTabChange={setActiveTab}
-        sucursalesCount={sucursales.length} serviciosCount={servicios.length}
+        sucursalesCount={sucursales.length} servicios={servicios} canWriteServices={canWriteServices}
         loadingSucursales={loadingSucursales} loadingServicios={loadingServicios}
       />
       {activeTab === "sucursales" ? (
