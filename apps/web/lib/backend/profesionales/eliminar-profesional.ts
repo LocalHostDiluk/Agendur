@@ -4,15 +4,6 @@ import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { getNegocioSucursalesIds } from "./consultar-profesionales";
 import { filtrarSucursalesPorAlcance, puedeGestionarRol, rolNoGestionable } from "@/lib/backend/personal/alcance";
 
-async function borrarUsuarioAuth(usuarioId: string | null | undefined): Promise<void> {
-  if (!usuarioId) return;
-  try {
-    await adminClient.auth.admin.deleteUser(usuarioId);
-  } catch {
-    // Si el usuario de Auth ya no existe, ignorar y continuar
-  }
-}
-
 export async function eliminarProfesional(access: NegocioAccess, id: string | null) {
   const negocio = { id: access.negocioId };
 
@@ -122,9 +113,9 @@ export async function eliminarProfesional(access: NegocioAccess, id: string | nu
     if (deleteError) throw deleteError;
   }
 
-  // 6) Borrar el usuario de Auth para que no pueda volver a entrar
-  await borrarUsuarioAuth(usuarioId);
-
+  // La cuenta de Auth NO se borra: puede ser dueña o colaboradora de otros negocios
+  // (borrarla dejaba esos negocios sin dueño y eliminaba en cascada sus accesos).
+  // Quitar la fila ya le retira el acceso a este negocio.
   return { success: true, id: profesionalId };
 }
 
