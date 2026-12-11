@@ -108,3 +108,15 @@ export function isValidPlan(plan: string): plan is PlanNombre {
   return ["starter", "pro", "business"].includes(plan);
 }
 
+
+/** Plan e intervalo de un price_id configurado (el portal cambia el precio, no la metadata); null si no coincide. */
+export function resolvePlanByPriceId(
+  priceId: string | null | undefined,
+): { plan_nombre: PlanNombre; intervalo: IntervaloPlan } | null {
+  if (!priceId) return null;
+  for (const config of Object.values(PLANES_CONFIG)) {
+    if (config.stripe_price_id_mensual === priceId) return { plan_nombre: config.nombre, intervalo: "mensual" };
+    if (config.stripe_price_id_anual === priceId) return { plan_nombre: config.nombre, intervalo: "anual" };
+  }
+  return null;
+}
