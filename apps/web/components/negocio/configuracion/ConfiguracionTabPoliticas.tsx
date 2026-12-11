@@ -18,14 +18,6 @@ export interface ConfiguracionTabPoliticasProps extends ConfiguracionTabHorarios
 }
 
 export function ConfiguracionTabPoliticas({
-  cobroAnticipo,
-  setCobroAnticipo,
-  porcentajeAnticipo,
-  setPorcentajeAnticipo,
-  anticipacionMinima,
-  setAnticipacionMinima,
-  anticipacionMaxima,
-  setAnticipacionMaxima,
   hasContactMethod,
   telefonoRequerido,
   setTelefonoRequerido,
@@ -35,19 +27,11 @@ export function ConfiguracionTabPoliticas({
   setNotasHabilitadas,
   politicaCancelacion,
   setPoliticaCancelacion,
+  ...horarios
 }: ConfiguracionTabPoliticasProps) {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <ConfiguracionTabHorarios
-        cobroAnticipo={cobroAnticipo}
-        setCobroAnticipo={setCobroAnticipo}
-        porcentajeAnticipo={porcentajeAnticipo}
-        setPorcentajeAnticipo={setPorcentajeAnticipo}
-        anticipacionMinima={anticipacionMinima}
-        setAnticipacionMinima={setAnticipacionMinima}
-        anticipacionMaxima={anticipacionMaxima}
-        setAnticipacionMaxima={setAnticipacionMaxima}
-      />
+      <ConfiguracionTabHorarios {...horarios} />
 
       {/* Customer Contact Requirements */}
       <div className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-4">

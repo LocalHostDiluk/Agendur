@@ -4,7 +4,6 @@ import { NegocioAccessError, requireNegocioAccess } from "@/lib/auth/negocio-acc
 import { resolveRequestOrigin } from "@/lib/security/origin";
 import {
   consultarEstadoConnect,
-  crearEnlacePanelConnect,
   iniciarOnboardingConnect,
 } from "@/lib/payments/stripe-connect";
 
@@ -31,28 +30,17 @@ export async function GET() {
 
 /**
  * POST /api/negocio/pagos/connect
- * body.accion = "onboarding" (por defecto): URL de alta/continuación en Stripe.
- * body.accion = "panel": URL de un solo uso al panel de Stripe del negocio.
+ * Devuelve la URL de alta/continuación del registro en Stripe.
  */
 export async function POST(req: NextRequest) {
   try {
     const access = await requireNegocioAccess("billing:write");
-    const body = (await req.json().catch(() => ({}))) as { accion?: unknown };
-    const accion = body.accion ?? "onboarding";
-    if (accion !== "onboarding" && accion !== "panel") {
-      return apiError("Acción no válida.", undefined, { status: 400, code: "INVALID_ACTION" });
-    }
-
-    if (accion === "panel") {
-      return apiSuccess({ url: await crearEnlacePanelConnect(access.negocioId) });
-    }
-
     const origin = resolveRequestOrigin(req);
     const url = await iniciarOnboardingConnect({
       negocioId: access.negocioId,
       email: access.user.email ?? "",
-      returnUrl: `${origin}/pagos?connect=return`,
-      refreshUrl: `${origin}/pagos?connect=refresh`,
+      returnUrl: `${origin}/configuracion?tab=politicas&connect=return`,
+      refreshUrl: `${origin}/configuracion?tab=politicas&connect=refresh`,
     });
     return apiSuccess({ url });
   } catch (error: unknown) {

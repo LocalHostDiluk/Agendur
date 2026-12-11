@@ -104,6 +104,8 @@ Hay 16 tablas de aplicación en `public`, todas con RLS habilitado.
 | `clientes`, `citas` | Identidad de cliente por negocio y reserva normalizada vinculada a negocio, sucursal, servicio, profesional y cliente. |
 | `suscripciones`, `stripe_webhook_events` | Plan, límites y estado por negocio; ledger de eventos del webhook sólo servidor. |
 
+> Anticipos (migración `20261212100000`, aún sin aplicar en remoto): `negocios.anticipo_habilitado`, `minutos_pago_anticipo` (30/60/120), `politica_reembolso` (`sin_reembolso`/`24h`/`48h`/`72h`) y columnas de Stripe Connect (cargos directos, cuenta con `controller`); `citas.pago_en_linea_total`, `saldo_cobrado_local_at`; tabla `solicitudes_business` (RLS, sin grants a `anon`/`authenticated`, solo `service_role`). La configuración se guarda con `service_role`, sin grants de UPDATE por columna.
+
 La vista `profesionales_publicos` tiene `security_invoker=true`; no tiene grants
 para `anon`. El catálogo público lo sirve el backend con una proyección explícita.
 Las claves compuestas de `citas` impiden mezclar sucursal o servicio de otro negocio,

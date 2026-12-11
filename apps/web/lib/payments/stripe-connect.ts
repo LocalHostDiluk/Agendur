@@ -65,7 +65,14 @@ export async function consultarEstadoConnect(negocioId: string): Promise<EstadoC
 async function crearCuentaConnect(stripe: Stripe, negocioId: string, email: string): Promise<string> {
   const account = await stripe.accounts.create(
     {
-      type: "express",
+      // Cargos directos: el negocio paga las comisiones de Stripe y Stripe responde por contracargos;
+      // el negocio usa el panel completo de Stripe (por eso no hay enlace de login).
+      controller: {
+        fees: { payer: "account" },
+        losses: { payments: "stripe" },
+        requirement_collection: "stripe",
+        stripe_dashboard: { type: "full" },
+      },
       country: "MX",
       email: email || undefined,
       capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
@@ -107,14 +114,4 @@ export async function iniciarOnboardingConnect(params: {
     refresh_url: params.refreshUrl,
   });
   return link.url;
-}
-
-/** Enlace de un solo uso al panel Express del negocio (saldos, depósitos, datos bancarios). */
-export async function crearEnlacePanelConnect(negocioId: string): Promise<string> {
-  const accountId = await leerCuentaLocal(negocioId);
-  if (!accountId) throw new Error("El negocio no tiene una cuenta de Stripe conectada.");
-  const stripe = getStripeClient();
-  await recuperarCuentaPropia(stripe, accountId, negocioId);
-  const login = await stripe.accounts.createLoginLink(accountId);
-  return login.url;
 }

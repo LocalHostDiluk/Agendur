@@ -30,6 +30,7 @@ const mockConfiguracion = {
   politicaCancelacion: "Cancelaciones con al menos 24 horas de anticipación.",
   porcentajeAnticipo: 20,
   cobroAnticipoObligatorio: true,
+  anticipoHabilitado: true,
 };
 
 const mockSuscripcionData = {
@@ -313,10 +314,8 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     const { html, client } = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
     client.clear();
 
-    expect(html).toContain("Cobro de Anticipo / Depósito");
-    expect(html).toContain("Exigir anticipo obligatorio en el portal público");
-    expect(html).toContain("20%");
-    expect(html).toContain("Preajustes rápidos:");
+    expect(html).toContain("Exigir anticipo para confirmar la cita");
+    expect(html).toContain("Política de reembolso");
     expect(html).toContain("Datos Requeridos al Cliente");
     expect(html).toContain("Teléfono obligatorio");
     expect(html).toContain("Correo electrónico obligatorio");
@@ -324,12 +323,10 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("Política de Cancelación y Reembolsos");
     expect(html).toContain("Cancelaciones con al menos 24 horas de anticipación.");
     expect(html).toContain("Ventana de Anticipación para Reservas");
-    expect(html).toContain("Próximamente");
     expect(html).toMatch(/<select[^>]*id="anticipacionMinima"/);
     expect(html).not.toMatch(/<select[^>]*id="anticipacionMinima"[^>]*disabled/);
     expect(html).not.toMatch(/<select[^>]*id="anticipacionMaxima"[^>]*disabled/);
     expect(html).toContain("Sin anticipación mínima");
-    expect(html).toContain("opacity-60 cursor-not-allowed");
   });
 
   it("debe renderizar Plantillas de Notificaciones habilitada sin Próximamente/Beta con canales Email, WhatsApp y SMS", () => {
@@ -620,17 +617,13 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain('role="alert"');
   });
 
-  it("INC-04: debe deshabilitar #cobroAnticipo, #porcentajeAnticipo y preajustes con Próximamente", () => {
+  it("INC-04: muestra la tarjeta Anticipos con el interruptor deshabilitado hasta que Stripe tenga cobros", () => {
     const { html, client } = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
     client.clear();
 
-    expect(html).toContain("Cobro de Anticipo / Depósito");
-    expect(html).toContain("Próximamente");
-    expect(html).toContain("Cobro de anticipos en línea mediante pasarela próximamente disponible");
+    expect(html).toContain("Anticipos");
+    expect(html).not.toContain("Próximamente");
     expect(html).toMatch(/<button[^>]*id="cobroAnticipo"[^>]*disabled/);
-    expect(html).toMatch(/<input[^>]*id="porcentajeAnticipo"[^>]*disabled/);
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>20%<\/button>/);
-    expect(html).toContain("opacity-60 cursor-not-allowed");
   });
 
   it("INC-05: debe mostrar Starter, Pro y Business y solo mostrar 'Gestionar en Stripe' cuando customerExternalId está definido", () => {

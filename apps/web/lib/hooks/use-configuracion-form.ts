@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { notify } from "@/lib/utils/toast";
 import { useUpdateConfiguracion } from "./use-negocio-mutations";
+import type { PoliticaReembolso } from "@/lib/types";
 import type { ActiveConfigTab, ConfigTab, ConfigType } from "@/lib/utils/configuracion-constants";
 import { normalizeConfigTab } from "@/lib/utils/configuracion-helpers";
 
@@ -24,7 +25,9 @@ export function useConfiguracionForm(configuracion: ConfigType, initialTab: Conf
   const [zonaHoraria, setZonaHoraria] = useState(configuracion.zonaHoraria || "America/Mexico_City");
   const [monedaPrincipal, setMonedaPrincipal] = useState(configuracion.monedaPrincipal || "MXN");
   const [portalColorAcento, setPortalColorAcento] = useState(configuracion.portalColorAcento || "grape");
-  const [cobroAnticipo, setCobroAnticipo] = useState(Boolean(configuracion.cobroAnticipoObligatorio || configuracion.porcentajeAnticipo > 0));
+  const [cobroAnticipo, setCobroAnticipo] = useState(Boolean(configuracion.anticipoHabilitado));
+  const [minutosPago, setMinutosPago] = useState<number>(configuracion.minutosPagoAnticipo ?? 30);
+  const [politicaReembolso, setPoliticaReembolso] = useState<PoliticaReembolso>(configuracion.politicaReembolso ?? "24h");
   const [porcentajeAnticipo, setPorcentajeAnticipo] = useState(configuracion.porcentajeAnticipo > 0 ? configuracion.porcentajeAnticipo : 20);
   const [anticipacionMinima, setAnticipacionMinima] = useState(String(configuracion.anticipacionMinimaMinutos ?? 0));
   const [anticipacionMaxima, setAnticipacionMaxima] = useState(String(configuracion.anticipacionMaximaDias ?? 90));
@@ -52,7 +55,8 @@ export function useConfiguracionForm(configuracion: ConfigType, initialTab: Conf
     try {
       await updateConfiguracion.mutateAsync({
         nombreNegocio: nombreNegocio.trim(), giroComercial: giroComercial.trim(), logoUrl: logoUrl.trim() || null,
-        pais, zonaHoraria, monedaPrincipal, porcentajeAnticipo: cobroAnticipo ? porcentajeAnticipo : 0,
+        pais, zonaHoraria, monedaPrincipal, porcentajeAnticipo,
+        anticipoHabilitado: cobroAnticipo, minutosPagoAnticipo: minutosPago, politicaReembolso,
         telefonoClienteRequerido: telefonoRequerido, emailClienteRequerido: emailRequerido,
         notasClienteHabilitadas: notasHabilitadas, politicaCancelacion: politicaCancelacion.trim() || null,
         anticipacionMinimaMinutos: Number(anticipacionMinima), anticipacionMaximaDias: Number(anticipacionMaxima),
@@ -68,7 +72,7 @@ export function useConfiguracionForm(configuracion: ConfigType, initialTab: Conf
     activeTab, setActiveTab, nombreNegocio, setNombreNegocio, giroComercial, setGiroComercial, logoUrl, setLogoUrl,
     pais, setPais, zonaHoraria, setZonaHoraria, monedaPrincipal, setMonedaPrincipal,
     portalColorAcento, setPortalColorAcento, cobroAnticipo, setCobroAnticipo,
-    porcentajeAnticipo, setPorcentajeAnticipo, anticipacionMinima, setAnticipacionMinima, anticipacionMaxima, setAnticipacionMaxima,
+    porcentajeAnticipo, setPorcentajeAnticipo, minutosPago, setMinutosPago, politicaReembolso, setPoliticaReembolso, anticipacionMinima, setAnticipacionMinima, anticipacionMaxima, setAnticipacionMaxima,
     telefonoRequerido, setTelefonoRequerido, emailRequerido, setEmailRequerido, notasHabilitadas, setNotasHabilitadas,
     politicaCancelacion, setPoliticaCancelacion,
     hasContactMethod, isFormValid, handleSave, isSaving: updateConfiguracion.isPending,

@@ -88,7 +88,18 @@ describe("Stripe Connect — cuentas de cobro de anticipos", () => {
     try {
       const url = await iniciarOnboardingConnect({ negocioId: "neg-1", email: "a@b.mx", returnUrl: "https://app/r", refreshUrl: "https://app/f" });
       expect(url).toBe("https://connect.stripe.com/x");
-      expect(create.mock.calls[0]?.[0]).toMatchObject({ type: "express", country: "MX", metadata: { negocio_id: "neg-1" } });
+      expect(create.mock.calls[0]?.[0]).toMatchObject({
+        country: "MX",
+        controller: {
+          fees: { payer: "account" },
+          losses: { payments: "stripe" },
+          requirement_collection: "stripe",
+          stripe_dashboard: { type: "full" },
+        },
+        capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+        metadata: { negocio_id: "neg-1" },
+      });
+      expect(create.mock.calls[0]?.[0]).not.toHaveProperty("type");
       expect(create.mock.calls[0]?.[1]).toEqual({ idempotencyKey: "connect-account-neg-1" });
       expect(fila.stripe_account_id).toBe("acct_nueva");
       expect(link.mock.calls[0]?.[0]).toMatchObject({ account: "acct_nueva", type: "account_onboarding" });
