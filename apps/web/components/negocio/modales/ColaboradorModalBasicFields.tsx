@@ -3,7 +3,6 @@
 import React from "react";
 import { Store } from "lucide-react";
 import type { Sucursal } from "@/lib/types";
-import { PendingBadge } from "@/components/ui/PendingBadge";
 import { COLABORADOR_ROLES } from "@/lib/utils/modal-colaborador-constants";
 
 interface ColaboradorModalBasicFieldsProps {
@@ -82,7 +81,6 @@ export function ColaboradorModalBasicFields({
             <label htmlFor={`${idPrefix}-rol`} className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
               {rolLabel}
             </label>
-            <PendingBadge label="Pendiente" tooltip="Gestión avanzada de permisos en desarrollo" />
           </div>
           <select
             id={`${idPrefix}-rol`} value={rol} onChange={(e) => onChangeRol(e.target.value)}
