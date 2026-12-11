@@ -101,7 +101,15 @@ export async function consultarSucursales(access: NegocioAccess) {
   const { data: sucursales, error: sucError } = await query
     .order("es_matriz", { ascending: false }).order("created_at", { ascending: true });
   if (sucError) throw sucError;
-  return { sucursales: sucursales || [] };
+  const ids = (sucursales || []).map((s) => s.id);
+  if (ids.length === 0) return { sucursales: [] };
+
+  const { data: activos, error: profError } = await adminClient.from("profesionales")
+    .select("sucursal_id").eq("activo", true).in("sucursal_id", ids); // ids ya acotados al negocio
+  if (profError) throw profError;
+  const counts = new Map<string, number>();
+  for (const p of activos || []) counts.set(p.sucursal_id, (counts.get(p.sucursal_id) ?? 0) + 1);
+  return { sucursales: sucursales.map((s) => ({ ...s, personalCount: counts.get(s.id) ?? 0 })) };
 }
 
 export const getCachedSucursales = cache(consultarSucursales);
