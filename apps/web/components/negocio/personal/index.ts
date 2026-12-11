@@ -21,3 +21,4 @@ export * from "./PersonalError";
 export * from "./PersonalEmpty";
 export * from "./PersonalModals";
 export * from "./PersonalServiciosList";
+export * from "./PersonalSedeHorario";

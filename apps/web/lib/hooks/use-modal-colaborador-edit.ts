@@ -133,7 +133,7 @@ export function useModalColaboradorEdit({
     nombre, setNombre, apellido, setApellido, sucursalId, setSucursalId,
     email, setEmail, telefono, setTelefono, avatarUrl, setAvatarUrl,
     rol, setRol, selectedServicios, toggleServicio, selectAllServicios,
-    activo, setActivo, diasLaborables, toggleDia, horaInicio, setHoraInicio,
+    activo, setActivo, diasLaborables, setDiasLaborables, toggleDia, horaInicio, setHoraInicio,
     horaFin, setHoraFin, isPending: saveMutation.isPending, handleSubmit,
   };
 }
