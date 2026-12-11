@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRegisterBrand } from "./use-register-brand";
 import { validateRegisterStep1, validateRegisterStep2, validateRegisterStep3 } from "@/lib/utils/register-validation";
 import { submitRegisterApi, handleRegisterSuccess } from "@/lib/utils/register-api";
+import { focusFirstRegisterError } from "@/lib/utils/register-focus";
+import type { SucursalesEstimadas } from "@/lib/types";
 
 export function useRegisterForm() {
   const router = useRouter();
@@ -18,12 +20,12 @@ export function useRegisterForm() {
   const [emailError, setEmailError] = useState(""), [passwordError, setPasswordError] = useState(""), [legalError, setLegalError] = useState("");
 
   const [nombres, setNombres] = useState(""), [apellidos, setApellidos] = useState("");
-  const [codigoPais, setCodigoPais] = useState("+52"), [telefono, setTelefono] = useState(""), [rol, setRol] = useState("Dueño");
+  const [codigoPais, setCodigoPais] = useState("+52"), [telefono, setTelefono] = useState("");
   const [nombresError, setNombresError] = useState(""), [apellidosError, setApellidosError] = useState(""), [phoneError, setPhoneError] = useState("");
 
   const [nombreComercial, setNombreComercial] = useState(""), [giroComercial, setGiroComercial] = useState("Clínica");
   const [otroGiro, setOtroGiro] = useState(""), [ciudad, setCiudad] = useState("");
-  const [sucursales, setSucursales] = useState<"1" | "2–3" | "4+">("1");
+  const [sucursales, setSucursales] = useState<SucursalesEstimadas>("1");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null), [turnstileKey, setTurnstileKey] = useState(0);
   const [nombreComercialError, setNombreComercialError] = useState(""), [otroGiroError, setOtroGiroError] = useState("");
   const [ciudadError, setCiudadError] = useState(""), [turnstileError, setTurnstileError] = useState("");
@@ -42,8 +44,9 @@ export function useRegisterForm() {
   };
 
   const handleStep2Next = () => {
-    const { isValid, errors } = validateRegisterStep2({ nombres, apellidos, telefono });
+    const { isValid, errors } = validateRegisterStep2({ nombres, apellidos, telefono, codigoPais });
     setNombresError(errors.nombres); setApellidosError(errors.apellidos); setPhoneError(errors.phone);
+    focusFirstRegisterError([["register-nombres", errors.nombres], ["register-apellidos", errors.apellidos], ["register-phone", errors.phone]]);
     if (isValid) { setFormError(""); setDirection(1); setStep(3); }
   };
 
@@ -60,13 +63,14 @@ export function useRegisterForm() {
     });
     setNombreComercialError(errors.nombreComercial); setOtroGiroError(errors.otroGiro);
     setCiudadError(errors.ciudad); setTurnstileError(errors.turnstile);
+    focusFirstRegisterError([["register-negocio", errors.nombreComercial], ["register-otro-giro", errors.otroGiro], ["register-ciudad", errors.ciudad]]);
     if (!isValid) return;
 
     setLoading(true); setFormError("");
     try {
       const data = await submitRegisterApi({
         nombreComercial, giroComercial, otroGiro, nombres, apellidos,
-        email, password, codigoPais, telefono, rol, sucursales, ciudad, turnstileToken,
+        email, password, codigoPais, telefono, sucursales, ciudad, turnstileToken,
       });
       handleRegisterSuccess({ data, email, setRegisteredEmail, setLoading, router });
     } catch (err: unknown) {
@@ -83,7 +87,7 @@ export function useRegisterForm() {
     showPassword, setShowPassword, aceptaTerminosYPrivacidad, setAceptaTerminosYPrivacidad,
     emailError, setEmailError, passwordError, setPasswordError, legalError, setLegalError,
     nombres, setNombres, apellidos, setApellidos, codigoPais, setCodigoPais,
-    telefono, setTelefono, rol, setRol, nombresError, setNombresError,
+    telefono, setTelefono, nombresError, setNombresError,
     apellidosError, setApellidosError, phoneError, setPhoneError,
     nombreComercial, setNombreComercial, giroComercial, setGiroComercial,
     otroGiro, setOtroGiro, sucursales, setSucursales, ciudad, setCiudad,

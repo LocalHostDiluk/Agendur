@@ -40,8 +40,21 @@ export function DashboardSetupChecklist({ setup }: DashboardSetupChecklistProps)
     },
   ];
 
+  const doneCount = steps.filter((step) => step.done).length;
+
   return (
-    <ul className="space-y-2 rounded-lg border border-border bg-surface-alt/60 p-3" aria-label="Pasos para activar reservas">
+    <div className="space-y-2 rounded-lg border border-border bg-surface-alt/60 p-3">
+    <div className="flex items-center justify-between gap-3 text-xs">
+      <span id="setup-checklist-title" className="font-medium text-text-primary">Activa tus reservas</span>
+      <span className="font-mono tabular-nums text-text-muted">{doneCount} de {steps.length} listos</span>
+    </div>
+    <progress
+      className="block h-1.5 w-full accent-grape"
+      max={steps.length}
+      value={doneCount}
+      aria-labelledby="setup-checklist-title"
+    />
+    <ul className="space-y-2" aria-labelledby="setup-checklist-title">
       {steps.map((step) => (
         <li key={step.key} className="flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 min-w-0">
@@ -56,6 +69,7 @@ export function DashboardSetupChecklist({ setup }: DashboardSetupChecklistProps)
             )}
             <span className={step.done ? "text-text-secondary line-through decoration-border truncate" : "text-text-primary font-medium truncate"}>
               {step.done ? step.doneLabel : step.pendingLabel}
+              {step.done && <span className="sr-only"> (completado)</span>}
             </span>
           </div>
           {!step.done && (
@@ -70,5 +84,6 @@ export function DashboardSetupChecklist({ setup }: DashboardSetupChecklistProps)
         </li>
       ))}
     </ul>
+    </div>
   );
 }

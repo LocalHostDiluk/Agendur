@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { ONBOARDING_PATTERNS } from "@/lib/utils/onboarding-form";
 import {
   onboardingFieldClass,
   onboardingLabelClass,
@@ -47,6 +48,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         <span>Nombre de la sucursal</span>
         <input
           name="nombre_sucursal"
+          autoComplete="off"
           className={onboardingFieldClass}
           value={nombreSucursal}
           onChange={(e) => setNombreSucursal(e.target.value)}
@@ -56,15 +58,18 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         />
       </label>
       <label className={onboardingLabelClass}>
-        <span>Teléfono de la sucursal (+ código de país)</span>
+        <span>Teléfono de la sucursal (con código de país)</span>
         <input
           name="telefono_sucursal"
           type="tel"
+          autoComplete="tel"
+          pattern={ONBOARDING_PATTERNS.telefonoSucursal}
+          title="Formato internacional con código de país, ej. +52 81 1234 5678"
           inputMode="tel"
           className={`${onboardingFieldClass} font-mono tabular-nums`}
           value={telefonoSucursal}
           onChange={(e) => setTelefonoSucursal(e.target.value)}
-          placeholder="+528112345678"
+          placeholder="+52 81 1234 5678"
           required
         />
       </label>
@@ -72,6 +77,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         <span>Dirección</span>
         <input
           name="direccion"
+          autoComplete="address-line1"
           className={onboardingFieldClass}
           value={direccion}
           onChange={(e) => setDireccion(e.target.value)}
@@ -84,6 +90,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         <span>Ciudad</span>
         <input
           name="ciudad"
+          autoComplete="address-level2"
           className={onboardingFieldClass}
           value={ciudad}
           onChange={(e) => setCiudad(e.target.value)}
@@ -96,6 +103,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         <span>Estado o provincia</span>
         <input
           name="estado_provincia"
+          autoComplete="address-level1"
           className={onboardingFieldClass}
           value={estadoProvincia}
           onChange={(e) => setEstadoProvincia(e.target.value)}
@@ -108,6 +116,9 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         <span>Código postal</span>
         <input
           name="codigo_postal"
+          autoComplete="postal-code"
+          pattern={ONBOARDING_PATTERNS.codigoPostal}
+          title="Entre 3 y 10 letras o números"
           className={`${onboardingFieldClass} font-mono tabular-nums`}
           value={codigoPostal}
           onChange={(e) => setCodigoPostal(e.target.value)}

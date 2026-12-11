@@ -11,7 +11,7 @@ export const ZONAS_HORARIAS = [
   { value: "America/Lima", label: "Lima (GMT-5)" },
   { value: "America/Santiago", label: "Santiago (GMT-4)" },
   { value: "America/Buenos_Aires", label: "Buenos Aires (GMT-3)" },
-  { value: "America/Madrid", label: "Madrid (CET)" },
+  { value: "Europe/Madrid", label: "Madrid (CET)" },
 ];
 
 export interface SucursalModalFieldsState {

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateSlug } from "@/lib/utils/slug";
 import type { DatosRegistroValidados } from "./validar-registro";
+import { MENSAJE_CORREO_NO_DISPONIBLE, traducirErrorRegistroAuth } from "./errores-registro";
 
 export async function registrarCuenta(
   input: DatosRegistroValidados,
@@ -49,23 +50,9 @@ export async function registrarCuenta(
   });
 
   if (authError || !authData.user) {
-    let errorMessage =
-      authError?.message || "No se pudo registrar el usuario.";
-    const errorStr = (authError?.message || "").toLowerCase();
-    if (
-      (authError &&
-        "code" in authError &&
-        authError.code === "email_exists") ||
-      errorStr.includes("already been registered") ||
-      errorStr.includes("already registered")
-    ) {
-      errorMessage =
-        "No fue posible completar el registro con este correo electrónico. Si ya tienes cuenta, intenta iniciar sesión.";
-    }
-    return NextResponse.json(
-      { success: false, ok: false, error: errorMessage },
-      { status: 400 },
-    );
+    const { message, status } = traducirErrorRegistroAuth(authError);
+    if (authError && status !== 400 && status !== 429) Sentry.captureException(authError);
+    return NextResponse.json({ success: false, ok: false, error: message }, { status });
   }
 
   const signedUpUser = authData.user;
@@ -83,8 +70,7 @@ export async function registrarCuenta(
       {
         success: false,
         ok: false,
-        error:
-          "No fue posible completar el registro con este correo electrónico. Si ya tienes cuenta, intenta iniciar sesión.",
+        error: MENSAJE_CORREO_NO_DISPONIBLE,
       },
       { status: 400 },
     );

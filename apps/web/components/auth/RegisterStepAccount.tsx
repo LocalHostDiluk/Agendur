@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RegisterPasswordStrength } from "./RegisterPasswordStrength";
+import { RegisterFieldError, REGISTER_FOCUS_RING, REGISTER_INPUT_BASE } from "./RegisterFieldError";
 
 interface RegisterStepAccountProps {
   direction: number;
@@ -20,18 +21,9 @@ interface RegisterStepAccountProps {
 
 const termsUrl = process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terminos";
 const privacyUrl = process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacidad";
-const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape";
-const INPUT_BASE = `w-full pl-10 h-[40px] bg-surface border rounded-md text-[14px] text-text-primary placeholder-text-muted focus:border-grape focus:ring-[3px] focus:ring-grape-soft ${FOCUS_RING} transition-all`;
-
-function renderError(id: string, message: string, margin = "mt-1") {
-  if (!message) return null;
-  return (
-    <p id={id} className={cn("text-[11px] text-danger flex items-center gap-1", margin)}>
-      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span className="sr-only">Error: </span><span>{message}</span>
-    </p>
-  );
-}
+const FOCUS_RING = REGISTER_FOCUS_RING;
+const INPUT_BASE = REGISTER_INPUT_BASE;
+const renderError = (id: string, message: string, className?: string) => <RegisterFieldError id={id} message={message} className={className} />;
 
 export function RegisterStepAccount(props: RegisterStepAccountProps) {
   const {
@@ -79,8 +71,8 @@ export function RegisterStepAccount(props: RegisterStepAccountProps) {
         <div className="relative">
           <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           <input
-            ref={emailRef} id="register-email" name="email" type="email" inputMode="email"
-            autoComplete="email" autoCorrect="off" autoCapitalize="none" spellCheck={false}
+            ref={emailRef} id="register-email" name="email" type="email" inputMode="email" required enterKeyHint="next"
+            autoComplete="username" autoCorrect="off" autoCapitalize="none" spellCheck={false}
             value={email} onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError(""); }}
             aria-invalid={Boolean(emailError)} aria-describedby={emailError ? "register-email-error" : undefined}
             placeholder="tu@negocio.com" className={cn(INPUT_BASE, "pr-3.5", emailError ? "border-danger" : "border-border")}
@@ -93,7 +85,7 @@ export function RegisterStepAccount(props: RegisterStepAccountProps) {
         <div className="relative">
           <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           <input
-            ref={passwordRef} id="register-password" name="password" autoComplete="new-password"
+            ref={passwordRef} id="register-password" name="password" autoComplete="new-password" required minLength={12} enterKeyHint="next"
             type={showPassword ? "text" : "password"} value={password}
             onChange={(e) => { setPassword(e.target.value); if (passwordError) setPasswordError(""); }}
             aria-invalid={Boolean(passwordError)}

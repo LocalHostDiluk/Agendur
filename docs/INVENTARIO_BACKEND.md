@@ -266,7 +266,7 @@ La **Tarea D (`codex/backend-organizacion-integraciones`)** y el cierre de organ
   - `app/api/negocio/suscripcion/route.ts` (58 líneas): conserva `requireNegocioAccess` (`billing:read` / `billing:write`), rate limit de checkout Stripe y delegación a `suscripcion-negocio`.
   - `app/api/negocio/citas/route.ts` (77 líneas): conserva `requireNegocioAccess` (`appointments:read` / `appointments:write`), verificación de suscripción activa y delegación a `citas-negocio`.
 - **Módulos creados y organizados** (relativos a `apps/web/`):
-  - `lib/backend/auth/validar-registro.ts` (177 líneas), `lib/backend/auth/registrar-cuenta.ts` (225 líneas) y `lib/backend/auth/eliminar-cuenta.ts` (174 líneas).
+  - `lib/backend/auth/validar-registro.ts` (177 líneas), `lib/backend/auth/registrar-cuenta.ts` (211 líneas; traduce errores de Supabase Auth vía `errores-registro.ts`, 33 líneas) y `lib/backend/auth/eliminar-cuenta.ts` (174 líneas).
   - `lib/payments/stripe-client.ts` (195 líneas), `lib/payments/stripe-webhooks.ts` (233 líneas), `lib/payments/suscripcion-negocio.ts` (169 líneas) y `lib/payments/stripe-adapter.ts` (148 líneas).
   - `lib/backend/reservas/citas-negocio.ts` (171 líneas).
   - `lib/backend/notificaciones/whatsapp-service.ts` (21 líneas; reemplaza la ubicación anterior `lib/backend/whatsapp-service.ts` y mantiene la simulación existente).
