@@ -45,3 +45,17 @@ describe("permisos por rol", () => {
     }
   });
 });
+
+import type { User } from "@supabase/supabase-js";
+import { descartarCuentaGoogleHuerfana } from "@/lib/backend/auth/google-oauth";
+
+describe("login con Google", () => {
+  const now = Date.parse("2026-12-11T12:00:00Z");
+  const user = (provider: string, createdAt: string) =>
+    ({ id: "u1", email: "a@b.mx", created_at: createdAt, identities: [{ provider }] }) as unknown as User;
+
+  it("nunca descarta cuentas con correo ni cuentas antiguas", async () => {
+    expect(await descartarCuentaGoogleHuerfana(user("email", "2026-12-11T11:59:00Z"), now)).toBe(false);
+    expect(await descartarCuentaGoogleHuerfana(user("google", "2026-11-01T00:00:00Z"), now)).toBe(false);
+  });
+});

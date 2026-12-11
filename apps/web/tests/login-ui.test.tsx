@@ -131,16 +131,12 @@ function findElement(
 }
 
 describe("Módulo de Login (/login) — Validación inline, recuperación y Google Próximamente", () => {
-  it("renderiza el botón Continuar con Google deshabilitado con PendingBadge Próximamente", () => {
+  it("renderiza el botón Continuar con Google habilitado, sin marca Próximamente", () => {
     const html = renderToStaticMarkup(<LoginPage />);
 
     expect(html).toContain("Continuar con Google");
-    expect(html).toContain("Próximamente");
-    expect(html).toContain("Inicio de sesión con Google próximamente disponible");
-    expect(html).toMatch(
-      /<button[^>]*disabled=""[^>]*aria-disabled="true"[^>]*>[\s\S]*Continuar con Google[\s\S]*Próximamente[\s\S]*<\/button>/,
-    );
-    expect(html).toContain("opacity-60 cursor-not-allowed");
+    expect(html).not.toContain("Inicio de sesión con Google próximamente disponible");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*Continuar con Google/);
   });
 
   it("renderiza ¿Olvidaste tu contraseña? como botón interactivo y no como span", () => {

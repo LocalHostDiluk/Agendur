@@ -3,6 +3,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { resolveRequestOrigin } from "@/lib/security/origin";
 import { resolvePostAuthRedirectPath } from "@/lib/backend/auth/onboarding-status";
+import { descartarCuentaGoogleHuerfana } from "@/lib/backend/auth/google-oauth";
 import { createClient } from "@/lib/supabase/server";
 
 const ALLOWED_OTP_TYPES = new Set<string>([
@@ -66,6 +67,10 @@ export async function GET(request: Request) {
 
       if (!authResult.error) {
         const signedInUser = authResult.data?.user ?? null;
+        if (!tokenHash && signedInUser?.app_metadata?.provider === "google" && await descartarCuentaGoogleHuerfana(signedInUser)) {
+          await supabase.auth.signOut();
+          return NextResponse.redirect(`${origin}/login?error=google-sin-cuenta`);
+        }
         const destination =
           next === "/dashboard" && signedInUser?.id
             ? await resolvePostAuthRedirectPath(signedInUser, next)
