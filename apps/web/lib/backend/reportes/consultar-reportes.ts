@@ -62,7 +62,11 @@ export async function consultarReportesNegocio(
   if (scopedBranch) sucQuery = sucQuery.eq("id", scopedBranch);
   else if (allowedBranches?.length) sucQuery = sucQuery.in("id", allowedBranches);
 
-  let profQuery = admin.from("profesionales").select("id, sucursal_id, nombre, apellido, activo").eq("negocio_id", access.negocioId);
+  let profQuery = admin
+    .from("profesionales")
+    // profesionales no tiene negocio_id: el alcance multiempresa se aplica vía su sucursal.
+    .select("id, sucursal_id, nombre, apellido, activo, sucursales!inner(negocio_id)")
+    .eq("sucursales.negocio_id", access.negocioId);
   if (scopedBranch) profQuery = profQuery.eq("sucursal_id", scopedBranch);
   else if (allowedBranches?.length) profQuery = profQuery.in("sucursal_id", allowedBranches);
   if (scopedProfIds?.length) profQuery = profQuery.in("id", scopedProfIds);

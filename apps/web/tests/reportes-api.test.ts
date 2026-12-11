@@ -221,6 +221,8 @@ describe("Reportes Backend — Cálculo Real, Seguridad por Rol y CSV", () => {
       const profJson = await profRes.json();
       expect(profJson.reporte.alcance.soloPropias).toBe(true);
       expect(eqCalls).toContainEqual(["citas", "negocio_id", "neg-1"]);
+      expect(eqCalls).toContainEqual(["profesionales", "sucursales.negocio_id", "neg-1"]);
+      expect(eqCalls).not.toContainEqual(["profesionales", "negocio_id", "neg-1"]);
       expect(inCalls).toContainEqual(["citas", "profesional_id", ["prof-1"]]);
 
       // 200 exportación CSV

@@ -51,8 +51,8 @@ export async function createSucursal(
   const limitError = () => Object.assign(new Error(
     `Límite de sucursales alcanzado para su plan (${usage.sucursales_limite}). Actualice su suscripción para crear más sucursales.`,
   ), { status: 403 });
-  // El límite cuenta todas las sucursales creadas (activas o no), no solo las activas.
-  if (usage.sucursales_creadas >= usage.sucursales_limite || (data.activa !== false && usage.sucursales_disponibles <= 0)) {
+  // El límite del plan cuenta todas las sucursales creadas, activas o no.
+  if (usage.sucursales_creadas >= usage.sucursales_limite) {
     throw limitError();
   }
 
