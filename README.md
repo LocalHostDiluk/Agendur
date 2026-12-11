@@ -53,14 +53,14 @@ Versiones declaradas en los manifiestos del proyecto (`package.json`, `apps/web/
 | --- | --- | --- |
 | Runtime y paquetes | Bun `1.4.2` | Instalación, workspaces, scripts, typecheck y pruebas. |
 | Monorepo | Turborepo `^2.11.11` | Orquestación de tareas sobre `apps/web`. |
-| Framework full-stack | Next.js `16.3.4` | App Router, layouts, páginas, Route Handlers y convención `proxy.ts`. |
+| Framework full-stack | Next.js `16.4.6` | App Router, layouts, páginas, Route Handlers y convención `proxy.ts`. |
 | Interfaz | React / React DOM `19.2.8` | Componentes, hooks y composición de UI. |
 | Lenguaje | TypeScript `^5` | Tipado estricto y alias `@/*` dentro de la aplicación. |
 | Estilos | Tailwind CSS `^4`, PostCSS | Utilidades CSS, tokens semánticos en `globals.css` y animaciones nativas. |
 | Estado remoto | TanStack React Query `^5.102.8` | Consultas, mutaciones, caché e invalidación. |
 | Backend gestionado | Supabase JS `^2.116.0`, SSR `^0.12.6` | PostgreSQL, Auth, cookies SSR, Storage y utilidades Realtime. |
 | Pagos | Stripe SDK `^22.6.1` | Suscripciones del negocio, Customer Portal y webhooks firmados. |
-| Observabilidad | Sentry para Next.js `^10.73.0` | Captura de errores en cliente, servidor y Edge con scrubbing PII. |
+| Observabilidad | Sentry para Next.js `^10.78.0` | Captura de errores en cliente, servidor y Edge con scrubbing PII. |
 | UI y animaciones | `@base-ui/react`, `motion`, `lucide-react`, `sileo`, `recharts` | Primitivas accesibles, transiciones, iconos, notificaciones y gráficas. |
 | Utilidades visuales | `@blobatar/react`, `blobatar`, `canvas-confetti`, `class-variance-authority`, `cn`, `tw-animate-css` | Avatares, efectos y variantes de estilos. |
 | Herramientas de UI | `shadcn` (`^4.21.0` en `devDependencies`) | CLI de componentes declarada exclusivamente en desarrollo. |
