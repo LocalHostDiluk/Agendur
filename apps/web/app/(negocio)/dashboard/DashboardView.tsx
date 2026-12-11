@@ -13,7 +13,7 @@ import { useCitasNegocio, type CitasFiltros } from "@/lib/hooks/use-negocio-cita
 import { useDashboardActions } from "@/lib/hooks/use-dashboard-actions";
 import { useCitasRealtime } from "@/lib/hooks/use-citas-realtime";
 import { useSelectedBranchId } from "@/lib/hooks/use-shell-branch";
-import type { NegocioConfig, Suscripcion } from "@/lib/types";
+import type { NegocioConfig, RangoCitas, Suscripcion } from "@/lib/types";
 import type { SubscriptionUsageStats } from "@/lib/payments/types";
 import { getDashboardIncomeMetrics, getDashboardOccupancy, getDashboardAbsences } from "@/lib/utils/dashboard-metrics";
 import { getDashboardDailySeries, getDashboardMonthlySeries } from "@/lib/utils/dashboard-series";
@@ -28,7 +28,7 @@ interface DashboardViewProps {
 export function DashboardView({ initialCitasFiltros }: DashboardViewProps) {
   const [copied, setCopied] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
-  const [rangoCitas, setRangoCitas] = useState<"30d" | "mes">("30d");
+  const [rangoCitas, setRangoCitas] = useState<RangoCitas>("30d");
   const selectedBranchId = useSelectedBranchId();
   const queryClient = useQueryClient();
 

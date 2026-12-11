@@ -14,6 +14,9 @@ export interface PerfilUsuario {
   locale: string;
 }
 
+/** Rango del gráfico de citas del dashboard: preset o fechas ISO personalizadas. */
+export type RangoCitas = "30d" | "mes" | { desde: string; hasta: string };
+
 export interface Negocio {
   id: string;
   owner_id: string | null;

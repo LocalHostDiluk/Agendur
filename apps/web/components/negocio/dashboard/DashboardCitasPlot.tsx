@@ -1,12 +1,13 @@
 "use client";
 
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import type { RangoCitas } from "@/lib/types";
 import type { getDashboardDailySeries } from "@/lib/utils/dashboard-series";
 import { DashboardChartTooltip } from "./DashboardChartTooltip";
 
 interface DashboardCitasPlotProps {
   citasPorDia: ReturnType<typeof getDashboardDailySeries>;
-  rangoCitas: "30d" | "mes";
+  rangoCitas: RangoCitas;
 }
 
 export function DashboardCitasPlot({ citasPorDia, rangoCitas }: DashboardCitasPlotProps) {
@@ -22,7 +23,7 @@ export function DashboardCitasPlot({ citasPorDia, rangoCitas }: DashboardCitasPl
                     tick={{ fill: "var(--text-muted)", fontSize: 11 }}
                     tickLine={false}
                     axisLine={{ stroke: "var(--border)" }}
-                    interval={rangoCitas === "30d" ? 4 : 2}
+                    interval={rangoCitas === "30d" ? 4 : rangoCitas === "mes" ? 2 : Math.floor(citasPorDia.length / 8)}
                   />
                   <YAxis
                     tick={{ fill: "var(--text-muted)", fontSize: 11 }}

@@ -33,3 +33,18 @@ describe("ventana de reserva", () => {
     expect(toBookingWindow({ anticipacion_minima_minutos: 60, anticipacion_maxima_dias: 30 })).toEqual({ minMinutos: 60, maxDias: 30 });
   });
 });
+
+import { getDashboardDailySeries } from "@/lib/utils/dashboard-series";
+import { toCsv } from "@/lib/utils/csv";
+
+describe("dashboard: rango personalizado y CSV", () => {
+  it("genera un punto por día del rango personalizado", () => {
+    const serie = getDashboardDailySeries([{ fecha: "2026-12-02" } as never], { desde: "2026-12-01", hasta: "2026-12-05" });
+    expect(serie.map((d) => d.date)).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+    expect(serie[1].citas).toBe(1);
+  });
+
+  it("neutraliza fórmulas al exportar CSV", () => {
+    expect(toCsv([["=1+1", "Corte, Barba"]])).toBe(`'=1+1,"Corte, Barba"`);
+  });
+});

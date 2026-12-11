@@ -235,7 +235,7 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
       expect(html).toContain("bg-success");
     });
 
-    it("renderiza badges PendingBadge en filtros y acciones simuladas", () => {
+    it("habilita el rango personalizado y la exportación CSV de ingresos", () => {
       const html = renderWithClient(React.createElement(DashboardPage), {
         auth: activeOwner,
         branches: activeBranches,
@@ -244,18 +244,10 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
         citas: activeCitas,
       });
 
-      // PendingBadge para filtro personalizado
-      expect(html).toContain("Próximamente");
-      expect(html).toContain('title="Filtro de fecha personalizado en desarrollo"');
-
-      // PendingBadge para exportación de reportes
-      expect(html).toContain("Exportar reporte");
-      expect(html).toContain("Pendiente");
-      expect(html).toContain('title="Exportación de reportes en preparación"');
-
-      // Estilo característico de PendingBadge (borde dashed y fondo ambarino)
-      expect(html).toContain("border border-dashed border-amber-500/30");
-      expect(html).toContain("bg-amber-500/10");
+      expect(html).toContain("Personalizado");
+      expect(html).not.toContain('title="Filtro de fecha personalizado en desarrollo"');
+      expect(html).toContain("Exportar CSV");
+      expect(html).not.toContain('title="Exportación de reportes en preparación"');
     });
 
     it("renderiza la tarjeta con muesca autorizada (§5.6.4)", () => {
