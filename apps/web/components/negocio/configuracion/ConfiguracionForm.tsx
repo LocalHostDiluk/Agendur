@@ -78,7 +78,7 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
 
   const isEditableTab = form.activeTab === "perfil" || form.activeTab === "politicas";
   const suscripcion = suscripcionData?.data.suscripcion ?? authData?.suscripcion;
-  const sucursalesUsadas = suscripcionData?.data.sucursales_usadas ?? 1;
+  const sucursalesUsadas = suscripcionData?.data.sucursales_creadas ?? 1;
   const sucursalesLimite = suscripcionData?.data.sucursales_limite ?? suscripcion?.limite_sucursales ?? 1;
   const usuariosProps: ConfiguracionTabUsuariosProps = {
     ownerNombres: authData?.perfil?.nombres,

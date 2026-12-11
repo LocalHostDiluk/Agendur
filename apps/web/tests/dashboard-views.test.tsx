@@ -75,6 +75,7 @@ const activeSubscription = {
       limite_sucursales: 3,
     },
     sucursales_usadas: 1,
+    sucursales_creadas: 1,
     sucursales_limite: 3,
   },
 };
