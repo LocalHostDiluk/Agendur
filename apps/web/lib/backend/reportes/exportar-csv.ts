@@ -1,17 +1,7 @@
 import type { ReporteNegocioData } from "@/lib/types";
+import { escapeCsvCell } from "@/lib/utils/csv";
 
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
-
-export function escapeCsvCell(value: unknown): string {
-  let str = value === null || value === undefined ? "" : String(value);
-  if (FORMULA_PREFIX.test(str)) {
-    str = `'${str}`;
-  }
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
+export { escapeCsvCell };
 
 function row(cells: unknown[]): string {
   return cells.map(escapeCsvCell).join(",");

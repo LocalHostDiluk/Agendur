@@ -6,6 +6,7 @@ import { Button } from "@/components/ui";
 import { DashboardChartFrame } from "./DashboardChartFrame";
 import { DashboardChartOverlay } from "./DashboardChartOverlay";
 import { ArrowUpRight, Clock, RefreshCw } from "lucide-react";
+import type { RangoCitas } from "@/lib/types";
 import type { getDashboardDailySeries } from "@/lib/utils/dashboard-series";
 import { useDeferredChartMount } from "@/lib/hooks/use-deferred-chart-mount";
 import { DashboardChartRange } from "./DashboardChartRange";
@@ -19,8 +20,8 @@ const DashboardCitasPlot = dynamic(
 );
 
 interface DashboardCitasChartProps {
-  rangoCitas: "30d" | "mes";
-  setRangoCitas: (range: "30d" | "mes") => void;
+  rangoCitas: RangoCitas;
+  setRangoCitas: (range: RangoCitas) => void;
   citasPorDia: ReturnType<typeof getDashboardDailySeries>;
   totalCitasMostradas: number;
   mounted?: boolean;
@@ -39,7 +40,7 @@ export function DashboardCitasChart({ rangoCitas, setRangoCitas, citasPorDia, to
       descriptionId="chart-citas-desc"
       title="Citas por día"
       summary={<>{totalCitasMostradas} citas</>}
-      subtitle={rangoCitas === "30d" ? "Últimos 30 días de actividad" : "Actividad del mes en curso"}
+      subtitle={rangoCitas === "30d" ? "Últimos 30 días de actividad" : rangoCitas === "mes" ? "Actividad del mes en curso" : `Del ${rangoCitas.desde} al ${rangoCitas.hasta}`}
       controls={
             <DashboardChartRange rangoCitas={rangoCitas} setRangoCitas={setRangoCitas} />
       }

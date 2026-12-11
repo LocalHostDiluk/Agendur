@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { cargarPermisosRevocados } from "./permisos-rol";
 
 export type NegocioRole =
   | "owner"
@@ -76,6 +77,8 @@ export interface NegocioAccess {
   profesionalIds?: string[];
   sucursalIds?: string[];
   availableBusinesses?: { id: string; nombre: string; role: NegocioRole }[];
+  /** Permisos que el dueño retiró a este rol (negocios.permisos_revocados). */
+  revokedCapabilities?: string[];
 }
 
 export class NegocioAccessError extends Error {
@@ -89,10 +92,10 @@ export class NegocioAccessError extends Error {
 }
 
 export function hasCapability(
-  access: Pick<NegocioAccess, "role">,
+  access: Pick<NegocioAccess, "role" | "revokedCapabilities">,
   capability: NegocioCapability,
 ): boolean {
-  return ROLE_CAPABILITIES[access.role].includes(capability);
+  return ROLE_CAPABILITIES[access.role].includes(capability) && !access.revokedCapabilities?.includes(capability);
 }
 
 function mapCollaboratorRole(value: unknown): NegocioRole | null {
@@ -219,8 +222,12 @@ export async function resolveNegocioAccess(): Promise<NegocioAccess> {
   try { selected = (await cookies()).get("agendur_business")?.value; } catch { /* Test without request context. */ }
   const access = (selected ? accesses.find(a => a.negocioId === selected) : undefined) ?? accesses[0];
   if (!access) throw new NegocioAccessError(403, "BUSINESS_ACCESS_DENIED", "Esta cuenta no tiene acceso activo al negocio.");
+  const revokedCapabilities = access.role === "owner" ? [] : await cargarPermisosRevocados(access.negocioId, access.role).catch(() => {
+    throw new NegocioAccessError(503, "ACCESS_LOOKUP_FAILED", "No se pudieron consultar los permisos del rol.");
+  });
   return {
     ...access,
+    revokedCapabilities,
     availableBusinesses: accesses.map(({ negocioId, nombre, role }) => ({
       id: negocioId,
       nombre,

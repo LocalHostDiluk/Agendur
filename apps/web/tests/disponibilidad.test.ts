@@ -123,7 +123,7 @@ describe("Motor de Disponibilidad - Utilidades y Lógica Temporal", () => {
             maybeSingle: async () => {
               if (table === "sucursales") {
                 return {
-                  data: { id: UUID_SUC, negocio_id: "neg-1", activa: true },
+                  data: { id: UUID_SUC, negocio_id: "neg-1", activa: true, zona_horaria: "America/Mexico_City" },
                   error: null,
                 };
               }

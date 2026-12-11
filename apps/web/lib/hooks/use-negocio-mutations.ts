@@ -64,6 +64,10 @@ export function useUpdateServicio() {
   );
 }
 
+export function useReordenarServicios() {
+  return useJsonMutation<{ ordenados: number }, { ids: string[] }>("/api/negocio/servicios", "PUT", [["negocio", "servicios"], ["cliente", "catalogo"]]);
+}
+
 export function useCreateProfesional() {
   return useJsonMutation<{ profesional: Profesional & { serviciosIds: string[] } }, CreateProfesionalPayload>(
     "/api/negocio/profesionales", "POST", PROFESIONAL_KEYS,

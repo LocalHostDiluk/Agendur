@@ -1,33 +1,31 @@
-import { PendingBadge } from "@/components/ui/PendingBadge";
-interface PersonalPermisoProps { perm: { nombre: string; concedido: boolean } }
-export function PersonalPermiso({ perm }: PersonalPermisoProps) {
+import { PERMISO_LABELS } from "@/lib/utils/personal-permisos";
+
+interface PersonalPermisoProps {
+  inputId: string;
+  perm: { id: string; concedido: boolean; editable: boolean };
+  puedeEditar: boolean;
+  onToggle: () => void;
+}
+
+export function PersonalPermiso({ inputId, perm, puedeEditar, onToggle }: PersonalPermisoProps) {
+  const habilitado = puedeEditar && perm.editable;
   return (
-                    <div
-                      className="flex items-center justify-between p-2 rounded-lg bg-surface border border-border text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0 pr-2">
-                        <input
-                          type="checkbox"
-                          disabled
-                          checked={perm.concedido}
-                          readOnly
-                          className="rounded text-grape focus:ring-grape shrink-0 opacity-70"
-                        />
-                        <span
-                          className={`truncate ${
-                            perm.concedido
-                              ? "text-text-primary font-medium"
-                              : "text-text-muted line-through"
-                          }`}
-                        >
-                          {perm.nombre}
-                        </span>
-                      </div>
-                      <PendingBadge
-                        label="Pendiente"
-                        tooltip="Gestión avanzada de permisos en desarrollo"
-                        className="shrink-0"
-                      />
-                    </div>
+    <label
+      htmlFor={inputId}
+      className={`flex items-center gap-2 p-2 rounded-lg bg-surface border border-border text-xs ${habilitado ? "cursor-pointer" : ""}`}
+    >
+      <input
+        id={inputId}
+        type="checkbox"
+        disabled={!habilitado}
+        checked={perm.concedido}
+        onChange={onToggle}
+        className="rounded text-grape focus-visible:outline-2 focus-visible:outline-grape shrink-0 disabled:opacity-60"
+      />
+      <span className={`truncate ${perm.concedido ? "text-text-primary font-medium" : "text-text-muted line-through"}`}>
+        {PERMISO_LABELS[perm.id] ?? perm.id}
+      </span>
+      {!perm.editable && <span className="ml-auto shrink-0 text-[10px] text-text-muted">Base</span>}
+    </label>
   );
 }

@@ -6,6 +6,7 @@ import type { Sucursal, Servicio, UnifiedColaborador } from "@/lib/types";
 import type { usePersonalActions } from "@/lib/hooks/use-personal-actions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PersonalRolesModal } from "./PersonalRolesModal";
+import { PersonalRolesEditor } from "./PersonalRolesEditor";
 
 const ModalNuevoColaborador = dynamic(
   () => import("../modales/ModalNuevoColaborador").then((mod) => mod.ModalNuevoColaborador),
@@ -38,7 +39,9 @@ export function PersonalModals({ isPermisosModalOpen, setIsPermisosModalOpen, is
         <PersonalRolesModal
           isOpen={isPermisosModalOpen}
           onClose={() => setIsPermisosModalOpen(false)}
-        />
+        >
+          <PersonalRolesEditor />
+        </PersonalRolesModal>
       ) : null}
 
       {isModalOpen ? (

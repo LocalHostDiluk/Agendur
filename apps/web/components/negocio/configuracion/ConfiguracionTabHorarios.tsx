@@ -105,10 +105,6 @@ export function ConfiguracionTabHorarios({
               <CalendarClock className="w-5 h-5 text-grape" />
               <span>Ventana de Anticipación para Reservas</span>
             </h2>
-            <PendingBadge
-              label="Próximamente"
-              tooltip="Configuración de ventana de anticipación próximamente disponible"
-            />
           </div>
           <p className="text-xs text-text-secondary mt-0.5">
             Controla con cuánta antelación y hasta qué fecha futura pueden agendar tus clientes.
@@ -125,8 +121,7 @@ export function ConfiguracionTabHorarios({
                 id={field.id}
                 value={field.value}
                 onChange={(e) => field.onChange(e.target.value)}
-                disabled
-                className="select-native w-full px-3.5 py-2.5 rounded-[var(--radius-sm)] bg-surface border border-border text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus:ring-2 focus:ring-grape min-h-[44px] opacity-60 cursor-not-allowed"
+                className="select-native w-full px-3.5 py-2.5 rounded-[var(--radius-sm)] bg-surface border border-border text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape focus:ring-2 focus:ring-grape min-h-[44px]"
               >
                 {field.options.map((item) => (<option key={item.value} value={item.value}>{item.label}</option>))}
               </select>

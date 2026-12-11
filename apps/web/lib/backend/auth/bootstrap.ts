@@ -102,7 +102,7 @@ export async function getAuthMePayload(access: NegocioAccess) {
       profesionalId: access.profesionalId,
       profesionalIds: access.profesionalIds,
       sucursalIds: access.sucursalIds,
-      capabilities: ROLE_CAPABILITIES[access.role],
+      capabilities: ROLE_CAPABILITIES[access.role].filter((cap) => hasCapability(access, cap)),
     },
     availableBusinesses,
     suscripcion,

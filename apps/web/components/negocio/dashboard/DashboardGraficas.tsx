@@ -1,10 +1,11 @@
+import type { RangoCitas } from "@/lib/types";
 import type { getDashboardDailySeries, getDashboardMonthlySeries } from "@/lib/utils/dashboard-series";
 import { DashboardCitasChart } from "./DashboardCitasChart";
 import { DashboardIngresosChart } from "./DashboardIngresosChart";
 
 interface DashboardGraficasProps {
-  rangoCitas: "30d" | "mes";
-  setRangoCitas: (range: "30d" | "mes") => void;
+  rangoCitas: RangoCitas;
+  setRangoCitas: (range: RangoCitas) => void;
   citasPorDia: ReturnType<typeof getDashboardDailySeries>;
   totalCitasMostradas: number;
   ingresosPorMes: ReturnType<typeof getDashboardMonthlySeries>;
