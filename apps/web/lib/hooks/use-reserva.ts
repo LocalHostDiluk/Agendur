@@ -19,6 +19,8 @@ export interface CrearReservaInput {
   aceptaPoliticaCancelacion?: boolean;
   turnstileToken?: string;
   idempotencyKey?: string;
+  /** Con anticipo habilitado: pagar el total en línea en lugar del anticipo. */
+  pagarTotal?: boolean;
 }
 
 export function useCrearReserva() {
@@ -26,7 +28,7 @@ export function useCrearReserva() {
 
   return useMutation({
     mutationFn: (reserva: CrearReservaInput) =>
-      apiFetch<{ cita: Cita }>("/api/cliente/reservas", {
+      apiFetch<{ cita: Cita; checkoutUrl?: string | null }>("/api/cliente/reservas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(reserva),

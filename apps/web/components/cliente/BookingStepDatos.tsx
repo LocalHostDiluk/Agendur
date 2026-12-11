@@ -5,7 +5,8 @@ import { useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowLeft, RotateCcw, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BookingConsentFields } from "./BookingConsentFields";
-import type { Negocio } from "@/lib/types";
+import { BookingAnticipoSection } from "./BookingAnticipoSection";
+import type { Negocio, Servicio } from "@/lib/types";
 
 const TurnstileWidget = dynamic(() => import("@/components/security/TurnstileWidget"), { ssr: false });
 
@@ -19,7 +20,7 @@ export interface BookingStepDatosProps {
   notas: string; setNotas: (value: string) => void;
   privacidad: boolean; setPrivacidad: (value: boolean) => void;
   cancelacion: boolean; setCancelacion: (value: boolean) => void;
-  negocio: Negocio; error?: string;
+  negocio: Negocio; error?: string; servicioActivo?: Servicio; pagarTotal?: boolean; setPagarTotal?: (value: boolean) => void;
   fieldErrors?: Partial<Record<BookingFieldKey | "privacidad" | "cancelacion", string>>;
   isReservaPending: boolean; isDatosValid: boolean;
   handlePrevStep: () => void;
@@ -124,6 +125,7 @@ export function BookingStepDatos(props: BookingStepDatosProps) {
             <textarea id="reserva-notas" name="notas" rows={3} maxLength={2000} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="¿Alguna indicación previa para tu cita?" className={cn(INPUT_CLASS, "field-textarea")} />
           </div>
         )}
+        <BookingAnticipoSection negocio={negocio} servicio={props.servicioActivo} pagarTotal={Boolean(props.pagarTotal)} setPagarTotal={props.setPagarTotal ?? (() => undefined)} />
         <BookingConsentFields privacidad={privacidad} setPrivacidad={setPrivacidad} cancelacion={cancelacion} setCancelacion={setCancelacion} politicaCancelacion={negocio.politica_cancelacion} privacidadError={fieldErrors?.privacidad} cancelacionError={fieldErrors?.cancelacion} />
         {activeStepKey === "datos" && onVerifyTurnstile && (
           <TurnstileWidget theme="light" resetKey={turnstileResetKey} onVerify={onVerifyTurnstile} onExpire={onExpireTurnstile} onError={onExpireTurnstile} />

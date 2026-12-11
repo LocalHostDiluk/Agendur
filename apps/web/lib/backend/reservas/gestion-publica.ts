@@ -65,7 +65,7 @@ export async function adjuntarTokenGestionCita(
 }
 
 const COMPROBANTE_SELECT =
-  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, estado, duracion_minutos_snapshot, precio_servicio_snapshot, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido)";
+  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, estado, estado_pago, anticipo_expira_at, monto_anticipo_pagado, duracion_minutos_snapshot, precio_servicio_snapshot, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido)";
 
 export async function consultarReservaPorToken(
   token: string,
@@ -164,6 +164,9 @@ export async function consultarReservaPorToken(
     hora_fin: citaRow.hora_fin_servicio,
     hora_fin_servicio: citaRow.hora_fin_servicio,
     estado: citaRow.estado,
+    estado_pago: citaRow.estado_pago,
+    anticipo_expira_at: citaRow.anticipo_expira_at,
+    monto_anticipo_pagado: Number(citaRow.monto_anticipo_pagado ?? 0),
     duracion_minutos_snapshot: citaRow.duracion_minutos_snapshot,
     precio_servicio_snapshot: Number(citaRow.precio_servicio_snapshot ?? servicioSnapshot.precio),
     precio_total: Number(citaRow.precio_servicio_snapshot ?? servicioSnapshot.precio),

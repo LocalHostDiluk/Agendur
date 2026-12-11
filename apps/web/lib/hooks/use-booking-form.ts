@@ -27,7 +27,7 @@ export function useBookingForm({
   const [notas, setNotas] = useState(""); const [privacidad, setPrivacidad] = useState(false);
   const [cancelacion, setCancelacion] = useState(false); const [error, setError] = useState("");
   const [cita, setCita] = useState<Cita | null>(null); const [gestionToken, setGestionToken] = useState<string | null>(null);
-  const [showCancelInfo, setShowCancelInfo] = useState(false);
+  const [showCancelInfo, setShowCancelInfo] = useState(false); const [pagarTotal, setPagarTotal] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState(""); const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const attemptRef = useRef<{ sig: string; key: string }>({ sig: "", key: "" });
 
@@ -65,10 +65,13 @@ export function useBookingForm({
       clienteNombre: nombre.trim(), clienteApellido: apellido.trim(), clientePhone: cleanPhone, clienteEmail: cleanEmail,
       notasCliente: negocio.notas_cliente_habilitadas ? notas.trim() : undefined,
       aceptaPrivacidad: privacidad, aceptaPoliticaCancelacion: cancelacion,
+      ...(negocio.anticipo_habilitado ? { pagarTotal } : {}),
       ...(turnstileToken ? { turnstileToken } : {}), idempotencyKey: attemptRef.current.key,
     };
     try {
       const result = await reserva.mutateAsync({ ...payload, profesionalId: candidatos[0], profesionalesAlternos: candidatos.slice(1) });
+      // Con anticipo la cita queda apartada hasta pagar: se sale a Stripe Checkout sin mostrar el comprobante.
+      if (result.checkoutUrl && typeof window !== "undefined") { window.location.assign(result.checkoutUrl); return; }
       const token = result.cita.gestion_token ?? null;
       setCita(result.cita); setGestionToken(token); triggerBookingConfetti();
       if (token && negocio.slug && typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
@@ -86,7 +89,7 @@ export function useBookingForm({
 
   return {
     nombre, setNombre, apellido, setApellido, telefono, setTelefono, email, setEmail, notas, setNotas,
-    privacidad, setPrivacidad, cancelacion, setCancelacion, error, setError, cita, setCita, gestionToken,
+    privacidad, setPrivacidad, cancelacion, setCancelacion, pagarTotal, setPagarTotal, error, setError, cita, setCita, gestionToken,
     showCancelInfo, setShowCancelInfo, turnstileToken, setTurnstileToken, turnstileResetKey,
     isDatosValid, handleBooking, reserva, isPending: reserva.isPending,
   };

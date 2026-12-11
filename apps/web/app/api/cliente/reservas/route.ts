@@ -14,11 +14,7 @@ const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9:_-]{8,128}$/;
 export async function POST(request: NextRequest) {
   try {
     if (shouldEnforceRateLimit()) {
-      const limit = await checkRateLimit(request, {
-        limit: 20,
-        windowMs: 10 * 60 * 1000,
-        keyPrefix: "cliente:reservas",
-      });
+      const limit = await checkRateLimit(request, { limit: 20, windowMs: 10 * 60 * 1000, keyPrefix: "cliente:reservas" });
       if (!limit.success) {
         const retrySeconds = Math.max(1, Math.ceil((limit.resetTime - Date.now()) / 1000));
         return NextResponse.json(
@@ -36,9 +32,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body: unknown = await request.json().catch(() => null);
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return apiError("Datos de reserva inválidos.", undefined, { status: 400 });
-    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return apiError("Datos de reserva inválidos.", undefined, { status: 400 });
 
     const {
       sucursalId,
@@ -56,6 +50,7 @@ export async function POST(request: NextRequest) {
       turnstileToken,
       idempotencyKey,
       profesionalesAlternos,
+      pagarTotal,
     } = body as Record<string, unknown>;
     // "Cualquier profesional": se prueban aquí los alternos porque el token de Turnstile es de un solo uso.
     const alternos = (Array.isArray(profesionalesAlternos) ? profesionalesAlternos : []).filter(isValidResourceId).slice(0, 10) as string[];
@@ -135,8 +130,9 @@ export async function POST(request: NextRequest) {
     const candidatos = [(profesionalId as string).trim(), ...alternos.map((id) => id.trim())];
     for (const [i, candidato] of candidatos.entries()) {
       try {
-        const nuevaCita = await crearReservaCita({ ...reserva, profesionalId: candidato }, { aplicarVentanaReserva: true });
-        return apiSuccess({ cita: nuevaCita }, 201);
+        const opciones = { aplicarVentanaReserva: true, cobrarAnticipo: { pagarTotal: pagarTotal === true } };
+        const nuevaCita = await crearReservaCita({ ...reserva, profesionalId: candidato }, opciones);
+        return apiSuccess({ cita: nuevaCita, ...(nuevaCita.checkout_url ? { checkoutUrl: nuevaCita.checkout_url } : {}) }, 201);
       } catch (error) {
         if ((error as { code?: string }).code !== "SLOT_UNAVAILABLE" || i === candidatos.length - 1) throw error;
       }

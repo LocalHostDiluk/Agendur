@@ -17,6 +17,7 @@ export interface PerfilUsuario {
 /** Rango del gráfico de citas del dashboard: preset o fechas ISO personalizadas. */
 export type RangoCitas = "30d" | "mes" | { desde: string; hasta: string };
 
+export type EstadoPagoCita = "no_requerido" | "pendiente" | "pagado" | "reembolsado" | "expirado";
 export type PoliticaReembolso = "sin_reembolso" | "24h" | "48h" | "72h";
 
 export interface Negocio {
@@ -201,6 +202,10 @@ export interface Cita {
   monto_anticipo_pagado?: number;
   montoAnticipo?: number;
   metodo_pago_anticipo?: string | null;
+  estado_pago?: EstadoPagoCita;
+  anticipo_expira_at?: string | null;
+  /** Solo en la respuesta de crear reserva: Checkout de Stripe donde el cliente paga el anticipo. */
+  checkout_url?: string;
   pago_en_linea_total?: boolean;
   saldo_cobrado_local_at?: string | null;
   notas_cliente?: string | null;
