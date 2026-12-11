@@ -47,8 +47,8 @@ export function useUpdateConfiguracion() {
 }
 
 export function useCreateSucursal() {
-  return useJsonMutation<{ sucursal: Sucursal }, Partial<Sucursal> & { nombre: string; direccion: string; ciudad: string; telefono: string }>(
-    "/api/negocio/sucursales", "POST", [["negocio", "sucursales"]],
+  return useJsonMutation<{ sucursal: Sucursal }, Partial<Sucursal> & { nombre: string; direccion: string; ciudad: string; telefono: string; primeraSucursal?: boolean }>(
+    "/api/negocio/sucursales", "POST", [["negocio", "sucursales"], ["auth", "me"], ["negocio", "suscripcion"]],
   );
 }
 

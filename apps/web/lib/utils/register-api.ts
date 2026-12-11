@@ -22,6 +22,7 @@ export interface RegisterResult {
   ok?: boolean;
   error?: string;
   needsEmailConfirmation?: boolean;
+  onboardingStatus?: "required" | "complete";
 }
 
 export async function submitRegisterApi(params: RegisterApiParams): Promise<RegisterResult> {
@@ -79,6 +80,7 @@ export function handleRegisterSuccess({
     return;
   }
   notify.success("¡Bienvenido a Agendur!", "Tu cuenta ha sido creada exitosamente.");
-  router.push("/dashboard");
+  const destination = data.onboardingStatus === "required" ? "/onboarding" : "/dashboard";
+  router.push(destination);
   router.refresh();
 }

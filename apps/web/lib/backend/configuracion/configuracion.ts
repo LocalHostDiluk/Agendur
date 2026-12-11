@@ -96,13 +96,14 @@ export async function actualizarConfiguracion(
     updatePayload.pais = input.pais;
   }
   if (input.zonaHoraria !== undefined) {
-    if (typeof input.zonaHoraria !== "string" || input.zonaHoraria.length > 60) {
+    const tz = typeof input.zonaHoraria === "string" ? input.zonaHoraria.trim() : "";
+    if (!tz || tz.length > 60) {
       return apiError("Zona horaria inválida.", undefined, { status: 400 });
     }
-    try { new Intl.DateTimeFormat("en", { timeZone: input.zonaHoraria }); } catch {
+    try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch {
       return apiError("Zona horaria inválida.", undefined, { status: 400 });
     }
-    updatePayload.zona_horaria = input.zonaHoraria;
+    updatePayload.zona_horaria = tz;
   }
   if (input.portalColorAcento !== undefined) {
     if (!isValidPortalAccent(input.portalColorAcento)) {

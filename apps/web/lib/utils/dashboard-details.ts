@@ -1,4 +1,4 @@
-import type { AuthMeResponse, Cita, Sucursal, Suscripcion } from "@/lib/types";
+import type { AuthMeResponse, Cita, Profesional, Servicio, Sucursal, Suscripcion } from "@/lib/types";
 
 interface DashboardBannerDetailsOptions {
   auth: AuthMeResponse | undefined;
@@ -10,27 +10,50 @@ interface DashboardBannerDetailsOptions {
   estaVencida?: boolean;
 }
 
+export interface DashboardPortalSetup {
+  isCatalogLoaded: boolean;
+  hasBranch: boolean;
+  activeServicesCount: number;
+  activeProfessionalsCount: number;
+  hasAssignedProfessional: boolean;
+  isPending: boolean;
+  completedSteps: number;
+}
+
 function isSuscripcionExpiredFallback(suscripcion: Suscripcion | null | undefined): boolean {
   if (!suscripcion) return false;
-  if (
-    suscripcion.estado === "canceled" ||
-    suscripcion.estado === "past_due" ||
-    suscripcion.estado === "paused"
-  ) {
+  if (suscripcion.estado === "canceled" || suscripcion.estado === "past_due" || suscripcion.estado === "paused") {
     return true;
   }
   const now = Date.now();
-  if (
-    suscripcion.estado === "trialing" &&
-    suscripcion.trial_ends_at &&
-    new Date(suscripcion.trial_ends_at).getTime() < now
-  ) {
+  if (suscripcion.estado === "trialing" && suscripcion.trial_ends_at && new Date(suscripcion.trial_ends_at).getTime() < now) {
     return true;
   }
-  if (suscripcion.current_period_end && new Date(suscripcion.current_period_end).getTime() < now) {
-    return true;
-  }
-  return false;
+  return Boolean(suscripcion.current_period_end && new Date(suscripcion.current_period_end).getTime() < now);
+}
+
+export function getDashboardPortalSetup({
+  sucursalesCount,
+  servicios,
+  profesionales,
+}: {
+  sucursalesCount: number;
+  servicios: Servicio[] | undefined;
+  profesionales: Array<Profesional & { serviciosIds?: string[] }> | undefined;
+}): DashboardPortalSetup {
+  const isCatalogLoaded = servicios !== undefined && profesionales !== undefined;
+  const hasBranch = sucursalesCount > 0;
+  const activeServicesCount = (servicios ?? []).filter((s) => s.activo !== false).length;
+  const activeProfessionals = (profesionales ?? []).filter((p) => p.activo !== false);
+  const activeProfessionalsCount = activeProfessionals.length;
+  const hasAssignedProfessional = activeProfessionals.some((p) => (p.serviciosIds?.length ?? 0) > 0);
+  const isPending = isCatalogLoaded && hasBranch && (activeServicesCount === 0 || !hasAssignedProfessional);
+  const completedSteps = (hasBranch ? 1 : 0) + (activeServicesCount > 0 ? 1 : 0) + (hasAssignedProfessional ? 1 : 0);
+
+  return {
+    isCatalogLoaded, hasBranch, activeServicesCount,
+    activeProfessionalsCount, hasAssignedProfessional, isPending, completedSteps,
+  };
 }
 
 export function getDashboardBannerDetails({

@@ -1,4 +1,5 @@
 import type { Suscripcion } from "@/lib/types";
+import type { DashboardPortalSetup } from "@/lib/utils/dashboard-details";
 import { DashboardOnboardingBanner } from "./DashboardOnboardingBanner";
 import { DashboardRecoveryBanner } from "./DashboardRecoveryBanner";
 import { DashboardSubscriptionCard } from "./DashboardSubscriptionCard";
@@ -21,6 +22,7 @@ interface DashboardBannersProps {
   sucursalesLimite: number;
   handleRetryAll: () => Promise<void>;
   isRetrying: boolean;
+  portalSetup?: DashboardPortalSetup;
 }
 
 export function DashboardBanners({
@@ -40,6 +42,7 @@ export function DashboardBanners({
   sucursalesLimite,
   handleRetryAll,
   isRetrying,
+  portalSetup,
 }: DashboardBannersProps) {
   return (
     <>
@@ -62,6 +65,7 @@ export function DashboardBanners({
             negocioSlug={negocioSlug}
             copyBookingUrl={copyBookingUrl}
             copied={copied}
+            portalSetup={portalSetup}
           />
           <DashboardSubscriptionCard
             suscripcion={suscripcion}

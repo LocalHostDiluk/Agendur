@@ -19,9 +19,13 @@ export async function PUT(request: Request) {
     const input = body as Record<string, unknown>;
     const nombres = typeof input.nombres === "string" ? input.nombres.trim() : "";
     const apellidos = typeof input.apellidos === "string" ? input.apellidos.trim() : "";
-    const telefono = input.telefono === undefined || input.telefono === null || input.telefono === ""
-      ? null
-      : typeof input.telefono === "string" ? input.telefono.trim() : "";
+    const rawTelefono =
+      input.telefono === undefined || input.telefono === null || input.telefono === ""
+        ? null
+        : typeof input.telefono === "string"
+          ? input.telefono.trim()
+          : "";
+    const telefono = rawTelefono === null ? null : rawTelefono.replace(/[\s\-().]/g, "");
     if (!nombres || nombres.length > 120 || !apellidos || apellidos.length > 120 ||
       (telefono !== null && !/^\+[1-9][0-9]{1,14}$/.test(telefono))) {
       return apiError("Revisa nombres, apellidos y teléfono internacional (+...).", undefined, { status: 400 });

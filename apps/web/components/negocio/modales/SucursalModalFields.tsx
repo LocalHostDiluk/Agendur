@@ -18,6 +18,7 @@ interface SucursalModalFieldsProps {
   onChangeTelefono: (val: string) => void;
   zonaHoraria: string;
   onChangeZonaHoraria: (val: string) => void;
+  isFirstBranch?: boolean;
   isSubmitting: boolean;
 }
 
@@ -25,7 +26,7 @@ export function SucursalModalFields({
   nombre, onChangeNombre, direccion, onChangeDireccion,
   ciudad, onChangeCiudad, estadoProvincia, onChangeEstadoProvincia,
   codigoPostal, onChangeCodigoPostal, telefono, onChangeTelefono,
-  zonaHoraria, onChangeZonaHoraria, isSubmitting,
+  zonaHoraria, onChangeZonaHoraria, isFirstBranch = false, isSubmitting,
 }: SucursalModalFieldsProps) {
   return (
     <>
@@ -66,10 +67,10 @@ export function SucursalModalFields({
         </div>
         <div>
           <label htmlFor="sucursal-estado" className="block text-xs font-medium text-text-secondary mb-1.5">
-            Estado o Provincia <span className="text-text-muted text-[11px]">(opcional)</span>
+            Estado o Provincia {isFirstBranch ? <span className="text-danger">*</span> : <span className="text-text-muted text-[11px]">(opcional)</span>}
           </label>
           <input
-            id="sucursal-estado" type="text" placeholder="ej. CDMX" value={estadoProvincia}
+            id="sucursal-estado" type="text" required={isFirstBranch} placeholder="ej. CDMX" value={estadoProvincia}
             onChange={(e) => onChangeEstadoProvincia(e.target.value)} disabled={isSubmitting}
             className="w-full px-3.5 py-2 rounded-md bg-surface border border-border text-sm text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-grape focus:ring-2 focus:ring-grape-soft disabled:opacity-50"
           />
@@ -79,10 +80,10 @@ export function SucursalModalFields({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label htmlFor="sucursal-cp" className="block text-xs font-medium text-text-secondary mb-1.5">
-            Código Postal <span className="text-text-muted text-[11px]">(opcional)</span>
+            Código Postal {isFirstBranch ? <span className="text-danger">*</span> : <span className="text-text-muted text-[11px]">(opcional)</span>}
           </label>
           <input
-            id="sucursal-cp" type="text" maxLength={10} placeholder="ej. 06700" value={codigoPostal}
+            id="sucursal-cp" type="text" required={isFirstBranch} maxLength={10} placeholder="ej. 06700" value={codigoPostal}
             onChange={(e) => onChangeCodigoPostal(e.target.value)} disabled={isSubmitting}
             className="w-full px-3.5 py-2 rounded-md bg-surface border border-border text-sm text-text-primary placeholder:text-text-muted font-mono focus:outline-hidden focus:border-grape focus:ring-2 focus:ring-grape-soft disabled:opacity-50"
           />

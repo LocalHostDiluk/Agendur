@@ -50,6 +50,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
           className={onboardingFieldClass}
           value={nombreSucursal}
           onChange={(e) => setNombreSucursal(e.target.value)}
+          placeholder="Ej. Sucursal Centro"
           maxLength={120}
           required
         />
@@ -59,6 +60,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
         <input
           name="telefono_sucursal"
           type="tel"
+          inputMode="tel"
           className={`${onboardingFieldClass} font-mono tabular-nums`}
           value={telefonoSucursal}
           onChange={(e) => setTelefonoSucursal(e.target.value)}
@@ -73,6 +75,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
           className={onboardingFieldClass}
           value={direccion}
           onChange={(e) => setDireccion(e.target.value)}
+          placeholder="Ej. Av. Reforma 100"
           maxLength={250}
           required
         />
@@ -84,6 +87,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
           className={onboardingFieldClass}
           value={ciudad}
           onChange={(e) => setCiudad(e.target.value)}
+          placeholder="Ej. Monterrey"
           maxLength={120}
           required
         />
@@ -95,6 +99,7 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
           className={onboardingFieldClass}
           value={estadoProvincia}
           onChange={(e) => setEstadoProvincia(e.target.value)}
+          placeholder="Ej. Nuevo León"
           maxLength={120}
           required
         />
@@ -106,10 +111,14 @@ export const OnboardingFirstBranchFields = memo(function OnboardingFirstBranchFi
           className={`${onboardingFieldClass} font-mono tabular-nums`}
           value={codigoPostal}
           onChange={(e) => setCodigoPostal(e.target.value)}
+          placeholder="Ej. 64000"
           maxLength={10}
           required
         />
       </label>
+      <p className="text-xs text-text-muted sm:col-span-2">
+        Esta sede iniciará con horario base de Lunes a Sábado (09:00–18:00), editable después en Sucursales.
+      </p>
     </section>
   );
 });

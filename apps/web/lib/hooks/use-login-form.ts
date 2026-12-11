@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiClientError, apiFetch } from "@/lib/query/api-client";
+import { resolveLoginDestination, type LoginResponsePayload } from "@/lib/utils/auth-redirect";
 import { notify } from "@/lib/utils/toast";
 import { useLoginRecovery } from "./use-login-recovery";
 
@@ -62,7 +63,7 @@ export function useLoginForm() {
     setUnconfirmedEmail("");
     setLoading(true);
     try {
-      const data = await apiFetch<{ success?: boolean; ok?: boolean; error?: string }>("/api/auth/login", {
+      const data = await apiFetch<LoginResponsePayload>("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmedEmail, password }),
@@ -71,7 +72,7 @@ export function useLoginForm() {
         throw new Error(data.error || "Credenciales inválidas. Verifica tu correo y contraseña.");
       }
       notify.success("¡Bienvenido de nuevo!", "Sesión iniciada correctamente");
-      router.push("/dashboard");
+      router.push(resolveLoginDestination(typeof window !== "undefined" ? window.location.search : "", data.onboardingStatus));
       router.refresh();
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {

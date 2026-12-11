@@ -1691,6 +1691,44 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
         }
       });
     });
+
+    it("redirige a /onboarding cuando login responde onboardingStatus='required' y respeta ?redirectTo si está completo", async () => {
+      await withMinimalDom(async ({ container, fakeLocation }) => {
+        const spies = silenceNotifySpies();
+        let onboardingStatus: "required" | "complete" = "required";
+        globalThis.fetch = mock(() =>
+          Promise.resolve(
+            new Response(JSON.stringify({ success: true, ok: true, onboardingStatus }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }),
+          ),
+        ) as unknown as typeof fetch;
+
+        fakeLocation.search = "?redirectTo=%2Fagendas";
+        const mounted = await mountHook(container, useLoginForm, undefined, { withRouter: true });
+        try {
+          await act(async () => {
+            mounted.getCurrent().setEmail("owner@agendur.app");
+            mounted.getCurrent().setPassword("secret123");
+          });
+          await act(async () => {
+            await mounted.getCurrent().handleSubmit({ preventDefault() {} } as React.FormEvent);
+          });
+          expect(mounted.router.push).toHaveBeenCalledWith("/onboarding");
+
+          onboardingStatus = "complete";
+          mounted.router.push.mockClear();
+          await act(async () => {
+            await mounted.getCurrent().handleSubmit({ preventDefault() {} } as React.FormEvent);
+          });
+          expect(mounted.router.push).toHaveBeenCalledWith("/agendas");
+        } finally {
+          spies.restoreAll();
+          await mounted.unmount();
+        }
+      });
+    });
   });
 
   // ==========================================================================
@@ -1892,6 +1930,65 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
           expect(requestLog).toHaveLength(0);
         } finally {
           invalidateSpy.mockRestore();
+          spies.restoreAll();
+          await mounted.unmount();
+        }
+      });
+    });
+
+    it("pre-llena zonaHoraria, ciudad y telefonoSucursal desde auth/config, normaliza espacios y refresca la ruta", async () => {
+      await withMinimalDom(async ({ container }) => {
+        const spies = silenceNotifySpies();
+        const requestLog: Array<{ url: string; body: Record<string, unknown> }> = [];
+
+        globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+          const urlStr = String(url);
+          if (init?.method && init.method !== "GET") {
+            requestLog.push({ url: urlStr, body: JSON.parse(String(init.body || "{}")) as Record<string, unknown> });
+            return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: init.method === "POST" ? 201 : 200, headers: { "Content-Type": "application/json" } }));
+          }
+          if (urlStr === "/api/auth/me") {
+            return Promise.resolve(new Response(JSON.stringify({
+              perfil: { nombres: "Ana", apellidos: "López", telefono: "+52 81 1234 5678", locale: "es-MX" },
+              negocio: { ...BASE_NEGOCIO, ciudad: "Monterrey", zona_horaria: "America/Monterrey" },
+            }), { status: 200, headers: { "Content-Type": "application/json" } }));
+          }
+          if (urlStr === "/api/negocio/configuracion") {
+            return Promise.resolve(new Response(JSON.stringify({ configuracion: { ...BASE_CONFIG, zonaHoraria: "America/Monterrey" } }), { status: 200, headers: { "Content-Type": "application/json" } }));
+          }
+          return Promise.resolve(new Response(JSON.stringify({ sucursales: [] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+        }) as unknown as typeof fetch;
+
+        const client = createTestQueryClient();
+        client.setQueryData(["auth", "me"], {
+          perfil: { nombres: "Ana", apellidos: "López", telefono: "+52 81 1234 5678", locale: "es-MX" },
+          negocio: { ...BASE_NEGOCIO, ciudad: "Monterrey", zona_horaria: "America/Monterrey" },
+        });
+        client.setQueryData(["negocio", "configuracion"], {
+          configuracion: { ...BASE_CONFIG, zonaHoraria: "America/Monterrey" },
+        });
+        client.setQueryData(["negocio", "sucursales"], { sucursales: [] });
+
+        const mounted = await mountHook(container, useOnboardingForm, undefined, { client, withRouter: true });
+        try {
+          expect(mounted.getCurrent().values.zonaHoraria).toBe("America/Monterrey");
+          expect(mounted.getCurrent().values.ciudad).toBe("Monterrey");
+          expect(mounted.getCurrent().values.telefonoSucursal).toBe("+52 81 1234 5678");
+
+          await act(async () => {
+            mounted.getCurrent().setters.setNombreSucursal("Matriz");
+            mounted.getCurrent().setters.setDireccion("Av. Constitución 10");
+            mounted.getCurrent().setters.setEstadoProvincia("Nuevo León");
+            mounted.getCurrent().setters.setCodigoPostal("64000");
+          });
+          await act(async () => {
+            await mounted.getCurrent().save({ preventDefault() {} } as React.FormEvent<HTMLFormElement>);
+          });
+
+          expect(requestLog.find((r) => r.url === "/api/auth/profile")?.body.telefono).toBe("+528112345678");
+          expect(requestLog.find((r) => r.url === "/api/negocio/sucursales")?.body.telefono).toBe("+528112345678");
+          expect(mounted.router.refresh).toHaveBeenCalledTimes(1);
+        } finally {
           spies.restoreAll();
           await mounted.unmount();
         }

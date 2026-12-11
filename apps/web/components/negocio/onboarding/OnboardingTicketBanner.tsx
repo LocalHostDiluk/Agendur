@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 
 export function OnboardingTicketBanner() {
   return (
@@ -18,14 +18,15 @@ export function OnboardingTicketBanner() {
             Confirma tus datos y registra una ubicación real antes de compartir el portal de reservas.
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-success-soft text-success text-xs font-medium">
+              <Check className="w-3.5 h-3.5" />
+              1. Cuenta creada
+            </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-grape-soft text-grape border border-grape/30 text-xs font-semibold">
-              1. Registrar primera sucursal
+              2. Registrar primera sucursal
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-alt text-text-muted text-xs font-medium">
-              2. Configurar servicios
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-alt text-text-muted text-xs font-medium">
-              3. Recibir reservas
+              3. Servicios y equipo
             </span>
           </div>
         </div>

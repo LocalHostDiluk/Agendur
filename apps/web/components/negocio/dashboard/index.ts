@@ -13,6 +13,7 @@ export * from "./DashboardCitas";
 export * from "./DashboardRecoveryActions";
 export * from "./DashboardRecoveryBanner";
 export * from "./DashboardOnboardingBanner";
+export * from "./DashboardSetupChecklist";
 export * from "./DashboardWelcomeCard";
 export * from "./DashboardSubscriptionCard";
 export * from "./DashboardBanners";

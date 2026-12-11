@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
 import type { Servicio, Sucursal } from "@/lib/types";
+import type { SucursalModalDefaults } from "@/lib/utils/modal-sucursal-constants";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 const ModalNuevaSucursal = dynamic(
@@ -19,6 +20,8 @@ interface SucursalesModalsProps {
   modalSucursalOpen: boolean;
   onCloseModalSucursal: () => void;
   sucursalToEdit?: Sucursal | null;
+  isFirstBranch?: boolean;
+  sucursalDefaults?: SucursalModalDefaults;
   modalServicioOpen: boolean;
   onCloseModalServicio: () => void;
   servicioToEdit?: Servicio | null;
@@ -29,6 +32,8 @@ export function SucursalesModals({
   modalSucursalOpen,
   onCloseModalSucursal,
   sucursalToEdit,
+  isFirstBranch = false,
+  sucursalDefaults,
   modalServicioOpen,
   onCloseModalServicio,
   servicioToEdit,
@@ -42,6 +47,8 @@ export function SucursalesModals({
           isOpen={modalSucursalOpen}
           onClose={onCloseModalSucursal}
           sucursalToEdit={sucursalToEdit}
+          isFirstBranch={isFirstBranch}
+          defaults={sucursalDefaults}
         />
       ) : null}
 

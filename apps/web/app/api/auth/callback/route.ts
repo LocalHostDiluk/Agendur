@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { resolveRequestOrigin } from "@/lib/security/origin";
+import { resolvePostAuthRedirectPath } from "@/lib/backend/auth/onboarding-status";
 import { createClient } from "@/lib/supabase/server";
 
 const ALLOWED_OTP_TYPES = new Set<string>([
@@ -59,15 +60,20 @@ export async function GET(request: Request) {
   if ((tokenHash && otpType) || (!tokenHash && code)) {
     try {
       const supabase = await createClient();
-      const { error } = tokenHash && otpType
+      const authResult = tokenHash && otpType
         ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType })
         : await supabase.auth.exchangeCodeForSession(code as string);
 
-      if (!error) {
-        return buildSuccessRedirect(origin, next);
+      if (!authResult.error) {
+        const signedInUser = authResult.data?.user ?? null;
+        const destination =
+          next === "/dashboard" && signedInUser?.id
+            ? await resolvePostAuthRedirectPath(signedInUser, next)
+            : next;
+        return buildSuccessRedirect(origin, destination);
       }
 
-      Sentry.captureException(error);
+      Sentry.captureException(authResult.error);
     } catch (err) {
       Sentry.captureException(err);
     }
