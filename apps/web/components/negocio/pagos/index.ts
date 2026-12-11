@@ -5,3 +5,4 @@ export { PagosDesktopRow } from "./PagosDesktopRow";
 export { PagosDesktopTable } from "./PagosDesktopTable";
 export { PagosMobileList } from "./PagosMobileList";
 export { PagosReceiptModal } from "./PagosReceiptModal";
+export { PagosConnectCard } from "./PagosConnectCard";

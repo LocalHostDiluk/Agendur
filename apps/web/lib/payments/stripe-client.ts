@@ -198,3 +198,14 @@ export function mapStripeStatus(status: string): EstadoSuscripcion {
       return "past_due";
   }
 }
+
+/** Verifica la firma con el secreto de la plataforma y, si falla, con el del destino de Connect. */
+export async function construirEventoStripe(stripe: Stripe, payload: string | Buffer, signature: string, secret: string) {
+  const connectSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+  try {
+    return await stripe.webhooks.constructEventAsync(payload, signature, secret);
+  } catch (err) {
+    if (!connectSecret) throw err;
+    return stripe.webhooks.constructEventAsync(payload, signature, connectSecret);
+  }
+}

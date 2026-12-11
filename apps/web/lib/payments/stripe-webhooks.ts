@@ -1,15 +1,17 @@
 import Stripe from "stripe";
 import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
-import { getPlanConfig, isValidPlan, resolvePlanByPriceId } from "./plans";
+import { extractPlanMetadata, resolvePlanByPriceId } from "./plans";
+import { sincronizarCuentaConnect } from "./stripe-connect";
 import {
   getStripeClient,
+  construirEventoStripe,
   extractSubscriptionPeriodDates,
   extractInvoiceSubscriptionId,
   mapStripeStatus,
 } from "./stripe-client";
 import type { WebhookProcessResult } from "./types";
-import type { EstadoSuscripcion, PlanNombre, IntervaloPlan } from "@/lib/types";
+import type { EstadoSuscripcion } from "@/lib/types";
 
 export interface StripeWebhookHandlers {
   mapStatus?: (status: string) => EstadoSuscripcion;
@@ -18,21 +20,6 @@ export interface StripeWebhookHandlers {
 
 const extractRefId = (ref: string | { id: string } | null | undefined) =>
   typeof ref === "string" ? ref : ref?.id;
-
-function extractPlanMetadata(metadata?: Stripe.Metadata | null) {
-  const rawPlan = metadata?.plan_nombre;
-  const planNombre = rawPlan && isValidPlan(rawPlan) ? (rawPlan as PlanNombre) : undefined;
-  const intervalo = metadata?.intervalo as IntervaloPlan | undefined;
-  const planConfig = planNombre ? getPlanConfig(planNombre) : null;
-  return {
-    ...(planNombre && { plan_nombre: planNombre }),
-    ...(intervalo && { intervalo }),
-    ...(planConfig && {
-      limite_sucursales: planConfig.limite_sucursales,
-      limite_profesionales: planConfig.limite_profesionales,
-    }),
-  };
-}
 
 async function claimWebhookEvent(event: Stripe.Event): Promise<WebhookProcessResult | null> {
   const { error } = await adminClient
@@ -175,7 +162,7 @@ export async function processStripeWebhookEvent(
   const stripe = getStripeClient();
   let event: Stripe.Event;
   try {
-    event = await stripe.webhooks.constructEventAsync(payload, signature, webhookSecret);
+    event = await construirEventoStripe(stripe, payload, signature, webhookSecret);
   } catch (err: unknown) {
     const errorMsg = `Firma de webhook de Stripe inválida: ${err instanceof Error ? err.message : String(err)}`;
     Sentry.captureException(err, { extra: { context: "constructEvent" } });
@@ -231,6 +218,12 @@ export async function aplicarEventoVerificado(
         const sub = event.data.object as Stripe.Subscription;
         await updateSubscriptionByExternalId(sub.id, { estado: "canceled", cancel_at_period_end: false }, event.type);
         return { received: true, event: event.type, handled: true, subscriptionId: sub.id, estado: "canceled" };
+      }
+
+      case "account.updated": {
+        const account = event.data.object as Stripe.Account;
+        await sincronizarCuentaConnect(account);
+        return { received: true, event: event.type, handled: Boolean(account.metadata?.negocio_id) };
       }
 
       case "invoice.payment_failed":

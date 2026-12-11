@@ -120,3 +120,19 @@ export function resolvePlanByPriceId(
   }
   return null;
 }
+
+/** Campos de plan para `suscripciones` a partir de metadata de Stripe ({ plan_nombre, intervalo }). */
+export function extractPlanMetadata(metadata?: Record<string, string> | null) {
+  const rawPlan = metadata?.plan_nombre;
+  const planNombre = rawPlan && isValidPlan(rawPlan) ? (rawPlan as PlanNombre) : undefined;
+  const intervalo = metadata?.intervalo as IntervaloPlan | undefined;
+  const planConfig = planNombre ? getPlanConfig(planNombre) : null;
+  return {
+    ...(planNombre && { plan_nombre: planNombre }),
+    ...(intervalo && { intervalo }),
+    ...(planConfig && {
+      limite_sucursales: planConfig.limite_sucursales,
+      limite_profesionales: planConfig.limite_profesionales,
+    }),
+  };
+}

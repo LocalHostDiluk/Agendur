@@ -86,3 +86,10 @@ export interface SubscriptionUsageStats {
   dias_restantes: number;
 }
 
+/** Estado de la cuenta de Stripe Connect del negocio (anticipos). */
+export type EstadoConnect = {
+  conectado: boolean;
+  cobrosHabilitados: boolean;
+  pagosHabilitados: boolean;
+  datosCompletos: boolean;
+};
