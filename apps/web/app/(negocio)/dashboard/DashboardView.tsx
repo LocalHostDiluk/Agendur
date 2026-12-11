@@ -64,7 +64,7 @@ export function DashboardView({ initialCitasFiltros }: DashboardViewProps) {
     suscripcion,
     sucursalesList,
     configNombre: cachedConfig?.configuracion?.nombreNegocio,
-    sucursalesUsadas: cachedSub?.data?.sucursales_usadas,
+    sucursalesUsadas: cachedSub?.data?.sucursales_creadas,
     sucursalesLimite: cachedSub?.data?.sucursales_limite,
     estaVencida: cachedSub?.data?.esta_vencida ?? auth?.estaVencida,
   });

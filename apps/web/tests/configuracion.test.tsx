@@ -42,7 +42,8 @@ const mockSuscripcionData = {
       limite_sucursales: 3,
       sucursales_usadas: 2,
     },
-    sucursales_usadas: 2,
+    sucursales_usadas: 1, // activas; el contador del plan muestra las creadas
+    sucursales_creadas: 2,
     sucursales_limite: 3,
   },
 };

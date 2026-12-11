@@ -82,6 +82,7 @@ const mockSuscripcion = {
       sucursales_usadas: 2,
     },
     sucursales_usadas: 2,
+    sucursales_creadas: 2,
     sucursales_limite: 3,
   },
 };
