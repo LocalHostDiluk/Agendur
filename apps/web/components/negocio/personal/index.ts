@@ -1,5 +1,4 @@
 export * from "./PersonalRolBadge";
-export * from "./PersonalEstadoBadge";
 export * from "./PersonalServicioBadge";
 export * from "./PersonalColaboradorActions";
 export * from "./PersonalPermiso";
@@ -21,3 +20,4 @@ export * from "./PersonalControls";
 export * from "./PersonalError";
 export * from "./PersonalEmpty";
 export * from "./PersonalModals";
+export * from "./PersonalServiciosList";

@@ -1,6 +1,7 @@
 "use client";
-import { CalendarDays, Pencil, UserX, UserCheck, Trash2 } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { RowActions } from "@/components/ui/RowActions";
 import type { UnifiedColaborador } from "@/lib/types";
 interface PersonalColaboradorActionsProps {
   colab: UnifiedColaborador;
@@ -11,79 +12,35 @@ interface PersonalColaboradorActionsProps {
   handleToggleActivo: (colab: UnifiedColaborador) => Promise<void>;
   handleEliminarColaborador: (colab: UnifiedColaborador) => Promise<void>;
 }
-export function PersonalColaboradorActions({ colab, esActivo, setActiveTab, setColaboradorAEditar,
-  setIsEditModalOpen, handleToggleActivo, handleEliminarColaborador }: PersonalColaboradorActionsProps) {
+/** Activar/desactivar vive en la columna Estado (StatusCell); aquí quedan horario, editar y eliminar. */
+export function PersonalColaboradorActions({ colab, setActiveTab, setColaboradorAEditar,
+  setIsEditModalOpen, handleEliminarColaborador }: PersonalColaboradorActionsProps) {
+  const abrirEdicion = () => {
+    setColaboradorAEditar(colab);
+    setIsEditModalOpen(true);
+  };
   return (
     <>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setActiveTab("horarios");
-                              setColaboradorAEditar(colab);
-                              setIsEditModalOpen(true);
-                            }}
-                            className="gap-1 text-xs"
-                          >
-                            <CalendarDays className="w-3.5 h-3.5 text-grape" />
-                            <span>Ver horarios</span>
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            title="Editar colaborador"
-                            onClick={() => {
-                              setColaboradorAEditar(colab);
-                              setIsEditModalOpen(true);
-                            }}
-                            aria-label={`Editar a ${colab.nombre}`}
-                            className="p-1.5"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant={esActivo ? "ghost" : "secondary"}
-                            size="sm"
-                            title={
-                              esActivo
-                                ? "Desactivar colaborador"
-                                : "Reactivar colaborador"
-                            }
-                            onClick={() => handleToggleActivo(colab)}
-                            aria-label={
-                              esActivo
-                                ? `Desactivar a ${colab.nombre}`
-                                : `Activar a ${colab.nombre}`
-                            }
-                            className={`p-1.5 ${
-                              esActivo
-                                ? "text-danger hover:bg-danger/10"
-                                : "text-mint-dark hover:bg-mint/10"
-                            }`}
-                          >
-                            {esActivo ? (
-                              <UserX className="w-3.5 h-3.5" />
-                            ) : (
-                              <UserCheck className="w-3.5 h-3.5" />
-                            )}
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            title="Eliminar colaborador"
-                            onClick={() => handleEliminarColaborador(colab)}
-                            aria-label={`Eliminar a ${colab.nombre}`}
-                            className="p-1.5 text-danger hover:bg-danger/10"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        title="Ver horario semanal"
+        aria-label={`Ver horario de ${colab.nombre}`}
+        onClick={() => {
+          setActiveTab("horarios");
+          abrirEdicion();
+        }}
+        className="w-8 shrink-0 px-0!"
+      >
+        <CalendarDays className="w-4 h-4 text-grape" aria-hidden="true" />
+      </Button>
+      <RowActions
+        onEdit={abrirEdicion}
+        onDelete={() => handleEliminarColaborador(colab)}
+        editLabel={`Editar a ${colab.nombre}`}
+        deleteLabel={`Eliminar a ${colab.nombre}`}
+      />
     </>
   );
 }
