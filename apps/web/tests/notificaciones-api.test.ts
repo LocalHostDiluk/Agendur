@@ -563,12 +563,13 @@ describe("Notificaciones y Recordatorios — Cifrado, Plantillas, Programación 
       globalThis.fetch = (async () =>
         new Response(JSON.stringify({ id: "re_msg_1" }), { status: 200 })) as unknown as typeof fetch;
 
-      // 5 envíos permitidos
+      // 5 envíos permitidos (el primero con `destino`, el campo que manda el panel)
       for (let i = 0; i < 5; i += 1) {
+        const destinoField = i === 0 ? "destino" : "destinatario";
         const res = await postPruebaHandler(
           new NextRequest("http://localhost:3000/api/negocio/notificaciones/prueba", {
             method: "POST",
-            body: JSON.stringify({ canal: "email", destinatario: "cliente@ejemplo.com" }),
+            body: JSON.stringify({ canal: "email", [destinoField]: "cliente@ejemplo.com" }),
           }),
         );
         expect(res.status).toBe(200);

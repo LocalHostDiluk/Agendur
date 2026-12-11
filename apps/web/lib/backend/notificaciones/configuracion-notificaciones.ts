@@ -172,7 +172,9 @@ export async function enviarPruebaNotificacion(access: NegocioAccess, body: unkn
   const p = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
   const canal = p?.canal;
   if (canal !== "email" && canal !== "whatsapp" && canal !== "sms") return badConfig("Canal inválido. Usa email, whatsapp o sms.");
-  const rawDest = typeof p?.destinatario === "string" ? p.destinatario.trim() : "";
+  // El panel envía `destino`; se acepta también `destinatario` por compatibilidad.
+  const rawInput = p?.destinatario ?? p?.destino;
+  const rawDest = typeof rawInput === "string" ? rawInput.trim() : "";
   if (!rawDest) return badConfig("Debes proporcionar un destinatario para la prueba.");
 
   let destinatario = rawDest;
