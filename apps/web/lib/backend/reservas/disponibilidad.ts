@@ -136,8 +136,14 @@ async function obtenerDatosBatchProfesionales(elegiblesIds: string[], fecha: str
     for (const row of rows) if (row.profesional_id) horariosMap.set(row.profesional_id, row);
   }
 
+  // Solo un profesional sin ninguna fila semanal (legado) hereda el horario de la sucursal.
+  const sinFilaHoy = elegiblesIds.filter((id) => !horariosMap.has(id));
+  const semana = sinFilaHoy.length
+    ? await adminClient.from("horarios_profesional").select("profesional_id").in("profesional_id", sinFilaHoy) : { data: [], error: null };
+  if (semana.error) throw semana.error;
   return {
     horariosMap,
+    conSemanaDefinida: new Set(((semana.data ?? []) as Array<{ profesional_id: string }>).map((h) => h.profesional_id)),
     excepcionesMap: groupByProfId((excepcionesRes.data ?? []) as ExcepcionProfRow[], isSingle ? singleId : undefined),
     citasMap: groupByProfId((citasRes.data ?? []) as CitaOcupadaRow[], isSingle ? singleId : undefined),
   };
@@ -182,7 +188,7 @@ export async function obtenerDisponibilidadDetallada(params: DisponibilidadParam
 
   const duracionMin = servicio.duracion_minutos || 30;
   const bufferMin = servicio.buffer_minutos ?? 0;
-  const { horariosMap, excepcionesMap, citasMap } = await obtenerDatosBatchProfesionales(elegiblesIds, fecha, diaSemana);
+  const { horariosMap, excepcionesMap, citasMap, conSemanaDefinida } = await obtenerDatosBatchProfesionales(elegiblesIds, fecha, diaSemana);
 
   const porHora = new Map<string, string[]>();
   for (const profId of elegiblesIds) {
@@ -193,7 +199,7 @@ export async function obtenerDisponibilidadDetallada(params: DisponibilidadParam
         ? horarioProf.es_laborable
           ? [{ inicio: timeToMinutes(horarioProf.hora_inicio), fin: timeToMinutes(horarioProf.hora_fin) }]
           : []
-        : ventanasSucursal);
+        : conSemanaDefinida.has(profId) ? [] : ventanasSucursal); // sin fila ese día = descanso
     const ventanas = intersectarVentanas(ventanasSucursal, ventanasProfesional);
     if (ventanas.length === 0) continue;
 

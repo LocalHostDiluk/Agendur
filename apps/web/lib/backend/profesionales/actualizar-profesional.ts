@@ -4,6 +4,7 @@ import { apiError } from "@/lib/utils/api-error";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { assertActiveSubscription, SubscriptionExpiredError } from "@/lib/payments/guards";
 import { getNegocioSucursalesIds } from "./consultar-profesionales";
+import { filtrarSucursalesPorAlcance } from "@/lib/backend/personal/alcance";
 import { asignarServiciosProfesional, validateServiciosIds } from "./asignar-servicios";
 import { parseOptionalAvatarUrl, parseOptionalEmail } from "./crear-profesional";
 
@@ -97,7 +98,9 @@ export async function actualizarProfesional(access: NegocioAccess, body: unknown
   }
   const profesionalId = id.trim();
 
-  const sucursalIds = await getNegocioSucursalesIds(access.negocioId);
+  const todasSucursalIds = await getNegocioSucursalesIds(access.negocioId);
+  // Recepcionistas solo editan y mueven profesionales dentro de su sucursal.
+  const sucursalIds = filtrarSucursalesPorAlcance(access, todasSucursalIds);
   if (sucursalIds.length === 0) {
     return apiError("Profesional no encontrado o no pertenece a este negocio.", undefined, { status: 404 });
   }
@@ -117,7 +120,7 @@ export async function actualizarProfesional(access: NegocioAccess, body: unknown
   if (validatedServices instanceof NextResponse) return validatedServices;
 
   if (updates.activo === true && profesionalExistente.activo === false) {
-    const quotaError = await assertReactivationQuota(access.negocioId, sucursalIds);
+    const quotaError = await assertReactivationQuota(access.negocioId, todasSucursalIds);
     if (quotaError) return quotaError;
   }
 

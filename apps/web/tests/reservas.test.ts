@@ -19,6 +19,7 @@ type AvailabilityScenario = {
   excepcionesProfesional?: Array<Record<string, unknown>>;
   citas?: Array<Record<string, unknown>>;
   negocioDesactivado?: boolean;
+  semanaProfesional?: Array<Record<string, unknown>>;
 };
 
 async function withAvailabilityScenario(
@@ -79,6 +80,7 @@ async function withAvailabilityScenario(
             excepciones_horario_profesional:
               scenario.excepcionesProfesional ?? [],
             citas: scenario.citas ?? [],
+            horarios_profesional: scenario.semanaProfesional ?? [],
           };
           resolve({ data: rows[table] ?? [], error: null });
         },
@@ -197,6 +199,18 @@ describe("Endpoints de Reservas y Negocio - Seguridad y Validaciones", () => {
           sucursalId: "suc-1", servicioId: "serv-1", profesionalId: "prof-1",
           fecha: "2098-01-01",
         })).toEqual(["23:00"]);
+      });
+    });
+
+    it("no ofrece horarios en el día de descanso de un profesional con semana definida", async () => {
+      await withAvailabilityScenario({
+        horarioProfesional: null,
+        semanaProfesional: [{ profesional_id: "prof-1" }],
+      }, async () => {
+        expect(await obtenerDisponibilidad({
+          sucursalId: "suc-1", servicioId: "serv-1", profesionalId: "prof-1",
+          fecha: "2098-01-01",
+        })).toEqual([]);
       });
     });
 

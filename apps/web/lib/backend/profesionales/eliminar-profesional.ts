@@ -2,6 +2,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { apiError } from "@/lib/utils/api-error";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { getNegocioSucursalesIds } from "./consultar-profesionales";
+import { filtrarSucursalesPorAlcance, puedeGestionarRol, rolNoGestionable } from "@/lib/backend/personal/alcance";
 
 async function borrarUsuarioAuth(usuarioId: string | null | undefined): Promise<void> {
   if (!usuarioId) return;
@@ -23,7 +24,7 @@ export async function eliminarProfesional(access: NegocioAccess, id: string | nu
 
   const profesionalId = id.trim();
 
-  const sucursalIds = await getNegocioSucursalesIds(negocio.id);
+  const sucursalIds = filtrarSucursalesPorAlcance(access, await getNegocioSucursalesIds(negocio.id));
 
   // 1) Intentar encontrar en tabla profesionales
   let usuarioId: string | null = null;
@@ -49,7 +50,7 @@ export async function eliminarProfesional(access: NegocioAccess, id: string | nu
   if (!esProfesional) {
     const { data: colaboradorExistente, error: colabError } = await adminClient
       .from("colaboradores")
-      .select("id, usuario_id")
+      .select("id, usuario_id, rol")
       .eq("id", profesionalId)
       .eq("negocio_id", accesoNegocioId(access))
       .maybeSingle();
@@ -64,6 +65,7 @@ export async function eliminarProfesional(access: NegocioAccess, id: string | nu
       );
     }
 
+    if (!puedeGestionarRol(access, colaboradorExistente.rol)) return rolNoGestionable();
     usuarioId = colaboradorExistente.usuario_id ?? null;
   }
 

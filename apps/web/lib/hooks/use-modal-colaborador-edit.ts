@@ -28,6 +28,7 @@ const ROL_MAP_EDIT: Record<string, "manager" | "receptionist"> = {
   Recepcionista: "receptionist",
   receptionist: "receptionist",
 };
+const ETIQUETA_ROL: Record<string, string> = { manager: "Administrador", receptionist: "Recepcionista", professional: "Especialista" };
 
 function esProfesional(colaborador: UnifiedColaborador): boolean {
   return colaborador.kind === "professional" || colaborador.rol === "professional";
@@ -48,7 +49,7 @@ export function useModalColaboradorEdit({
   const [email, setEmail] = useState(colaborador.email || "");
   const [telefono, setTelefono] = useState(colaborador.telefono || "");
   const [avatarUrl, setAvatarUrl] = useState(colaborador.avatar_url || colaborador.avatarUrl || "");
-  const [rol, setRol] = useState(colaborador.cargo || colaborador.rol || "Especialista");
+  const [rol, setRol] = useState(colaborador.cargo || ETIQUETA_ROL[colaborador.rol ?? ""] || colaborador.rol || "Especialista");
   const [selectedServicios, setSelectedServicios] = useState<string[]>(colaborador.serviciosIds || []);
   const [activo, setActivo] = useState(colaborador.activo !== false);
   const [diasLaborables, setDiasLaborables] = useState<number[]>(initialSchedule.dias);
@@ -95,7 +96,8 @@ export function useModalColaboradorEdit({
     if (!nombre.trim()) return void notify.warning("Campo requerido", "El nombre es obligatorio.");
     if (!apellido.trim()) return void notify.warning("Campo requerido", "El apellido es obligatorio.");
     if (!sucursalId) return void notify.warning("Campo requerido", "Selecciona una sucursal para el colaborador.");
-    if (!isProf && (rol !== "manager" && rol !== "receptionist")) return void notify.warning("Rol inválido", "Selecciona un rol válido para el colaborador.");
+    if (!isProf && !ROL_MAP_EDIT[rol]) return void notify.warning("Rol inválido", "Un gerente o recepcionista no puede pasar a especialista desde aquí. Dalo de alta como profesional.");
+    if (isProf && ROL_MAP_EDIT[rol] && rol !== colaborador.cargo) return void notify.warning("Rol sin acceso", "Cambiar el cargo no da acceso de gerente o recepcionista. Agrégalo con \"Nuevo colaborador\" usando el mismo correo y ese rol.");
     if (diasLaborables.length === 0) return void notify.warning("Horario requerido", "Selecciona al menos un día laboral.");
     if (horaInicio >= horaFin) return void notify.warning("Horario inválido", "La hora de salida debe ser posterior a la entrada.");
 
@@ -117,7 +119,7 @@ export function useModalColaboradorEdit({
         onColaboradorActualizado?.({
           ...colaborador, nombre: nombre.trim(), apellido: apellido.trim(), sucursal_id: sucursalId,
           email: email.trim() || null, telefono: telefono.trim() || null, avatar_url: avatarUrl || null,
-          cargo: rol, rol: rol as "manager" | "receptionist", serviciosIds: [],
+          cargo: rol, rol: rolParaBackend(rol) as "manager" | "receptionist", serviciosIds: [],
           activo, horarios: [], hora_inicio: horaInicio, hora_fin: horaFin, dias_laborables: diasLaborables,
         });
       }

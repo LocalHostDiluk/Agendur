@@ -164,11 +164,15 @@ export async function consultarCatalogoNegocio(slug: string) {
     cargarResumenHorariosSedes(sucursalIds, todayStr),
   ]);
 
+  // Solo se publica lo reservable: sedes con algún profesional activo que ofrezca un servicio activo.
+  const serviciosOfrecidos = new Set(profesionales.flatMap((p) => p.serviciosIds));
+  const sedesConEquipo = new Set(profesionales.filter((p) => p.serviciosIds.length > 0).map((p) => p.sucursal_id));
+
   return {
     negocio,
-    sucursales: sucursales || [],
+    sucursales: (sucursales || []).filter((s) => sedesConEquipo.has(s.id)),
     // Orden manual del negocio; sort estable conserva el orden alfabético en empates.
-    servicios: [...(servicios || [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
+    servicios: (servicios || []).filter((s) => serviciosOfrecidos.has(s.id)).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
     profesionales,
     reservasHabilitadas,
     ...resumenHorarios,

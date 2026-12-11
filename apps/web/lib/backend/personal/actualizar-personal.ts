@@ -10,6 +10,7 @@ import {
   cleanText,
   findEligibleAuthUserByEmail,
 } from "./directorio";
+import { puedeGestionarRol, rolNoGestionable, sucursalFueraDeAlcance, sucursalNoPermitida } from "./alcance";
 
 async function updateCollaboratorStaff(
   access: NegocioAccess,
@@ -18,15 +19,19 @@ async function updateCollaboratorStaff(
   input: Record<string, unknown>,
 ) {
   const { data: existing, error: existingError } = await admin
-    .from("colaboradores").select("id, rol, sucursal_id")
+    .from("colaboradores").select("id, usuario_id, rol, sucursal_id")
     .eq("id", id).eq("negocio_id", access.negocioId).maybeSingle();
   if (existingError) throw existingError;
   if (!existing) return apiError("Colaborador no encontrado.", undefined, { status: 404 });
+  if (existing.usuario_id === access.user.id) {
+    return apiError("No puedes cambiar tu propio rol o estado.", undefined, { status: 403, code: "STAFF_SELF_EDIT" });
+  }
 
   const rol = input.rol ?? existing.rol;
   if (rol !== "manager" && rol !== "receptionist") {
     return apiError("Rol inválido.", undefined, { status: 400 });
   }
+  if (!puedeGestionarRol(access, existing.rol) || !puedeGestionarRol(access, rol)) return rolNoGestionable();
   const sucursalId =
     rol === "manager" ? null : cleanText(input.sucursalId ?? existing.sucursal_id, 64);
   if (
@@ -90,8 +95,9 @@ async function updateProfessionalStaff(
     updates.activo = input.activo;
     if (input.activo && !existing.activo) {
       const subscription = await assertActiveSubscription(access.negocioId);
+      const allBranchIds = await allowedBranchIds(admin, { ...access, sucursalId: null });
       const { count, error } = await admin.from("profesionales")
-        .select("id", { count: "exact", head: true }).in("sucursal_id", branchIds).eq("activo", true);
+        .select("id", { count: "exact", head: true }).in("sucursal_id", allBranchIds).eq("activo", true);
       if (error) throw error;
       if ((count ?? 0) >= subscription.limite_profesionales) {
         return apiError("Límite de profesionales alcanzado.", undefined, { status: 409, code: "LIMIT_EXCEEDED" });
@@ -104,6 +110,7 @@ async function updateProfessionalStaff(
     if (!sucursalId || !(await branchBelongsToBusiness(admin, access.negocioId, sucursalId))) {
       return apiError("Sucursal inválida.", undefined, { status: 400 });
     }
+    if (sucursalFueraDeAlcance(access, sucursalId)) return sucursalNoPermitida();
     updates.sucursal_id = sucursalId;
   }
 

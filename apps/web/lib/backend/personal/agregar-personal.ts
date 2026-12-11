@@ -12,6 +12,7 @@ import {
   findAuthUserByEmail,
   findEligibleAuthUserByEmail,
 } from "./directorio";
+import { puedeGestionarRol, rolNoGestionable, sucursalFueraDeAlcance, sucursalNoPermitida } from "./alcance";
 type StaffRole = "manager" | "receptionist" | "professional";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD_LENGTH = 6;
@@ -117,7 +118,7 @@ async function createProfessionalStaff(
     if (!nombre || !apellido) return apiError("Nombre y apellido son requeridos.", undefined, { status: 400 });
     const servicioIds = parseIncomingServicioIds(input.servicioIds);
     if (servicioIds instanceof NextResponse) return servicioIds;
-    const subscription = await assertActiveSubscription(access.negocioId), branchIds = await allowedBranchIds(admin, access);
+    const subscription = await assertActiveSubscription(access.negocioId), branchIds = await allowedBranchIds(admin, { ...access, sucursalId: null });
     const { count, error: countError } = await admin.from("profesionales").select("id", { count: "exact", head: true }).in("sucursal_id", branchIds).eq("activo", true);
     if (countError) throw countError;
     if ((count ?? 0) >= subscription.limite_profesionales) return apiError("Límite de profesionales alcanzado. Mejora tu suscripción para agregar más profesionales.", undefined, { status: 409, code: "LIMIT_EXCEEDED" });
@@ -170,7 +171,9 @@ export async function agregarPersonal(
     const rol = input.rol as StaffRole;
     const email = cleanEmail(input.email);
     if (!email || !["manager", "receptionist", "professional"].includes(rol)) return apiError("Correo o rol inválido.", undefined, { status: 400 });
+    if (!puedeGestionarRol(access, rol)) return rolNoGestionable();
     const sucursalId = cleanText(input.sucursalId, 64);
+    if (rol !== "manager" && sucursalFueraDeAlcance(access, sucursalId)) return sucursalNoPermitida();
     if ((rol === "receptionist" || rol === "professional") && (!sucursalId || !(await branchBelongsToBusiness(admin, access.negocioId, sucursalId)))) return apiError("Sucursal inválida.", undefined, { status: 400 });
     const password = typeof input.password === "string" ? input.password.trim() : "", nombre = cleanText(input.nombre, 120), apellido = cleanText(input.apellido, 120);
     const horarios = parseIncomingHorarios(input.horarios);
