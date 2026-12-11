@@ -6,6 +6,8 @@ export interface CrearReservaInput {
   sucursalId: string;
   servicioId: string;
   profesionalId: string;
+  /** Otros profesionales disponibles a esa hora; el servidor los prueba si el primero se ocupa. */
+  profesionalesAlternos?: string[];
   clienteNombre: string;
   clienteApellido: string;
   clientePhone?: string | null;

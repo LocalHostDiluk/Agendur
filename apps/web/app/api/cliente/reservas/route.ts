@@ -55,7 +55,10 @@ export async function POST(request: NextRequest) {
       aceptaPoliticaCancelacion,
       turnstileToken,
       idempotencyKey,
+      profesionalesAlternos,
     } = body as Record<string, unknown>;
+    // "Cualquier profesional": se prueban aquí los alternos porque el token de Turnstile es de un solo uso.
+    const alternos = (Array.isArray(profesionalesAlternos) ? profesionalesAlternos : []).filter(isValidResourceId).slice(0, 10) as string[];
 
     if (shouldEnforceTurnstile()) {
       const verified = await verifyTurnstileToken(
@@ -102,7 +105,6 @@ export async function POST(request: NextRequest) {
           (typeof idempotencyKey !== "string" || !IDEMPOTENCY_PATTERN.test(idempotencyKey.trim())))) {
       return apiError("Datos de reserva inválidos.", undefined, { status: 400, code: "INVALID_BOOKING_DATA" });
     }
-
     if (!isCalendarDate(fecha)) {
       return apiError("La fecha debe ser válida y usar YYYY-MM-DD.", undefined, {
         status: 400,
@@ -116,10 +118,9 @@ export async function POST(request: NextRequest) {
       return apiError("Debes aceptar el aviso de privacidad.", undefined, { status: 400, code: "PRIVACY_CONSENT_REQUIRED" });
     }
 
-    const nuevaCita = await crearReservaCita({
+    const reserva = {
       sucursalId: (sucursalId as string).trim(),
       servicioId: (servicioId as string).trim(),
-      profesionalId: (profesionalId as string).trim(),
       clienteNombre: clienteNombre.trim(),
       clienteApellido: clienteApellido.trim(),
       clientePhone: cleanPhone || null,
@@ -130,9 +131,17 @@ export async function POST(request: NextRequest) {
       aceptaPrivacidad,
       aceptaPoliticaCancelacion: aceptaPoliticaCancelacion === true,
       idempotencyKey: typeof idempotencyKey === "string" ? idempotencyKey.trim() : null,
-    }, { aplicarVentanaReserva: true });
-
-    return apiSuccess({ cita: nuevaCita }, 201);
+    };
+    const candidatos = [(profesionalId as string).trim(), ...alternos.map((id) => id.trim())];
+    for (const [i, candidato] of candidatos.entries()) {
+      try {
+        const nuevaCita = await crearReservaCita({ ...reserva, profesionalId: candidato }, { aplicarVentanaReserva: true });
+        return apiSuccess({ cita: nuevaCita }, 201);
+      } catch (error) {
+        if ((error as { code?: string }).code !== "SLOT_UNAVAILABLE" || i === candidatos.length - 1) throw error;
+      }
+    }
+    throw new Error("Sin profesionales candidatos.");
   } catch (error: unknown) {
     return apiError(error, "Error al procesar la reservación.", {
       extra: { route: "POST /api/cliente/reservas" },
