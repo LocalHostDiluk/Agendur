@@ -2,12 +2,15 @@ import { adminClient } from "@/lib/supabase/admin";
 import {
   calcularFranjasDisponibles, getDiaSemana, intersectarVentanas, resolverExcepciones, timeToMinutes, type Ventana,
 } from "./calculo-disponibilidad";
+import { addDaysIso as sumarDias, businessNow, primerMinutoReservable, toBookingWindow } from "@/lib/utils/booking-window";
 
 export interface DisponibilidadParams {
   sucursalId: string;
   servicioId: string;
   fecha: string;
   profesionalId?: string;
+  /** Portal público: aplica la anticipación mínima y el horizonte máximo del negocio. */
+  aplicarVentana?: boolean;
 }
 
 export interface DisponibilidadDetallada {
@@ -140,19 +143,35 @@ async function obtenerDatosBatchProfesionales(elegiblesIds: string[], fecha: str
   };
 }
 
+const SUCURSAL_SELECT_VENTANA =
+  "id, negocio_id, activa, zona_horaria, negocios!inner(id, zona_horaria, anticipacion_minima_minutos, anticipacion_maxima_dias)";
+type SucursalVentana = { zona_horaria?: string | null; negocios?: Record<string, unknown> | Array<Record<string, unknown>> | null };
+
+/** Primer minuto reservable de `fecha` según la ventana del negocio; null si la fecha queda fuera. */
+function calcularMinimoReservable(sucursal: SucursalVentana, fecha: string): number | null {
+  const negocio = (Array.isArray(sucursal.negocios) ? sucursal.negocios[0] : sucursal.negocios) ?? null;
+  const ahora = businessNow(sucursal.zona_horaria || (negocio?.zona_horaria as string | null | undefined));
+  if (!ahora) return null;
+  const ventana = toBookingWindow(negocio);
+  if (fecha > sumarDias(ahora.today, ventana.maxDias)) return null;
+  return primerMinutoReservable(fecha, ahora, ventana.minMinutos);
+}
+
 /**
  * Calcula disponibilidad a dos niveles (Sucursal + Profesional) y retorna
  * las franjas ordenadas junto con los IDs de profesionales disponibles por hora.
  */
 export async function obtenerDisponibilidadDetallada(params: DisponibilidadParams): Promise<DisponibilidadDetallada> {
-  const { sucursalId, servicioId, fecha, profesionalId } = params;
+  const { sucursalId, servicioId, fecha, profesionalId, aplicarVentana } = params;
   const diaSemana = getDiaSemana(fecha);
 
   const { data: sucursal, error: sucError } = await adminClient
-    .from("sucursales").select("id, negocio_id, activa, negocios!inner(id)")
+    .from("sucursales").select(SUCURSAL_SELECT_VENTANA)
     .eq("id", sucursalId).is("negocios.desactivado_at", null).maybeSingle();
   if (sucError) throw sucError;
   if (!sucursal || !sucursal.activa) return EMPTY_DISPONIBILIDAD;
+  const minimoReservable = aplicarVentana ? calcularMinimoReservable(sucursal as unknown as SucursalVentana, fecha) : 0;
+  if (minimoReservable === null) return EMPTY_DISPONIBILIDAD;
 
   const [ventanasSucursal, servicio, elegiblesIds] = await Promise.all([
     obtenerVentanasSucursal(sucursalId, fecha, diaSemana),
@@ -189,7 +208,7 @@ export async function obtenerDisponibilidadDetallada(params: DisponibilidadParam
     }
   }
 
-  const horarios = Array.from(porHora.keys()).sort();
+  const horarios = Array.from(porHora.keys()).filter((h) => timeToMinutes(h) >= minimoReservable).sort();
   const disponiblesPorHora: Record<string, string[]> = {};
   for (const hora of horarios) disponiblesPorHora[hora] = porHora.get(hora) ?? [];
   return { horarios, disponiblesPorHora };

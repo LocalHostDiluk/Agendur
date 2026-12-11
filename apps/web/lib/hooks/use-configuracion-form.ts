@@ -26,8 +26,8 @@ export function useConfiguracionForm(configuracion: ConfigType, initialTab: Conf
   const [portalColorAcento, setPortalColorAcento] = useState(configuracion.portalColorAcento || "grape");
   const [cobroAnticipo, setCobroAnticipo] = useState(Boolean(configuracion.cobroAnticipoObligatorio || configuracion.porcentajeAnticipo > 0));
   const [porcentajeAnticipo, setPorcentajeAnticipo] = useState(configuracion.porcentajeAnticipo > 0 ? configuracion.porcentajeAnticipo : 20);
-  const [anticipacionMinima, setAnticipacionMinima] = useState("2h");
-  const [anticipacionMaxima, setAnticipacionMaxima] = useState("30d");
+  const [anticipacionMinima, setAnticipacionMinima] = useState(String(configuracion.anticipacionMinimaMinutos ?? 0));
+  const [anticipacionMaxima, setAnticipacionMaxima] = useState(String(configuracion.anticipacionMaximaDias ?? 90));
   const [telefonoRequerido, setTelefonoRequerido] = useState(configuracion.telefonoClienteRequerido ?? true);
   const [emailRequerido, setEmailRequerido] = useState(configuracion.emailClienteRequerido ?? true);
   const [notasHabilitadas, setNotasHabilitadas] = useState(configuracion.notasClienteHabilitadas ?? true);
@@ -55,6 +55,7 @@ export function useConfiguracionForm(configuracion: ConfigType, initialTab: Conf
         pais, zonaHoraria, monedaPrincipal, porcentajeAnticipo: cobroAnticipo ? porcentajeAnticipo : 0,
         telefonoClienteRequerido: telefonoRequerido, emailClienteRequerido: emailRequerido,
         notasClienteHabilitadas: notasHabilitadas, politicaCancelacion: politicaCancelacion.trim() || null,
+        anticipacionMinimaMinutos: Number(anticipacionMinima), anticipacionMaximaDias: Number(anticipacionMaxima),
         ...(configuracion.portalColorAcento !== undefined || portalColorAcento !== "grape" ? { portalColorAcento } : {}),
       });
       notify.success("Configuración guardada", "Los cambios han sido aplicados con éxito.");

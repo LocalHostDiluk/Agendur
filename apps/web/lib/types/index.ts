@@ -32,6 +32,7 @@ export interface Negocio {
   notas_cliente_habilitadas: boolean;
   politica_cancelacion: string | null;
   portal_color_acento?: string | null;
+  anticipacion_maxima_dias?: number | null;
   desactivado_at?: string | null;
   created_at: string;
   updated_at: string;
@@ -249,6 +250,8 @@ export interface NegocioConfig {
   emailClienteRequerido?: boolean;
   notasClienteHabilitadas?: boolean;
   politicaCancelacion?: string | null;
+  anticipacionMinimaMinutos?: number;
+  anticipacionMaximaDias?: number;
 }
 
 export interface UnifiedColaborador extends Profesional {

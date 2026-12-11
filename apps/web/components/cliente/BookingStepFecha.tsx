@@ -16,6 +16,7 @@ export interface BookingStepFechaProps {
   handleNextStep: () => void;
   isDateDisabledBySchedule?: (dateStr: string) => boolean;
   missingHint?: string;
+  maxDias?: number;
 }
 
 export function BookingStepFecha({
@@ -31,6 +32,7 @@ export function BookingStepFecha({
   handleNextStep,
   isDateDisabledBySchedule,
   missingHint,
+  maxDias,
 }: BookingStepFechaProps) {
   return (
     <div
@@ -58,6 +60,7 @@ export function BookingStepFecha({
           timeZone={timeZone}
           accentColor={accentColor}
           isDateDisabledBySchedule={isDateDisabledBySchedule}
+          maxDias={maxDias}
         />
       </div>
 
