@@ -98,7 +98,7 @@ export function LegalDraftShell({
                 ))}
               </ul>
               <div className="mt-4 border-t border-[#D8D0BF] pt-3 text-[11px] leading-relaxed text-[#6B6355] dark:border-[#332B3D] dark:text-[#A79FAE]">
-                Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.
+                Consultas legales y de privacidad: datesync@datesync.me.
               </div>
             </div>
           </aside>

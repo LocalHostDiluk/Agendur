@@ -12,7 +12,7 @@ const PLANS_EN: PricingPlan[] = [
     features: [
       "1 branch included",
       "Unlimited appointments & services",
-      "Booking page business.agendur.app",
+      "Booking page datesync.me/reserva/business",
       "100 WhatsApp reminders / mo",
       "Email support",
     ],
@@ -51,7 +51,7 @@ const PLANS_ES: PricingPlan[] = [
     features: [
       "1 sucursal incluida",
       "Citas y servicios ilimitados",
-      "Página de reservas negocio.agendur.app",
+      "Página de reservas datesync.me/reserva/negocio",
       "100 recordatorios WhatsApp / mes",
       "Soporte por correo",
     ],

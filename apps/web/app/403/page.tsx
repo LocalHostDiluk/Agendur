@@ -27,7 +27,7 @@ export default function ForbiddenPage() {
       }}
       secondaryAction={{
         label: "Contactar soporte",
-        href: "mailto:soporte@agendur.app",
+        href: "mailto:datesync@datesync.me",
       }}
       animation={<ForbiddenVisual />}
     />

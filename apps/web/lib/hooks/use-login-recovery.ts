@@ -8,7 +8,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 const isValidEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
 
 export const RESET_INFO_MESSAGE =
-  "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Si necesitas ayuda inmediata escribe a soporte@agendur.app.";
+  "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Si necesitas ayuda inmediata escribe a datesync@datesync.me.";
 
 export function useLoginRecovery() {
   const [resetMessage, setResetMessage] = useState("");

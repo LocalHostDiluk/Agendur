@@ -10,12 +10,12 @@ export function LegalTermsServiceAndPlans() {
         <h2 className={termsHeadingClass}>1. Identidad del Operador y Aceptación</h2>
         <div className={termsSummaryBoxClass}>
           <strong>En simple:</strong> Al crear tu cuenta o agendar una cita en{" "}
-          <code>agendur.app</code>, aceptas estas reglas de uso y guardamos constancia
+          <code>datesync.me</code>, aceptas estas reglas de uso y guardamos constancia
           auditada de tu aceptación.
         </div>
         <p>
-          Los presentes Términos y Condiciones de Uso regulan el acceso y utilización de la plataforma tecnológica operada en los Estados Unidos Mexicanos bajo la marca <strong>Agendur</strong> (<code>agendur.app</code>), con sede operativa en la Ciudad de México y domicilio electrónico oficial para notificaciones legales y atención en{" "}
-          <a href="mailto:soporte@agendur.app" className="underline">soporte@agendur.app</a>.
+          Los presentes Términos y Condiciones de Uso regulan el acceso y utilización de la plataforma tecnológica operada en los Estados Unidos Mexicanos bajo la marca <strong>Agendur</strong> (<code>datesync.me</code>), con sede operativa en la Ciudad de México y domicilio electrónico oficial para notificaciones legales y atención en{" "}
+          <a href="mailto:datesync@datesync.me" className="underline">datesync@datesync.me</a>.
         </p>
         <p>
           Al registrarse como Negocio o utilizar el portal de reservas, el usuario manifiesta su consentimiento expreso mediante medios electrónicos. Dicha aceptación queda registrada de forma verificable en nuestra bitácora de <code>consentimientos_usuario</code> (versión <code>v1</code>), incluyendo marca de tiempo (UTC), versión documental aceptada, huella técnica de red y agente de navegador.
@@ -38,7 +38,7 @@ export function LegalTermsServiceAndPlans() {
             <strong>Gestión de profesionales y servicios:</strong> configuración de catálogos de servicios, precios en MXN, duraciones, comisiones y horarios individuales de atención.
           </li>
           <li>
-            <strong>Portal público de reservas:</strong> página web personalizada bajo subdominio o ruta dedicada (<code>negocio.agendur.app</code> / <code>/reserva/[negocioSlug]</code>) disponible 24/7 para clientes finales.
+            <strong>Portal público de reservas:</strong> página web personalizada bajo ruta dedicada (<code>datesync.me/reserva/[negocioSlug]</code>) disponible 24/7 para clientes finales.
           </li>
           <li>
             <strong>Políticas de reserva y avisos operativos:</strong> registro de políticas de cancelación configuradas por cada negocio y gestión de notificaciones por los canales habilitados en la cuenta.
@@ -80,7 +80,7 @@ export function LegalTermsServiceAndPlans() {
         </ul>
         <p>
           Los cobros recurrentes se procesan de forma segura a través de <strong>Stripe</strong> o mediante la modalidad manual autorizada por Agendur. El Negocio puede cancelar su suscripción en cualquier momento desde su panel de administración, conservando el acceso íntegro a las funciones contratadas hasta el último día del ciclo de facturación previamente pagado. Los cargos cubren periodos prepagados mensuales o anuales no reembolsables salvo cobro duplicado o error técnico imputable a la plataforma conforme a la LFPC; la emisión de comprobantes fiscales se solicita vía{" "}
-          <a href="mailto:soporte@agendur.app" className="underline">soporte@agendur.app</a>.
+          <a href="mailto:datesync@datesync.me" className="underline">datesync@datesync.me</a>.
         </p>
       </section>
     </>

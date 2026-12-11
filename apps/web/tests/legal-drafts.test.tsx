@@ -22,7 +22,7 @@ describe("documentos legales definitivos", () => {
     expect(html).toContain("Stripe");
     expect(html).toContain("Cloudflare Turnstile");
     expect(html).toContain("Ciudad de México");
-    expect(html).toContain("soporte@agendur.app");
+    expect(html).toContain("datesync@datesync.me");
     expect(html).not.toContain("Por completar:");
     expect(html).not.toContain("Versión Preliminar");
     expect(html).not.toContain("BORRADOR — NO VIGENTE");
@@ -40,7 +40,7 @@ describe("documentos legales definitivos", () => {
     expect(html).toContain("Stripe");
     expect(html).toContain("Sentry");
     expect(html).toContain("LFPDPPP");
-    expect(html).toContain("privacidad@agendur.app");
+    expect(html).toContain("datesync@datesync.me");
     expect(html).not.toContain("Por completar:");
     expect(html).not.toContain("Versión Preliminar");
     expect(html).not.toContain("BORRADOR — NO VIGENTE");

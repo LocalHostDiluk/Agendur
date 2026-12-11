@@ -323,7 +323,7 @@ describe("Módulo de Login (/login) — Validación inline, recuperación y Goog
             body: { email: "ana@negocio.com" },
           },
         ]);
-        expect(hook.resetMessage).toContain("soporte@agendur.app");
+        expect(hook.resetMessage).toContain("datesync@datesync.me");
         expect(hook.resetLoading).toBe(false);
         expect(infoSpy).toHaveBeenCalledTimes(1);
 
@@ -331,7 +331,7 @@ describe("Módulo de Login (/login) — Validación inline, recuperación y Goog
         await act(async () => {
           await hook.handleForgotPassword();
         });
-        expect(hook.resetMessage).toContain("soporte@agendur.app");
+        expect(hook.resetMessage).toContain("datesync@datesync.me");
         expect(hook.resetLoading).toBe(false);
         expect(infoSpy).toHaveBeenCalledTimes(2);
 

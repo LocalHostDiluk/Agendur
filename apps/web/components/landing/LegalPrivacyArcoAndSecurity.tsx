@@ -16,7 +16,7 @@ export function LegalPrivacyArcoAndSecurity() {
         </h2>
         <div className={privacySimpleBoxClass}>
           <strong>En simple:</strong> Tienes derecho a acceder, corregir, eliminar tus datos u oponerte a su uso escribiendo a{" "}
-          <code className="font-mono">privacidad@agendur.app</code>. Te responderemos en un plazo máximo de 20 días hábiles conforme a la ley mexicana.
+          <code className="font-mono">datesync@datesync.me</code>. Te responderemos en un plazo máximo de 20 días hábiles conforme a la ley mexicana.
         </div>
         <div className="space-y-3 text-sm sm:text-base">
           <p>
@@ -25,15 +25,14 @@ export function LegalPrivacyArcoAndSecurity() {
           <ul className="list-disc space-y-2 pl-6">
             <li>
               <strong>Canal de recepción:</strong> Puede presentar su solicitud ARCO o de revocación enviando un correo electrónico a{" "}
-              <a href="mailto:privacidad@agendur.app" className={privacyLinkClass}>privacidad@agendur.app</a> o a{" "}
-              <a href="mailto:soporte@agendur.app" className={privacyLinkClass}>soporte@agendur.app</a>, indicando su nombre completo, correo o teléfono registrado, una descripción clara de los datos sobre los que busca ejercer el derecho y copia de una identificación oficial vigente.
+              <a href="mailto:datesync@datesync.me" className={privacyLinkClass}>datesync@datesync.me</a>, indicando su nombre completo, correo o teléfono registrado, una descripción clara de los datos sobre los que busca ejercer el derecho y copia de una identificación oficial vigente.
             </li>
             <li>
               <strong>Plazos legales (artículo 32 de la LFPDPPP):</strong> Agendur comunicará la determinación adoptada en un plazo máximo de <strong>20 días hábiles</strong> contados desde la fecha en que se recibió la solicitud. En caso de resultar procedente, se hará efectiva dentro de los <strong>15 días hábiles</strong> siguientes a la fecha en que se comunique la respuesta.
             </li>
             <li>
               <strong>Solicitudes de Clientes Finales:</strong> Los Clientes Finales que agendaron una cita pueden ejercer sus derechos ARCO directamente ante el <strong>Negocio</strong> con el que reservaron (en su calidad de Responsable), o bien remitir su solicitud a{" "}
-              <a href="mailto:privacidad@agendur.app" className={privacyLinkClass}>privacidad@agendur.app</a> para que Agendur la canalice y ejecute las instrucciones técnicas correspondientes.
+              <a href="mailto:datesync@datesync.me" className={privacyLinkClass}>datesync@datesync.me</a> para que Agendur la canalice y ejecute las instrucciones técnicas correspondientes.
             </li>
           </ul>
         </div>

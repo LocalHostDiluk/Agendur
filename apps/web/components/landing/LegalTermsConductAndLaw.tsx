@@ -69,15 +69,15 @@ export function LegalTermsConductAndLaw() {
         <div className={termsSummaryBoxClass}>
           <strong>En simple:</strong> Operamos sobre infraestructura en la nube con
           monitoreo continuo de errores para mantener tu agenda siempre activa, y te
-          atendemos en <code>soporte@agendur.app</code>.
+          atendemos en <code>datesync@datesync.me</code>.
         </div>
         <p>
           Agendur aloja su base de datos y servicios de autenticación sobre
           infraestructura de alta disponibilidad en <strong>Supabase</strong> e
           implementa monitoreo proactivo de errores y rendimiento mediante{" "}
           <strong>Sentry</strong>. Las solicitudes de asistencia técnica se atienden en{" "}
-          <a href="mailto:soporte@agendur.app" className="underline">
-            soporte@agendur.app
+          <a href="mailto:datesync@datesync.me" className="underline">
+            datesync@datesync.me
           </a>
           .
         </p>

@@ -148,7 +148,7 @@ describe("Suite de Páginas de Error Risográficas (Parte A)", () => {
       expect(html).toContain("Volver a mi panel");
       expect(html).toContain('href="/dashboard"');
       expect(html).toContain("Contactar soporte");
-      expect(html).toContain('href="mailto:soporte@agendur.app"');
+      expect(html).toContain('href="mailto:datesync@datesync.me"');
     });
 
     it("cumple REGLA A.4: muestra animación central con sello 'SIN ACCESO'", () => {

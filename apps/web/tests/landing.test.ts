@@ -302,12 +302,12 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const html = renderWithTheme(React.createElement(TermsPage));
       expect(html).toContain("Versión Vigente v1.0 · Septiembre 2026");
       expect(html).toContain(
-        "Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.",
+        "Consultas legales y de privacidad: datesync@datesync.me.",
       );
       expect(html).toContain("Ciudad de México");
       expect(html).toContain("99.5%");
       expect(html).toContain("tres (3) meses");
-      expect(html).toContain("soporte@agendur.app");
+      expect(html).toContain("datesync@datesync.me");
       expect(html).not.toContain("Por completar:");
       expect(html).not.toContain("Versión Preliminar");
       expect(html).not.toContain("cobro de anticipos en línea");
@@ -321,9 +321,9 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       const html = renderWithTheme(React.createElement(PrivacyPage));
       expect(html).toContain("Versión Vigente v1.0 · Septiembre 2026");
       expect(html).toContain(
-        "Consultas legales y de privacidad: soporte@agendur.app y privacidad@agendur.app.",
+        "Consultas legales y de privacidad: datesync@datesync.me.",
       );
-      expect(html).toContain("privacidad@agendur.app");
+      expect(html).toContain("datesync@datesync.me");
       expect(html).toContain("12 meses");
       expect(html).toContain("Ciudad de México");
       expect(html).toContain("LFPDPPP");

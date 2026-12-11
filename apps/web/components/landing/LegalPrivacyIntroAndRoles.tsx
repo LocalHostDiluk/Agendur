@@ -54,8 +54,8 @@ export function LegalPrivacyIntroAndRoles() {
               <strong>Agendur</strong>, con sede operativa en la Ciudad de México,
               Estados Unidos Mexicanos, y canal oficial de privacidad y protección
               de datos personales en{" "}
-              <a href="mailto:privacidad@agendur.app" className={privacyLinkClass}>
-                privacidad@agendur.app
+              <a href="mailto:datesync@datesync.me" className={privacyLinkClass}>
+                datesync@datesync.me
               </a>
               .
             </li>
