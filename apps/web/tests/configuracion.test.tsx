@@ -8,8 +8,11 @@ import { ConfiguracionTabSuscripcion } from "@/components/negocio/configuracion/
 import { ConfiguracionTabUsuarios } from "@/components/negocio/configuracion/ConfiguracionTabUsuarios";
 import { useConfiguracionForm } from "@/lib/hooks/use-configuracion-form";
 import { useConfiguracionPortal } from "@/lib/hooks/use-configuracion-portal";
+import { useNotificacionesForm } from "@/lib/hooks/use-notificaciones-form";
 import { usePersonal, type PersonalMiembro } from "@/lib/hooks/use-negocio-queries";
 import { useCreatePersonal, useUpdatePersonal } from "@/lib/hooks/use-negocio-mutations";
+import { DEFAULT_NOTIFICACIONES_CONFIG } from "@/lib/utils/notificaciones-plantillas";
+import type { NotificacionEnvioItem, NotificacionesConfig } from "@/lib/types";
 import { notify } from "@/lib/utils/toast";
 
 const mockConfiguracion = {
@@ -79,6 +82,8 @@ function renderWithClient(
       telefono: string;
       activa: boolean;
     }>;
+    notificaciones?: NotificacionesConfig | null;
+    notificacionesHistorial?: NotificacionEnvioItem[];
   },
 ) {
   const client = createTestQueryClient();
@@ -119,6 +124,14 @@ function renderWithClient(
     if (options?.sucursales !== undefined) {
       client.setQueryData(["negocio", "sucursales"], {
         sucursales: options.sucursales,
+      });
+    }
+    if (options?.notificaciones !== null) {
+      client.setQueryData(["negocio", "notificaciones"], {
+        configuracion: options?.notificaciones ?? DEFAULT_NOTIFICACIONES_CONFIG,
+      });
+      client.setQueryData(["negocio", "notificaciones", "historial"], {
+        envios: options?.notificacionesHistorial ?? [],
       });
     }
   }
@@ -316,28 +329,81 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("opacity-60 cursor-not-allowed");
   });
 
-  it("debe renderizar Plantillas de Notificaciones con Próximamente, editor deshabilitado y selectores de previsualización activos", () => {
-    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="plantillas" />);
+  it("debe renderizar Plantillas de Notificaciones habilitada sin Próximamente/Beta con canales Email, WhatsApp y SMS", () => {
+    const { html, client } = renderWithClient(<ConfiguracionPage initialTab="plantillas" />, {
+      notificaciones: {
+        ...DEFAULT_NOTIFICACIONES_CONFIG,
+        proveedoresEstado: { email: true, whatsapp: false, sms: false },
+      },
+      notificacionesHistorial: [
+        {
+          id: "env-1",
+          citaId: null,
+          evento: "prueba",
+          canal: "email",
+          destinatario: "cliente@correo.com",
+          programadoPara: "2026-09-30T15:00:00Z",
+          estado: "enviado",
+          intentos: 1,
+          enviadoAt: "2026-09-30T15:00:05Z",
+          ultimoError: null,
+          createdAt: "2026-09-30T15:00:00Z",
+        },
+      ],
+    });
     client.clear();
 
     expect(html).toContain("Plantillas de Notificaciones");
-    expect(html).toContain("Próximamente");
-    expect(html).toContain("Personalización y envío automatizado próximamente disponible");
-    expect(html).toMatch(/<textarea[^>]*id="templateText"[^>]*disabled/);
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>\{cliente\}<\/button>/);
-    expect(html).toMatch(/<button[^>]*>.*WhatsApp.*<\/button>/);
-    expect(html).toMatch(/<button[^>]*>.*SMS.*<\/button>/);
-    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Confirmación inmediata<\/button>/);
+    expect(html).not.toContain("Próximamente");
+    expect(html).toContain("Email");
+    expect(html).toContain("WhatsApp");
+    expect(html).toContain("SMS");
+    expect(html).toContain("Conectado");
+    expect(html).toContain("Requiere configurar proveedor");
+    expect(html).toContain("Asunto del correo");
+    expect(html).toMatch(/<textarea[^>]*id="templateText"/);
+    expect(html).not.toMatch(/<textarea[^>]*id="templateText"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*>\{cliente\}<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>\{cliente\}<\/button>/);
+    expect(html).toContain("Vista Previa del Cliente");
+    expect(html).toContain("#TK-4820");
+    expect(html).toContain("border-dashed border-border");
+    expect(html).toContain("w-5 h-5 rounded-full bg-background border border-border");
+    expect(html).not.toContain("Beta");
     expect(html).toContain("Guardar cambios");
+    expect(html).toContain("Enviar prueba");
+    expect(html).toContain("cliente@correo.com");
+    expect(html).toContain("Enviado");
+
+    const loadingRes = renderWithClient(<ConfiguracionPage initialTab="plantillas" />, {
+      notificaciones: null,
+    });
+    loadingRes.client.clear();
+    expect(loadingRes.html).toContain('data-testid="notificaciones-loading"');
+    expect(loadingRes.html).toContain("skel-block");
   });
 
-  it("debe aislar el estado de plantillas por canal y tipo en useConfiguracionForm sin sobrescribirse entre tipos", async () => {
+  it("debe aislar estado de plantillas por canal (Email/WhatsApp/SMS) y evento en useNotificacionesForm", async () => {
+    const originalFetch = globalThis.fetch;
     await withMinimalDom(async (container) => {
       const client = createTestQueryClient();
-      let latestForm!: ReturnType<typeof useConfiguracionForm>;
+      client.setQueryData(["negocio", "notificaciones"], {
+        configuracion: DEFAULT_NOTIFICACIONES_CONFIG,
+      });
+      client.setQueryData(["negocio", "notificaciones", "historial"], { envios: [] });
+      const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+      globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+        calls.push({
+          url: String(url),
+          method: init?.method || "GET",
+          body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
+        });
+        return Promise.resolve(new Response(JSON.stringify({ ok: true, configuracion: DEFAULT_NOTIFICACIONES_CONFIG, envios: [] }), { status: 200 }));
+      }) as unknown as typeof fetch;
 
+      let latestForm!: ReturnType<typeof useNotificacionesForm>;
       function Harness() {
-        latestForm = useConfiguracionForm(mockConfiguracion, "plantillas");
+        latestForm = useNotificacionesForm();
         return null;
       }
 
@@ -352,38 +418,66 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
           );
         });
 
-        const initialRecWa = latestForm.plantillaWhatsApp;
-        const initialRecSms = latestForm.plantillaSMS;
+        expect(latestForm.canalActivo).toBe("email");
+        expect(latestForm.eventoActivo).toBe("recordatorio");
+        const initialRecEmail = latestForm.bodyActual;
 
         await act(async () => {
-          latestForm.setTipoPlantilla("confirmacion");
+          latestForm.setEventoActivo("confirmacion");
         });
-        const initialConfWa = latestForm.plantillaWhatsApp;
-        expect(initialConfWa).not.toBe(initialRecWa);
+        expect(latestForm.bodyActual).not.toBe(initialRecEmail);
 
         await act(async () => {
-          latestForm.setPlantillaWhatsApp("Confirmación personalizada");
-          latestForm.setCanalPlantilla("sms");
+          latestForm.setBodyActual("Confirmación por correo personalizada");
+          latestForm.setCanalActivo("whatsapp");
+        });
+        await act(async () => {
+          latestForm.setBodyActual("Confirmación WA personalizada");
+          latestForm.setCanalActivo("sms");
         });
         await act(async () => {
           latestForm.insertVariable("{cliente}");
-          latestForm.setTipoPlantilla("cancelacion");
+          latestForm.setEventoActivo("cancelacion");
         });
-        expect(latestForm.plantillaWhatsApp).not.toBe("Confirmación personalizada");
+        expect(latestForm.bodyActual).not.toContain("Confirmación");
 
         await act(async () => {
-          latestForm.setTipoPlantilla("recordatorio");
+          latestForm.setEventoActivo("recordatorio");
+          latestForm.setCanalActivo("email");
         });
-        expect(latestForm.plantillaWhatsApp).toBe(initialRecWa);
-        expect(latestForm.plantillaSMS).toBe(initialRecSms);
+        expect(latestForm.bodyActual).toBe(initialRecEmail);
 
         await act(async () => {
-          latestForm.setTipoPlantilla("confirmacion");
+          latestForm.setEventoActivo("confirmacion");
+          latestForm.setCanalActivo("email");
         });
-        expect(latestForm.plantillaWhatsApp).toBe("Confirmación personalizada");
-        expect(latestForm.plantillaSMS).toContain("{cliente}");
+        expect(latestForm.bodyActual).toBe("Confirmación por correo personalizada");
+
+        await act(async () => {
+          latestForm.setCanalActivo("whatsapp");
+        });
+        expect(latestForm.bodyActual).toBe("Confirmación WA personalizada");
+
+        await act(async () => {
+          latestForm.setCanalActivo("sms");
+        });
+        expect(latestForm.bodyActual).toContain("{cliente}");
+
+        await act(async () => {
+          latestForm.resetCurrentTemplate();
+        });
+        expect(latestForm.bodyActual).toBe(DEFAULT_NOTIFICACIONES_CONFIG.plantillas.confirmacion.sms);
+
+        await act(async () => {
+          await latestForm.handleSave();
+          await latestForm.handleSendTest("5512345678");
+        });
+        expect(calls.some((c) => c.url === "/api/negocio/notificaciones" && c.method === "PUT")).toBe(true);
+        expect(calls.some((c) => c.url === "/api/negocio/notificaciones/prueba" && c.method === "POST" && c.body?.destino === "5512345678")).toBe(true);
       } finally {
         await cleanupMountedRoot(root, client);
+        notify.clear();
+        globalThis.fetch = originalFetch;
       }
     });
   });

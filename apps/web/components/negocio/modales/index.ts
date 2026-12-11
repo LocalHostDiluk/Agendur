@@ -5,6 +5,7 @@ export * from "./ServicioModalFields";
 export * from "./ModalNuevaCitaManual";
 export * from "./ModalNuevaCitaManualContent";
 export * from "./ModalCitaManualClientFields";
+export * from "./ModalCitaManualClientSearch";
 export * from "./ModalCitaManualScheduleFields";
 export * from "./HorariosEspecialesPanel";
 export * from "./HorariosEspecialesForm";

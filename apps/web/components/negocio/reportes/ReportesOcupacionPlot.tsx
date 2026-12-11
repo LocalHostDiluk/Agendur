@@ -5,30 +5,31 @@ import {
   BarChart,
   Bar,
   Cell,
+  LabelList,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { OCUPACION_SUCURSALES_DATA } from "@/lib/utils/reportes-data";
 import { ReportesTooltip } from "./ReportesTooltip";
+import type { ReporteOcupacionSucursal } from "@/lib/types";
 
-export function ReportesOcupacionPlot() {
+export interface ReportesOcupacionPlotProps {
+  data: ReporteOcupacionSucursal[];
+  moneda?: string;
+}
+
+export function ReportesOcupacionPlot({ data, moneda = "MXN" }: ReportesOcupacionPlotProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart
-        data={OCUPACION_SUCURSALES_DATA}
-        margin={{ top: 20, right: 10, left: -15, bottom: 5 }}
+        data={data}
+        layout="vertical"
+        margin={{ top: 10, right: 44, left: 8, bottom: 5 }}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
         <XAxis
-          dataKey="sucursal"
-          stroke="var(--text-muted)"
-          fontSize={12}
-          tickLine={false}
-          axisLine={{ stroke: "var(--border)" }}
-        />
-        <YAxis
+          type="number"
           stroke="var(--text-muted)"
           fontSize={12}
           tickLine={false}
@@ -36,18 +37,29 @@ export function ReportesOcupacionPlot() {
           domain={[0, 100]}
           tickFormatter={(val) => `${val}%`}
         />
+        <YAxis
+          type="category"
+          dataKey="sucursal"
+          stroke="var(--text-muted)"
+          fontSize={12}
+          width={110}
+          tickLine={false}
+          axisLine={{ stroke: "var(--border)" }}
+        />
         <Tooltip
           cursor={{ fill: "var(--surface-alt)", opacity: 0.6 }}
-          content={<ReportesTooltip unit="%" />}
+          content={<ReportesTooltip unit="ocupacion" moneda={moneda} />}
         />
-        <Bar
-          dataKey="ocupacion"
-          radius={[6, 6, 0, 0]}
-          isAnimationActive={false}
-        >
-          {OCUPACION_SUCURSALES_DATA.map((entry, index) => (
-            <Cell key={`bar-cell-${index}`} fill={entry.color} />
+        <Bar dataKey="ocupacion" radius={[0, 6, 6, 0]} isAnimationActive={false} barSize={24}>
+          {data.map((entry, index) => (
+            <Cell key={`bar-cell-${entry.sucursalId || index}`} fill={entry.color} />
           ))}
+          <LabelList
+            dataKey="ocupacion"
+            position="right"
+            formatter={(val) => `${val ?? 0}%`}
+            style={{ fill: "var(--text-primary)", fontSize: 11, fontFamily: "var(--font-mono)", fontWeight: 700 }}
+          />
         </Bar>
       </BarChart>
     </ResponsiveContainer>

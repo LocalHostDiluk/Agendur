@@ -1,18 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import {
+  WIZARD_MISSING_HINTS,
+  WIZARD_STEPS,
+  focusStepHeading,
+  type StepItem,
+  type StepKey,
+} from "@/lib/utils/booking-wizard";
 
-export type StepKey = "sucursal" | "fecha" | "servicio" | "hora" | "datos";
-export interface StepItem { key: StepKey; label: string; title: string; }
-
-const STEPS_BASE: StepItem[] = [
-  { key: "sucursal", label: "Sucursal", title: "¿En qué sucursal?" },
-  { key: "fecha", label: "Fecha", title: "Elige el día" },
-  { key: "servicio", label: "Servicio", title: "¿Qué servicio necesitas?" },
-  { key: "hora", label: "Hora", title: "Elige tu horario" },
-  { key: "datos", label: "Datos", title: "Solo faltan tus datos" },
-];
-const STEPS = { multi: STEPS_BASE, single: STEPS_BASE.slice(1) };
+export type { StepKey, StepItem };
 
 export interface UseBookingWizardOptions {
   isMultiBranch: boolean;
@@ -29,7 +26,7 @@ export function useBookingWizard({ isMultiBranch, isStepValid: customCheck }: Us
   const [notice, setNotice] = useState("");
 
   const activeStepKey: StepKey = !isMultiBranch && currentStepKey === "sucursal" ? "fecha" : currentStepKey;
-  const stepsList = isMultiBranch ? STEPS.multi : STEPS.single;
+  const stepsList = isMultiBranch ? WIZARD_STEPS.multi : WIZARD_STEPS.single;
   const currentStepIndex = stepsList.findIndex((s) => s.key === activeStepKey);
   const currentStepTitle = stepsList[currentStepIndex]?.title || "";
 
@@ -42,8 +39,9 @@ export function useBookingWizard({ isMultiBranch, isStepValid: customCheck }: Us
     return false;
   };
   const canAdvance = isStepValid(activeStepKey);
+  const missingHint = canAdvance ? "" : WIZARD_MISSING_HINTS[activeStepKey];
 
-  const notify = (cond: boolean) => {
+  const notifyUpdate = (cond: boolean) => {
     if (!cond) return;
     setNotice("Actualizamos los horarios disponibles.");
     setTimeout(() => setNotice(""), 3500);
@@ -52,45 +50,47 @@ export function useBookingWizard({ isMultiBranch, isStepValid: customCheck }: Us
   const handleSelectSucursal = (id: string) => {
     if (id === selectedSucursalId) return;
     setSelectedSucursalId(id);
-    setServicioId("");
-    setHora("");
-    notify(Boolean(servicioId || hora));
+    setServicioId(""); setProfesionalId(""); setHora("");
+    notifyUpdate(Boolean(servicioId || hora));
   };
   const handleSelectFecha = (newDate: string) => {
     if (newDate === fecha) return;
     setFecha(newDate);
-    setServicioId("");
-    setHora("");
-    notify(Boolean(servicioId || hora));
+    setServicioId(""); setProfesionalId(""); setHora("");
+    notifyUpdate(Boolean(servicioId || hora));
   };
   const handleSelectServicio = (id: string) => {
     if (id === servicioId) return;
-    setServicioId(id);
-    setHora("");
-    notify(Boolean(hora));
+    setServicioId(id); setHora("");
+    notifyUpdate(Boolean(hora));
   };
   const handleNextStep = () => {
     if (canAdvance && currentStepIndex < stepsList.length - 1) {
-      setCurrentStepKey(stepsList[currentStepIndex + 1].key);
+      const nextKey = stepsList[currentStepIndex + 1].key;
+      setCurrentStepKey(nextKey);
+      focusStepHeading(nextKey);
     }
   };
   const handlePrevStep = () => {
-    if (currentStepIndex > 0) setCurrentStepKey(stepsList[currentStepIndex - 1].key);
+    if (currentStepIndex > 0) {
+      const prevKey = stepsList[currentStepIndex - 1].key;
+      setCurrentStepKey(prevKey);
+      focusStepHeading(prevKey);
+    }
   };
   const handleGoToStep = (targetKey: StepKey) => {
     const idx = stepsList.findIndex((s) => s.key === targetKey);
-    if (idx < currentStepIndex) setCurrentStepKey(targetKey);
+    if (idx < currentStepIndex) {
+      setCurrentStepKey(targetKey);
+      focusStepHeading(targetKey);
+    }
   };
 
   return {
-    currentStepKey, setCurrentStepKey,
-    selectedSucursalId, setSelectedSucursalId,
-    fecha, setFecha,
-    servicioId, setServicioId,
-    profesionalId, setProfesionalId,
-    hora, setHora,
-    notice, setNotice,
-    activeStepKey, canAdvance, currentStepIndex, currentStepTitle, isStepValid, stepsList,
+    currentStepKey, setCurrentStepKey, selectedSucursalId, setSelectedSucursalId,
+    fecha, setFecha, servicioId, setServicioId, profesionalId, setProfesionalId,
+    hora, setHora, notice, setNotice, activeStepKey, canAdvance, missingHint,
+    currentStepIndex, currentStepTitle, isStepValid, stepsList,
     handleSelectSucursal, handleSelectFecha, handleSelectServicio,
     handleNextStep, handlePrevStep, handleGoToStep,
   };

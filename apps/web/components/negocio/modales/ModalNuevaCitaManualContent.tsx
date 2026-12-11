@@ -98,6 +98,12 @@ export function ModalNuevaCitaManualContent({
             notasCliente={form.notasCliente}
             onChangeNotas={form.setNotasCliente}
             isSubmitting={form.isSubmitting}
+            onSelectCliente={(c) => {
+              form.setClienteNombre(c.nombre);
+              form.setClienteApellido(c.apellido ?? "");
+              form.setClientePhone(c.telefono ?? "");
+              form.setClienteEmail(c.email ?? "");
+            }}
           />
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border mt-6">

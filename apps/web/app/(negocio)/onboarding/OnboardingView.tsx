@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { useOnboardingForm } from "@/lib/hooks/use-onboarding-form";
 import {
@@ -11,7 +12,7 @@ import { OnboardingFirstBranchFields } from "@/components/negocio/onboarding/Onb
 import { OnboardingLoading } from "./loading";
 
 export function OnboardingView() {
-  const { auth, sucursales, saving, formError, save, isLoading, hasError, values, setters } =
+  const { auth, sucursales, saving, formError, save, isOwner, retry, isLoading, hasError, values, setters } =
     useOnboardingForm();
 
   if (isLoading) {
@@ -24,15 +25,31 @@ export function OnboardingView() {
       </div>
     );
   }
-  if (hasError) {
+  if ((sucursales?.sucursales.length ?? 0) > 0) {
+    return <OnboardingCompleteCard />;
+  }
+  if (!isOwner) {
     return (
-      <div className="mx-auto max-w-xl p-6 bg-surface border border-danger/30 rounded-[var(--radius-md)]">
-        <p role="alert" className="text-sm text-danger">No pudimos cargar los datos de tu negocio. Recarga la página o vuelve a iniciar sesión.</p>
+      <div className="mx-auto max-w-xl p-6 bg-surface border border-border rounded-[var(--radius-md)] space-y-4">
+        <p className="text-sm text-text-secondary">Solo el propietario del negocio puede completar la configuración inicial.</p>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center justify-center rounded-[var(--radius-md)] bg-[var(--action-bg)] text-[var(--action-fg)] hover:bg-[var(--action-hover)] px-4 h-10 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
+        >
+          Volver al panel
+        </Link>
       </div>
     );
   }
-  if ((sucursales?.sucursales.length ?? 0) > 0) {
-    return <OnboardingCompleteCard />;
+  if (hasError) {
+    return (
+      <div className="mx-auto max-w-xl p-6 bg-surface border border-danger/30 rounded-[var(--radius-md)] space-y-3">
+        <p role="alert" className="text-sm text-danger">No pudimos cargar los datos de tu negocio. Recarga la página o vuelve a iniciar sesión.</p>
+        <Button type="button" variant="secondary" size="sm" onClick={retry}>
+          Reintentar
+        </Button>
+      </div>
+    );
   }
 
   return (

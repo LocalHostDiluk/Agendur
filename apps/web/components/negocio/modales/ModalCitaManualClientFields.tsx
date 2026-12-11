@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import type { ClienteBusquedaItem } from "@/lib/types";
+import { ModalCitaManualClientSearch } from "./ModalCitaManualClientSearch";
 
 export interface ModalCitaManualClientFieldsProps {
   clienteNombre: string;
@@ -14,6 +16,7 @@ export interface ModalCitaManualClientFieldsProps {
   notasCliente: string;
   onChangeNotas: (val: string) => void;
   isSubmitting: boolean;
+  onSelectCliente?: (cliente: ClienteBusquedaItem) => void;
 }
 
 export function ModalCitaManualClientFields({
@@ -28,9 +31,13 @@ export function ModalCitaManualClientFields({
   notasCliente,
   onChangeNotas,
   isSubmitting,
+  onSelectCliente,
 }: ModalCitaManualClientFieldsProps) {
   return (
     <>
+      {onSelectCliente && (
+        <ModalCitaManualClientSearch onSelectCliente={onSelectCliente} isDisabled={isSubmitting} />
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label

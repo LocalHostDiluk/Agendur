@@ -10,6 +10,7 @@ export interface LoginFormFieldsProps {
   loading: boolean; onSubmit: (e: React.FormEvent) => void;
   emailError?: string; passwordError?: string;
   onForgotPassword?: () => void; resetLoading?: boolean; resetMessage?: string;
+  unconfirmedEmail?: string; resendLoading?: boolean; onResendConfirmation?: () => void;
 }
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape";
@@ -29,6 +30,7 @@ export function LoginFormFields({
   email, setEmail, password, setPassword, showPassword, setShowPassword,
   loading, onSubmit, emailError, passwordError,
   onForgotPassword, resetLoading, resetMessage,
+  unconfirmedEmail, resendLoading, onResendConfirmation,
 }: LoginFormFieldsProps) {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -88,6 +90,30 @@ export function LoginFormFields({
         <p role="status" className="text-[12px] text-text-secondary bg-surface-alt border border-border rounded-md p-2.5">
           {resetMessage}
         </p>
+      )}
+
+      {unconfirmedEmail && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="text-[12px] text-text-primary bg-warning-soft border border-warning/30 rounded-md p-3 space-y-2"
+        >
+          <p>
+            Tu correo <span className="font-medium">{unconfirmedEmail}</span> aún no ha sido confirmado. Revisa tu bandeja de entrada o solicita un nuevo enlace.
+          </p>
+          <button
+            type="button"
+            onClick={onResendConfirmation}
+            disabled={resendLoading}
+            className={cn(
+              "inline-flex items-center gap-1.5 text-[12px] font-medium text-grape hover:underline disabled:opacity-50 cursor-pointer rounded-xs",
+              FOCUS_RING,
+            )}
+          >
+            {resendLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+            <span>{resendLoading ? "Reenviando..." : "Reenviar correo de confirmación"}</span>
+          </button>
+        </div>
       )}
 
       <button

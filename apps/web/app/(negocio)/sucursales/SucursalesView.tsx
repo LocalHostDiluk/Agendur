@@ -73,6 +73,12 @@ export function SucursalesView() {
         modalSucursalOpen={modalSucursalOpen && canWriteBranches}
         onCloseModalSucursal={() => { setModalSucursalOpen(false); setSucursalToEdit(null); }}
         sucursalToEdit={sucursalToEdit}
+        isFirstBranch={sucursales.length === 0 && !sucursalToEdit}
+        sucursalDefaults={{
+          ciudad: auth?.negocio?.ciudad ?? "",
+          telefono: auth?.perfil?.telefono ?? "",
+          zonaHoraria: auth?.negocio?.zona_horaria ?? "America/Mexico_City",
+        }}
         modalServicioOpen={modalServicioOpen && canWriteServices}
         onCloseModalServicio={() => { setModalServicioOpen(false); setServicioToEdit(null); }}
         servicioToEdit={servicioToEdit}

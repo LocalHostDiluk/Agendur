@@ -20,6 +20,8 @@ mock.module("next/navigation", () => ({
 import ConfiguracionPage from "@/app/(negocio)/configuracion/ConfiguracionView";
 import PagosPage from "@/app/(negocio)/pagos/page";
 import ReportesPage from "@/app/(negocio)/reportes/page";
+import { DEFAULT_NOTIFICACIONES_CONFIG } from "@/lib/utils/notificaciones-plantillas";
+import type { ReporteNegocioData } from "@/lib/types";
 
 const mockAuthMe = {
   user: { id: "user-owner-1", email: "admin@estudiospa.com" },
@@ -149,6 +151,43 @@ function renderWithClient(
     client.setQueryData(["negocio", "sucursales"], mockSucursales);
   }
 
+  client.setQueryData(["negocio", "notificaciones"], {
+    configuracion: DEFAULT_NOTIFICACIONES_CONFIG,
+  });
+  client.setQueryData(["negocio", "notificaciones", "historial"], {
+    envios: [],
+  });
+
+  const mockReporte: ReporteNegocioData = {
+    periodo: {
+      rango: "30d", fechaInicio: "2026-04-10", fechaFin: "2026-05-09",
+      prevFechaInicio: "2026-03-11", prevFechaFin: "2026-04-09", dias: 30, granularidad: "semanal",
+    },
+    alcance: { role: "owner", sucursalId: null, sucursalNombre: "Todas las sedes", soloPropias: false },
+    moneda: "MXN", negocioNombre: "Studio Spa & Belleza",
+    kpis: {
+      ocupacionPromedio: 78.4, ocupacionDeltaPp: 4.2, modoOcupacion: "capacidad",
+      citasCompletadas: 142, citasConfirmadas: 12, citasTotales: 162, citasCompletadasDelta: 12,
+      ingresosPeriodo: 59640, ingresosCompletados: 54000, ingresosDeltaPct: 10.5,
+      ticketPromedio: 420, ticketDelta: 35, tasaInasistencias: 3.7, tasaInasistenciasDeltaPp: -0.8,
+      totalNoAsistio: 4, totalCanceladas: 2,
+    },
+    ocupacionPorSucursal: [
+      { sucursalId: "suc-1", sucursal: "Sucursal Matriz Centro", ocupacion: 84, citas: 90, citasCompletadas: 80, ingresos: 38000, minutosOcupados: 3000, capacidadMinutos: 3570, color: "#6e49a6" },
+    ],
+    serviciosPopulares: [
+      { servicioId: "srv-1", name: "Corte & Estilo", citas: 54, ingresos: 22680, porcentaje: 38, color: "#6e49a6" },
+    ],
+    inasistenciasSerie: [
+      { key: "sem-1", fecha: "1-7 may", tasa: 3.7, inasistencias: 2, canceladas: 1, noAsistio: 1, totalCitas: 54 },
+    ],
+    rendimientoProfesionales: [
+      { profesionalId: "prof-1", nombre: "Ana López", sucursalNombre: "Sucursal Matriz Centro", totalCitas: 60, completadas: 54, noAsistio: 1, canceladas: 1, ocupacion: 84, ingresos: 25200, ticketPromedio: 450 },
+    ],
+    generadoEn: "2026-05-09T12:00:00Z",
+  };
+  client.setQueryData(["negocio", "reportes", { rango: "30d", sucursalId: null }], { reporte: mockReporte });
+
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>{element}</QueryClientProvider>
   );
@@ -200,26 +239,24 @@ describe("Suite de Vistas Extendidas & Auditoría de Consistencia Global — Fas
       expect(html).toContain("Citas y reservas ilimitadas");
     });
 
-    it("la pestaña de Plantillas incluye el preview de ticket y PendingBadge", () => {
+    it("la pestaña de Plantillas incluye canales activos, vista previa de ticket y sin badges Próximamente/Beta", () => {
       const html = renderWithClient(
         <ConfiguracionPage initialTab="plantillas" />
       );
 
       // Título y contexto de plantillas
       expect(html).toContain("Plantillas de Notificaciones");
+      expect(html).toContain("Email");
       expect(html).toContain("WhatsApp");
       expect(html).toContain("SMS");
+      expect(html).not.toContain("Próximamente");
+      expect(html).not.toContain("Beta");
 
       // Preview interactivo de ticket risográfico con folio y perforación (§5.6)
       expect(html).toContain("Vista Previa del Cliente");
       expect(html).toContain("#TK-4820");
       expect(html).toContain("border-dashed border-border");
       expect(html).toContain("w-5 h-5 rounded-full bg-background border border-border");
-
-      // Badge de estado pendiente / beta
-      expect(html).toContain("border-dashed border-amber-500/30");
-      expect(html).toContain("bg-amber-500/10");
-      expect(html).toContain("Beta");
     });
 
     it("la pestaña de Usuarios y roles renderiza tabla accesible sin clases uppercase forzadas", () => {
@@ -321,20 +358,22 @@ describe("Suite de Vistas Extendidas & Auditoría de Consistencia Global — Fas
       expect(html).toContain("font-bricolage font-bold");
       expect(html).toContain("Reportes y Analítica");
       expect(html).toContain(
-        "Visualiza métricas operativas clave, rendimiento de sucursales y demanda de servicios."
+        "Visualiza métricas operativas reales, rendimiento de sucursales, demanda de servicios y equipo."
       );
     });
 
     it("renderiza métricas resumen en Space Mono 32px tabular-nums", () => {
       const html = renderWithClient(<ReportesPage />);
 
-      // Métricas KPI
+      // 4 Métricas KPI reales
       expect(html).toContain("Tasa de ocupación promedio");
       expect(html).toContain("78.4%");
       expect(html).toContain("Citas completadas");
       expect(html).toContain("142");
+      expect(html).toContain("Ingresos del periodo");
+      expect(html).toContain("59,640.00 MXN");
       expect(html).toContain("Ticket promedio");
-      expect(html).toContain("$420.00 MXN");
+      expect(html).toContain("420.00 MXN");
 
       // Cifra con estilo canónico de Space Mono 32px
       expect(html).toContain(
@@ -342,38 +381,25 @@ describe("Suite de Vistas Extendidas & Auditoría de Consistencia Global — Fas
       );
     });
 
-    it("renderiza botones de rango de fecha y botón de exportación marcado con PendingBadge", () => {
+    it("renderiza filtros de rango, sucursal y exportación CSV/PDF activos sin datos simulados", () => {
       const html = renderWithClient(<ReportesPage />);
 
-      // Filtros rápidos de rango
       expect(html).toContain("Últimos 7 días");
       expect(html).toContain("Últimos 30 días");
       expect(html).toContain("Este mes");
-
-      // Botón de exportar reporte con PendingBadge y banner de simulación
-      expect(html).toContain("Exportar reporte");
-      expect(html).toContain("Pendiente");
-      expect(html).toContain("border-dashed border-amber-500/30");
-      expect(html).toContain("Datos Simulados");
-      expect(html).toContain("Vista previa con datos simulados — Próximamente");
+      expect(html).toContain("Personalizado");
+      expect(html).toContain("Exportar CSV");
+      expect(html).toContain("Imprimir / PDF");
+      expect(html).toContain("Rendimiento por profesional");
+      expect(html).not.toContain("Datos Simulados");
     });
 
-    it("renderiza las 3 secciones de gráficas Recharts con tokens oficiales (§6)", () => {
+    it("renderiza las 3 secciones de gráficas Recharts conectadas a datos reales", () => {
       const html = renderWithClient(<ReportesPage />);
 
-      // Gráfica 1: Ocupación por Sucursal (BarChart)
       expect(html).toContain("Ocupación por Sucursal");
-      expect(html).toContain("Porcentaje de utilización de sillones y consultorios.");
-
-      // Gráfica 2: Servicios Más Solicitados (Donut PieChart)
       expect(html).toContain("Servicios Más Solicitados");
-      expect(html).toContain("Distribución porcentual sobre el total de citas atendidas.");
-
-      // Gráfica 3: Tasa de Inasistencias (AreaChart)
       expect(html).toContain("Tasa de Inasistencias");
-      expect(html).toContain("Seguimiento porcentual de citas no asistidas o canceladas sin previo aviso (§6).");
-
-      // Verificación de presencia de contenedores Recharts
       expect(html).toContain("recharts-responsive-container");
       const matchContainers = html.match(/recharts-responsive-container/g);
       expect(matchContainers?.length).toBe(3);

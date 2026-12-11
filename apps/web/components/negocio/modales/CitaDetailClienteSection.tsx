@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 export interface CitaDetailClienteSectionProps {
   nombreCliente: string;
   isClienteNuevo: boolean;
+  totalCitasCliente?: number;
   rawPhone: string;
   cleanPhone: string;
   waPhone: string;
@@ -16,6 +17,7 @@ export interface CitaDetailClienteSectionProps {
 export function CitaDetailClienteSection({
   nombreCliente,
   isClienteNuevo,
+  totalCitasCliente = 1,
   rawPhone,
   cleanPhone,
   waPhone,
@@ -108,7 +110,7 @@ export function CitaDetailClienteSection({
           <span className="font-medium text-text-primary">
             {isClienteNuevo
               ? "1 cita registrada (primera visita)"
-              : "Cliente recurrente con historial"}
+              : `${totalCitasCliente} citas registradas`}
           </span>
         </div>
       </div>

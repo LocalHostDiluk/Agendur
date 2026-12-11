@@ -2,16 +2,16 @@ import { SkeletonText, SkeletonCircle } from "@/components/ui/Skeleton";
 import {
   PortalCalendarSkeleton,
   PortalServicesSkeleton,
+  PortalHoursSkeleton,
 } from "./PortalStepSkeletons";
 
-export { PortalCalendarSkeleton, PortalServicesSkeleton };
+export { PortalCalendarSkeleton, PortalServicesSkeleton, PortalHoursSkeleton };
 
 /**
  * Skeleton completo del portal de reservas de clientes:
  * - Logo .skel-circle 48px
  * - Nombre .skel-text 140x20px
- * - Zona fija: calendario completo en skeleton sin dots
- * - 3 .skel-block para tarjetas de servicios
+ * - Solo estructura del primer paso real (calendario en semana Lun–Dom)
  */
 export function PortalSkeletons() {
   return (
@@ -26,9 +26,7 @@ export function PortalSkeletons() {
           <SkeletonCircle className="w-8 h-8 shrink-0" />
           <SkeletonText className="w-[140px] h-[20px]" />
         </div>
-        <span className="text-xs font-medium text-[#F3EEDF]/65 font-sans">
-          Agendur
-        </span>
+        <span className="text-xs font-medium text-[#F3EEDF]/65 font-sans">Agendur</span>
       </header>
 
       <aside className="hidden lg:flex w-[380px] shrink-0 bg-[#1D1720] text-[#F3EEDF] p-8 flex-col justify-between min-h-screen sticky top-0 border-r border-[#F3EEDF]/10">
@@ -43,9 +41,7 @@ export function PortalSkeletons() {
             <div className="text-center pb-2">
               <SkeletonText className="w-24 h-3 mx-auto" />
             </div>
-
             <div className="perforacion my-3" />
-
             <div className="space-y-3.5 py-1">
               {[1, 2, 3, 4, 5].map((i) => (
                 <div key={i} className="space-y-1">
@@ -54,16 +50,13 @@ export function PortalSkeletons() {
                 </div>
               ))}
             </div>
-
             <div className="perforacion my-3" />
-
             <div className="pt-1 flex items-baseline justify-between">
               <SkeletonText className="w-10 h-3" />
               <SkeletonText className="w-20 h-5" />
             </div>
           </div>
         </div>
-
         <p className="text-xs text-[#A39C8C] text-center font-sans pt-4">
           Reservas con <span className="text-grape font-semibold">Agendur</span>
         </p>
@@ -79,9 +72,7 @@ export function PortalSkeletons() {
                     <SkeletonCircle className="w-8 h-8" />
                     <SkeletonText className="w-14 h-3 hidden sm:inline" />
                   </div>
-                  {idx < 3 && (
-                    <div className="flex-1 h-0.5 mx-2 sm:mx-3 bg-border" />
-                  )}
+                  {idx < 3 && <div className="flex-1 h-0.5 mx-2 sm:mx-3 bg-border" />}
                 </div>
               ))}
             </div>
@@ -93,11 +84,6 @@ export function PortalSkeletons() {
           </div>
 
           <PortalCalendarSkeleton showAvailabilityDots={false} />
-
-          <div className="space-y-2 pt-2">
-            <SkeletonText className="w-36 h-4" />
-            <PortalServicesSkeleton />
-          </div>
         </div>
       </main>
     </div>

@@ -8,7 +8,7 @@ import { DashboardKpis } from "@/components/negocio/dashboard/DashboardKpis";
 import { DashboardGraficas } from "@/components/negocio/dashboard/DashboardGraficas";
 import { DashboardCitas } from "@/components/negocio/dashboard/DashboardCitas";
 import { useAuthMe } from "@/lib/hooks/use-auth-me";
-import { useSucursales, useServicios } from "@/lib/hooks/use-negocio-queries";
+import { useProfesionales, useSucursales, useServicios } from "@/lib/hooks/use-negocio-queries";
 import { useCitasNegocio, type CitasFiltros } from "@/lib/hooks/use-negocio-citas";
 import { useDashboardActions } from "@/lib/hooks/use-dashboard-actions";
 import { useCitasRealtime } from "@/lib/hooks/use-citas-realtime";
@@ -17,7 +17,7 @@ import type { NegocioConfig, Suscripcion } from "@/lib/types";
 import type { SubscriptionUsageStats } from "@/lib/payments/types";
 import { getDashboardIncomeMetrics, getDashboardOccupancy, getDashboardAbsences } from "@/lib/utils/dashboard-metrics";
 import { getDashboardDailySeries, getDashboardMonthlySeries } from "@/lib/utils/dashboard-series";
-import { getDashboardBannerDetails, getDashboardCurrentAppointments } from "@/lib/utils/dashboard-details";
+import { getDashboardBannerDetails, getDashboardCurrentAppointments, getDashboardPortalSetup } from "@/lib/utils/dashboard-details";
 import { getBusinessToday } from "@/lib/utils/business-date";
 import { DashboardLoading } from "./loading";
 
@@ -35,6 +35,7 @@ export function DashboardView({ initialCitasFiltros }: DashboardViewProps) {
   const { data: auth, isLoading: authLoading, isError: authError, refetch: refetchAuth } = useAuthMe();
   const { data: sucursalesResponse, refetch: refetchSucursales } = useSucursales();
   const { data: serviciosResponse } = useServicios();
+  const { data: profesionalesResponse } = useProfesionales();
   const { data: citasResponse, isLoading: citasLoading, isError: citasError, refetch: refetchCitas } = useCitasNegocio(initialCitasFiltros);
 
   const cachedSub = queryClient.getQueryData<{ data?: Partial<SubscriptionUsageStats> & { suscripcion?: Suscripcion } }>(["negocio", "suscripcion"]);
@@ -83,13 +84,18 @@ export function DashboardView({ initialCitasFiltros }: DashboardViewProps) {
   if (authLoading) return <DashboardLoading />;
   const isSyncError = Boolean(authError || !auth);
   const isOnboardingRequired = !isSyncError && auth?.onboardingStatus === "required";
+  const portalSetup = getDashboardPortalSetup({
+    sucursalesCount: sucursalesList.length,
+    servicios: serviciosResponse?.servicios,
+    profesionales: profesionalesResponse?.profesionales,
+  });
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <DashboardBanners
         {...bannerDetails} isSyncError={isSyncError} isOnboardingRequired={isOnboardingRequired}
         negocioSlug={negocioSlug} copied={copied} copyBookingUrl={copyBookingUrl}
-        handleRetryAll={handleRetryAll} isRetrying={isRetrying}
+        handleRetryAll={handleRetryAll} isRetrying={isRetrying} portalSetup={portalSetup}
       />
       {(isSyncError || isOnboardingRequired) && <DashboardAtajos sucursalesCount={sucursalesList.length} />}
       <DashboardKpis

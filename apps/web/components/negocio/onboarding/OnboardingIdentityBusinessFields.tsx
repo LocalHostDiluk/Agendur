@@ -2,9 +2,10 @@
 
 import { memo } from "react";
 import { PendingBadge } from "@/components/ui/PendingBadge";
+import { ZONAS_HORARIAS } from "@/lib/utils/modal-sucursal-constants";
 
 export const onboardingFieldClass =
-  "w-full bg-surface-alt/50 border border-border focus:border-grape focus:ring-1 focus:ring-grape rounded-[var(--radius-md)] px-3 py-2 text-sm text-text-primary placeholder:text-text-muted transition-colors outline-hidden";
+  "w-full bg-surface-alt/50 border border-border focus:border-grape focus:ring-1 focus:ring-grape rounded-[var(--radius-md)] px-3 py-2 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape";
 export const onboardingLabelClass = "space-y-1.5 text-xs font-medium text-text-secondary";
 
 export interface OnboardingIdentityBusinessProps {
@@ -40,6 +41,8 @@ export const OnboardingIdentityBusinessFields = memo(function OnboardingIdentity
   setPais,
   setZonaHoraria,
 }: OnboardingIdentityBusinessProps) {
+  const hasCustomZone = Boolean(zonaHoraria) && !ZONAS_HORARIAS.some((tz) => tz.value === zonaHoraria);
+
   return (
     <>
       <section
@@ -65,6 +68,7 @@ export const OnboardingIdentityBusinessFields = memo(function OnboardingIdentity
           <input
             name="telefono_perfil"
             type="tel"
+            inputMode="tel"
             className={`${onboardingFieldClass} font-mono tabular-nums`}
             value={telefonoPerfilValue}
             onChange={(e) => setTelefonoPerfil(e.target.value)}
@@ -102,22 +106,21 @@ export const OnboardingIdentityBusinessFields = memo(function OnboardingIdentity
         </label>
         <label className={onboardingLabelClass}>
           <span>Zona horaria IANA</span>
-          <input
+          <select
             name="zona_horaria"
-            className={onboardingFieldClass}
+            className={`select-native ${onboardingFieldClass} cursor-pointer`}
             value={zonaHoraria}
             onChange={(e) => setZonaHoraria(e.target.value)}
-            placeholder="America/Monterrey"
-            list="zonas-horarias"
             required
-          />
+          >
+            {hasCustomZone && <option value={zonaHoraria}>{zonaHoraria}</option>}
+            {ZONAS_HORARIAS.map((tz) => (
+              <option key={tz.value} value={tz.value}>
+                {tz.label} ({tz.value})
+              </option>
+            ))}
+          </select>
         </label>
-        <datalist id="zonas-horarias">
-          <option value="America/Monterrey" />
-          <option value="America/Mexico_City" />
-          <option value="America/Cancun" />
-          <option value="America/Tijuana" />
-        </datalist>
         <p className="text-xs text-text-muted sm:col-span-2">
           Selecciona la zona donde opera tu negocio; no uses la zona de tu dispositivo si es distinta.
         </p>

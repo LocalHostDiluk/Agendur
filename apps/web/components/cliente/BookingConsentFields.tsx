@@ -15,7 +15,7 @@ export interface BookingConsentFieldsProps {
 }
 
 const CHECKBOX_CLASS =
-  "mt-0.5 w-4 h-4 rounded border-border accent-grape text-grape cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape";
+  "mt-0.5 w-4 h-4 rounded border-border accent-[var(--portal-accent,#6E49A6)] text-[var(--portal-accent,#6E49A6)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent,#6E49A6)]";
 
 export function BookingConsentFields({
   privacidad,
@@ -45,7 +45,7 @@ export function BookingConsentFields({
             <Link
               href="/legal/privacidad"
               target="_blank"
-              className="text-grape underline font-medium rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
+              className="text-[var(--portal-accent,#6E49A6)] underline font-medium rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-accent,#6E49A6)]"
             >
               aviso de privacidad
             </Link>{" "}
@@ -65,9 +65,7 @@ export function BookingConsentFields({
         <div className="space-y-1">
           <p className="text-xs text-text-secondary">
             Política de cancelación:{" "}
-            <span className="font-semibold text-text-primary">
-              {politicaCancelacion}
-            </span>
+            <span className="font-semibold text-text-primary">{politicaCancelacion}</span>
           </p>
           <label className="flex items-start gap-2.5 text-xs text-text-secondary cursor-pointer">
             <input

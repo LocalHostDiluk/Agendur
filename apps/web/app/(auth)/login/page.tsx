@@ -9,7 +9,7 @@ export default function LoginPage() {
   const {
     email, setEmail, password, setPassword, showPassword, setShowPassword,
     loading, emailError, passwordError, resetMessage, resetLoading,
-    handleSubmit, handleForgotPassword,
+    unconfirmedEmail, resendLoading, handleSubmit, handleForgotPassword, handleResendConfirmation,
   } = useLoginForm();
 
   return (
@@ -37,6 +37,9 @@ export default function LoginPage() {
         onForgotPassword={handleForgotPassword}
         resetLoading={resetLoading}
         resetMessage={resetMessage}
+        unconfirmedEmail={unconfirmedEmail}
+        resendLoading={resendLoading}
+        onResendConfirmation={handleResendConfirmation}
       />
 
       <div className="relative">

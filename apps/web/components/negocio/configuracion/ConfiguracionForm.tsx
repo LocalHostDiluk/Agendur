@@ -76,7 +76,7 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
   const accountEmail = authData?.user?.email ?? "";
   const portal = useConfiguracionPortal(configuracion.slug, accountEmail);
 
-  const isEditableTab = form.activeTab === "perfil" || form.activeTab === "politicas" || form.activeTab === "plantillas";
+  const isEditableTab = form.activeTab === "perfil" || form.activeTab === "politicas";
   const suscripcion = suscripcionData?.data.suscripcion ?? authData?.suscripcion;
   const sucursalesUsadas = suscripcionData?.data.sucursales_usadas ?? 1;
   const sucursalesLimite = suscripcionData?.data.sucursales_limite ?? suscripcion?.limite_sucursales ?? 1;
@@ -96,7 +96,7 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
       <form onSubmit={isEditableTab ? form.handleSave : (e) => e.preventDefault()} className="space-y-6">
         {form.activeTab === "perfil" && (
           <div className="space-y-6">
-            <ConfiguracionTabPortal slug={configuracion.slug} copied={portal.copied} onCopyLink={portal.handleCopyLink} />
+            <ConfiguracionTabPortal slug={configuracion.slug} copied={portal.copied} onCopyLink={portal.handleCopyLink} portalColorAcento={form.portalColorAcento} onChangePortalAccent={form.setPortalColorAcento} />
             <ConfiguracionTabNegocio negocioId={authData?.negocio?.id} {...form} />
             <ConfiguracionTabSeguridad accountEmail={accountEmail} deletingAccount={portal.deletingAccount} onRequestDelete={() => portal.setDeleteDialogOpen(true)} />
           </div>
@@ -106,7 +106,7 @@ export function ConfiguracionForm({ configuracion, initialTab = "perfil" }: Conf
         {form.activeTab === "usuarios" &&
           (canReadStaff ? <ConfiguracionUsuariosConPermiso {...usuariosProps} /> : <ConfiguracionTabUsuarios {...usuariosProps} />)}
         {form.activeTab === "plantillas" && (
-          <ConfiguracionTabRecordatorios {...form} sucursalNombre={sucursalesData?.sucursales?.[0]?.nombre || "Sucursal Principal"} slug={configuracion.slug} />
+          <ConfiguracionTabRecordatorios sucursalNombre={sucursalesData?.sucursales?.[0]?.nombre || "Sucursal Principal"} nombreNegocio={form.nombreNegocio} slug={configuracion.slug} accountEmail={accountEmail} />
         )}
         {form.activeTab === "suscripcion" && (
           <ConfiguracionTabSuscripcion

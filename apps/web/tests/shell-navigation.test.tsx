@@ -65,16 +65,13 @@ describe("Shell & Navigation Alignment — Agendur Design System (§5.1, §5.2, 
       expect(html).toContain("Configuración");
     });
 
-    it("deshabilita /reportes con badge Pronto y mantiene /pagos habilitado", () => {
+    it("habilita /pagos (fidelidad) y /reportes como enlaces activos", () => {
       currentPathname = "/dashboard";
       const html = renderWithProviders(<Sidebar isOpen={false} isCollapsed={false} />);
 
-      expect(html).toContain('href="/pagos"');
-      expect(html).toContain('data-href="/reportes"');
-      expect(html).toContain('aria-disabled="true"');
-      expect(html).toContain("Pronto");
+      expect(html).toMatch(/<a[^>]*\shref="\/pagos"/);
+      expect(html).toMatch(/<a[^>]*\shref="\/reportes"/);
       expect(html).not.toContain("Nuevo");
-      expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
       expect(html).toContain('aria-current="page"');
     });
 
@@ -158,15 +155,14 @@ describe("Shell & Navigation Alignment — Agendur Design System (§5.1, §5.2, 
       expect(html).toContain("Reportes");
       expect(html).toContain("Más");
 
-      // Rutas de navegación activas y módulos deshabilitados con "Pronto"
+      // Rutas de navegación activas (/reportes habilitado) y /pagos pendiente con "Pronto"
       expect(html).toContain('href="/dashboard"');
       expect(html).toContain('href="/agendas"');
+      expect(html).toContain('href="/reportes"');
       expect(html).toContain('data-href="/pagos"');
-      expect(html).toContain('data-href="/reportes"');
       expect(html).toContain('aria-disabled="true"');
       expect(html).toContain("Pronto");
       expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
-      expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
     });
 
     it("renderiza el FAB flotante de Nueva Cita con fondo --grape", () => {
@@ -216,10 +212,10 @@ describe("Shell & Navigation Alignment — Agendur Design System (§5.1, §5.2, 
   });
 
   describe("Controles reales del Shell (INC-08: Búsqueda ⌘K y Selector de Sucursal)", () => {
-    it("filtra secciones activas y atajos excluyendo /reportes, y navega en handleSearchSubmit", () => {
+    it("filtra secciones activas (incluidos /pagos y /reportes) y navega en handleSearchSubmit", () => {
       const allResults = filterShellSearch("");
       expect(allResults.some((item) => item.href === "/pagos")).toBe(true);
-      expect(allResults.some((item) => item.href === "/reportes")).toBe(false);
+      expect(allResults.some((item) => item.href === "/reportes")).toBe(true);
       expect(allResults.some((item) => item.href === "/configuracion?tab=suscripcion")).toBe(true);
       expect(allResults.some((item) => item.href === "/personal")).toBe(true);
 

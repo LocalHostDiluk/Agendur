@@ -9,19 +9,23 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { INASISTENCIAS_DATA } from "@/lib/utils/reportes-data";
 import { ReportesTooltip } from "./ReportesTooltip";
+import type { ReporteInasistenciaPunto } from "@/lib/types";
 
-export function ReportesInasistenciasPlot() {
+export interface ReportesInasistenciasPlotProps {
+  data: ReporteInasistenciaPunto[];
+}
+
+export function ReportesInasistenciasPlot({ data }: ReportesInasistenciasPlotProps) {
+  const maxTasa = data.reduce((max, pt) => (pt.tasa > max ? pt.tasa : max), 0);
+  const yMax = Math.max(10, Math.min(100, Math.ceil(maxTasa / 5) * 5));
+
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart
-        data={INASISTENCIAS_DATA}
-        margin={{ top: 20, right: 15, left: -20, bottom: 5 }}
-      >
+      <AreaChart data={data} margin={{ top: 20, right: 15, left: -12, bottom: 5 }}>
         <defs>
           <linearGradient id="dangerGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#d14343" stopOpacity={0.12} />
+            <stop offset="5%" stopColor="#d14343" stopOpacity={0.14} />
             <stop offset="95%" stopColor="#d14343" stopOpacity={0.02} />
           </linearGradient>
         </defs>
@@ -38,14 +42,14 @@ export function ReportesInasistenciasPlot() {
           fontSize={12}
           tickLine={false}
           axisLine={{ stroke: "var(--border)" }}
-          domain={[0, 10]}
+          domain={[0, yMax]}
           tickFormatter={(val) => `${val}%`}
         />
-        <Tooltip content={<ReportesTooltip unit="%" />} />
+        <Tooltip content={<ReportesTooltip unit="inasistencia" />} />
         <Area
           type="monotone"
           dataKey="tasa"
-          name="Tasa de Inasistencia"
+          name="Tasa de inasistencia"
           stroke="#d14343"
           strokeWidth={2}
           fillOpacity={1}

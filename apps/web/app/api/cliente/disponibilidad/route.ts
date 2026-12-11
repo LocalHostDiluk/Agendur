@@ -1,5 +1,8 @@
 import { NextRequest } from "next/server";
-import { obtenerDisponibilidadDetallada } from "@/lib/backend/reservas/disponibilidad";
+import {
+  obtenerDisponibilidadDetallada,
+  obtenerProximasFechasDisponibles,
+} from "@/lib/backend/reservas/disponibilidad";
 import { enforceRateLimitResponse } from "@/lib/security/rate-limit";
 import { UUID } from "@/lib/schedules/special";
 import { isCalendarDate } from "@/lib/utils/business-date";
@@ -54,6 +57,12 @@ export async function GET(request: NextRequest) {
       profesionalId,
     });
 
+    const incluirSugerencias = searchParams.get("incluirSugerencias") === "1";
+    const proximasFechasDisponibles =
+      incluirSugerencias && horarios.length === 0
+        ? await obtenerProximasFechasDisponibles({ sucursalId, servicioId, fecha, profesionalId })
+        : undefined;
+
     return apiSuccess({
       sucursalId,
       servicioId,
@@ -61,6 +70,7 @@ export async function GET(request: NextRequest) {
       profesionalId: profesionalId || null,
       horarios,
       disponiblesPorHora,
+      ...(proximasFechasDisponibles ? { proximasFechasDisponibles } : {}),
     });
   } catch (error: unknown) {
     return apiError(error, "Error al consultar disponibilidad.", {

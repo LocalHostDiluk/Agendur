@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
 import { apiError } from "@/lib/utils/api-error";
 import { listNegocioAccess } from "@/lib/auth/negocio-access";
+import { resolveOwnerOnboardingStatus } from "@/lib/backend/auth/onboarding-status";
 import { cookies } from "next/headers";
 
 export async function POST(request: Request) {
@@ -63,6 +64,19 @@ export async function POST(request: Request) {
       });
 
     if (authError || !authData.user) {
+      const errorCode = (authError as { code?: string } | null)?.code;
+      const errorMessage = authError?.message?.toLowerCase() ?? "";
+      if (authError && (errorCode === "email_not_confirmed" || errorMessage.includes("email not confirmed"))) {
+        return NextResponse.json(
+          {
+            success: false,
+            ok: false,
+            code: "EMAIL_NOT_CONFIRMED",
+            error: "Debes confirmar tu correo electrónico antes de iniciar sesión.",
+          },
+          { status: 403 },
+        );
+      }
       return NextResponse.json(
         {
           success: false,
@@ -79,17 +93,22 @@ export async function POST(request: Request) {
 
     let negocio: { id: string; nombre_comercial: string; slug: string; giro_comercial: string; logo_url: string | null } | null = null;
     let suscripcion = null;
+    let onboardingStatus: "required" | "complete" = "complete";
+    let sucursalesCount = 0;
 
     if (access?.negocioId) {
-      const [negocioRes, subRes] = await Promise.all([
+      const [negocioRes, subRes, onboardingRes] = await Promise.all([
         admin.from("negocios").select("id, nombre_comercial, slug, giro_comercial, logo_url").eq("id", access.negocioId).maybeSingle(),
         access.role === "owner"
           ? admin.from("suscripciones").select("plan_nombre, estado, current_period_end, limite_sucursales, limite_profesionales").eq("negocio_id", access.negocioId).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
+        resolveOwnerOnboardingStatus(access),
       ]);
       if (negocioRes.error) Sentry.captureException(negocioRes.error);
       negocio = negocioRes.data;
       if (negocio?.id && subRes.data) suscripcion = subRes.data;
+      onboardingStatus = onboardingRes.onboardingStatus;
+      sucursalesCount = onboardingRes.sucursalesCount;
     }
 
     return NextResponse.json({
@@ -109,6 +128,8 @@ export async function POST(request: Request) {
           }
         : null,
       suscripcion,
+      onboardingStatus,
+      sucursalesCount,
     });
   } catch (error) {
     return apiError(error, "Error inesperado al iniciar sesión.", {

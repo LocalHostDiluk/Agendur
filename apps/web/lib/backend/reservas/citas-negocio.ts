@@ -1,23 +1,21 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { apiError, isValidResourceId } from "@/lib/utils/api-error";
 import { isCalendarDate } from "@/lib/utils/business-date";
 import type { Cita, EstadoCita } from "@/lib/types";
+import { cancelarYNotificarCita } from "../notificaciones/programar-notificaciones";
 import { crearReservaCita, markSubscriptionVerified, type CrearReservaInput } from "./crear-reserva";
+import { contarCitasPorCliente } from "./buscar-clientes";
 import { validarVisitaFidelidad } from "@/lib/backend/fidelidad/servicio";
 
 const ESTADOS_CITA: readonly EstadoCita[] = ["pendiente_pago", "confirmada", "completada", "cancelada", "no_asistio"] as const;
-
 const ESTADOS_PATCH_PERMITIDOS = ["confirmada", "cancelada", "completada", "no_asistio"] as const;
 type EstadoPatch = (typeof ESTADOS_PATCH_PERMITIDOS)[number];
-
 const TRANSICIONES_PERMITIDAS: Record<EstadoCita, readonly EstadoPatch[]> = {
-  pendiente_pago: ["confirmada", "cancelada"],
-  confirmada: ["completada", "cancelada", "no_asistio"],
-  completada: [],
-  cancelada: [],
-  no_asistio: [],
+  pendiente_pago: ["confirmada", "cancelada"], confirmada: ["completada", "cancelada", "no_asistio"],
+  completada: [], cancelada: [], no_asistio: [],
 };
 
 const MAX_NOTAS_LENGTH = 2000;
@@ -47,10 +45,7 @@ function assertBranchScope(access: NegocioAccess, sucursalId: string | null): Ne
   return null;
 }
 
-export async function consultarCitasNegocio(
-  access: NegocioAccess,
-  params: ConsultarCitasParams,
-): Promise<{ citas: Array<ReturnType<typeof citaConContratoLegacy>> } | NextResponse> {
+export async function consultarCitasNegocio(access: NegocioAccess, params: ConsultarCitasParams): Promise<{ citas: Array<ReturnType<typeof citaConContratoLegacy>> } | NextResponse> {
   const { sucursalId, fechaInicio, fechaFin, estado } = params;
   if (sucursalId && !isValidResourceId(sucursalId)) {
     return apiError("Identificador de sucursal inválido.", undefined, { status: 400, code: "INVALID_UUID", capture: false });
@@ -69,7 +64,9 @@ export async function consultarCitasNegocio(
 
   const admin = createAdminClient();
   let query = admin.from("citas").select(CITA_SELECT).eq("negocio_id", access.negocioId);
-  if (sucursalId) query = query.eq("sucursal_id", sucursalId);
+  // Gerentes y recepcionistas solo ven su sucursal; dueño (sin sucursal) y profesionales usan el filtro pedido.
+  const scopedBranch = access.profesionalIds ? sucursalId : access.sucursalId ?? sucursalId;
+  if (scopedBranch) query = query.eq("sucursal_id", scopedBranch);
   if (access.profesionalIds) query = query.in("profesional_id", access.profesionalIds);
   else if (access.profesionalId) query = query.eq("profesional_id", access.profesionalId);
   if (fechaInicio) query = query.gte("fecha", fechaInicio);
@@ -80,7 +77,14 @@ export async function consultarCitasNegocio(
   const canLimit = !fechaInicio && !fechaFin && typeof (ordered as { limit?: unknown }).limit === "function";
   const { data: citas, error: citasError } = await (canLimit ? (ordered as unknown as { limit: (n: number) => typeof ordered }).limit(500) : ordered);
   if (citasError) return apiError(citasError, "Error al obtener las citas del negocio.", { extra: { route: "GET /api/negocio/citas" } });
-  return { citas: (citas || []).map((cita) => citaConContratoLegacy(cita as CitaApiRow)) };
+  const rows = (citas || []) as CitaApiRow[];
+  const counts = await contarCitasPorCliente(access.negocioId, rows);
+  return {
+    citas: rows.map((cita) => ({
+      ...citaConContratoLegacy(cita),
+      ...(typeof cita.cliente_id === "string" ? { cliente_total_citas: counts.get(cita.cliente_id) ?? 1 } : {}),
+    })),
+  };
 }
 
 function parseNotasInternas(payload: Record<string, unknown>): string | null | undefined | NextResponse {
@@ -127,17 +131,13 @@ function parsePatchCitaInput(body: unknown): PatchCitaInput | NextResponse {
 function validateEstadoTransition(estadoActual: EstadoCita, nuevoEstado: EstadoPatch): NextResponse | null {
   if (TRANSICIONES_PERMITIDAS[estadoActual]?.includes(nuevoEstado)) return null;
   const isTerminal = estadoActual === "completada" || estadoActual === "cancelada" || estadoActual === "no_asistio";
-  return apiError(
-    isTerminal ? "No se puede cambiar el estado de una cita finalizada o cancelada." : "Transición de estado no permitida para esta cita.",
-    undefined,
-    { status: 409, code: "INVALID_STATE_TRANSITION" },
-  );
+  const msg = isTerminal
+    ? "No se puede cambiar el estado de una cita finalizada o cancelada."
+    : "Transición de estado no permitida para esta cita.";
+  return apiError(msg, undefined, { status: 409, code: "INVALID_STATE_TRANSITION" });
 }
 
-export async function actualizarEstadoCitaNegocio(
-  access: NegocioAccess,
-  body: unknown,
-): Promise<{ cita: ReturnType<typeof citaConContratoLegacy> } | NextResponse> {
+export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: unknown): Promise<{ cita: ReturnType<typeof citaConContratoLegacy> } | NextResponse> {
   const parsed = parsePatchCitaInput(body);
   if (parsed instanceof NextResponse) return parsed;
   const { citaId, nuevoEstado, notasInternas } = parsed;
@@ -147,10 +147,7 @@ export async function actualizarEstadoCitaNegocio(
   if (access.sucursalIds) existingQuery = existingQuery.in("sucursal_id", access.sucursalIds);
   else if (access.sucursalId) existingQuery = existingQuery.eq("sucursal_id", access.sucursalId);
   const { data: foundCita, error: citaError } = await existingQuery.maybeSingle();
-
-  if (citaError || !foundCita) {
-    return apiError("Cita no encontrada o no pertenece a este negocio.", undefined, { status: 404, code: "CITA_NOT_FOUND" });
-  }
+  if (citaError || !foundCita) return apiError("Cita no encontrada o no pertenece a este negocio.", undefined, { status: 404, code: "CITA_NOT_FOUND" });
 
   if (nuevoEstado) {
     const transitionError = validateEstadoTransition(foundCita.estado as EstadoCita, nuevoEstado);
@@ -162,17 +159,20 @@ export async function actualizarEstadoCitaNegocio(
     ...(nuevoEstado ? { estado: nuevoEstado } : {}),
     ...(notasInternas !== undefined ? { notas_internas: notasInternas } : {}),
   };
-
   let updateQuery = admin.from("citas").update(updateFields).eq("id", citaId).eq("negocio_id", access.negocioId);
   if (access.sucursalIds) updateQuery = updateQuery.in("sucursal_id", access.sucursalIds);
   else if (access.sucursalId) updateQuery = updateQuery.eq("sucursal_id", access.sucursalId);
   const { data: updatedCita, error: updateError } = await updateQuery.select(CITA_SELECT).single();
-
   if (updateError || !updatedCita) {
     if (updateError?.code === "23P01") {
       return apiError("El horario de esta cita entra en conflicto con otra reservación activa.", undefined, { status: 409, code: "SLOT_UNAVAILABLE" });
     }
     return apiError(updateError, "Error al actualizar el estado de la cita.", { extra: { route: "PATCH /api/negocio/citas", citaId } });
+  }
+  if (nuevoEstado === "cancelada") {
+    cancelarYNotificarCita(access.negocioId, citaId, admin).catch((notifErr) => {
+      Sentry.captureException(notifErr, { extra: { context: "actualizarEstadoCitaNegocio.notificaciones", citaId } });
+    });
   }
 
   // Fidelidad automática: al completar una cita, validar visita si el cliente tiene tarjeta activa.
@@ -235,10 +235,7 @@ function parseCreateCitaInput(body: unknown): CrearReservaInput | NextResponse {
   };
 }
 
-export async function crearCitaManualNegocio(
-  access: NegocioAccess,
-  body: unknown,
-): Promise<{ cita: Cita } | NextResponse> {
+export async function crearCitaManualNegocio(access: NegocioAccess, body: unknown): Promise<{ cita: Cita } | NextResponse> {
   const input = parseCreateCitaInput(body);
   if (input instanceof NextResponse) return input;
   const scopeError = assertBranchScope(access, input.sucursalId);
@@ -247,12 +244,12 @@ export async function crearCitaManualNegocio(
   const admin = createAdminClient();
   const { data: sucursal, error: sucError } = await admin.from("sucursales").select("id, negocio_id").eq("id", input.sucursalId).maybeSingle();
   if (sucError) {
-    if (sucError.code === "22P02") return apiError("Sucursal no encontrada.", undefined, { status: 404, code: "SUCURSAL_NOT_FOUND" });
-    return apiError(sucError, "Error al validar la sucursal.", { extra: { route: "POST /api/negocio/citas", sucursalId: input.sucursalId } });
+    return sucError.code === "22P02"
+      ? apiError("Sucursal no encontrada.", undefined, { status: 404, code: "SUCURSAL_NOT_FOUND" })
+      : apiError(sucError, "Error al validar la sucursal.", { extra: { route: "POST /api/negocio/citas", sucursalId: input.sucursalId } });
   }
   if (!sucursal) return apiError("Sucursal no encontrada o no pertenece a este negocio.", undefined, { status: 404, code: "SUCURSAL_NOT_FOUND" });
   if (sucursal.negocio_id !== access.negocioId) return apiError("No tienes acceso a esa sucursal.", undefined, { status: 403, code: "BUSINESS_ACCESS_DENIED" });
-
   try {
     markSubscriptionVerified(input);
     return { cita: await crearReservaCita(input) };

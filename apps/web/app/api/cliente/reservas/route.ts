@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crearReservaCita } from "@/lib/backend/reservas/crear-reserva";
 import { apiError, apiSuccess, isValidResourceId } from "@/lib/utils/api-error";
-import { checkRateLimit, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit, getClientIp, shouldEnforceRateLimit } from "@/lib/security/rate-limit";
+import { shouldEnforceTurnstile, verifyTurnstileToken } from "@/lib/security/turnstile";
 import { isCalendarDate } from "@/lib/utils/business-date";
+
+const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9:_-]{8,128}$/;
 
 /**
  * POST /api/cliente/reservas
- * Crea una reserva de cita validando disponibilidad y previniendo sobreventa.
+ * Crea una reserva de cita validando Turnstile, disponibilidad, idempotencia y sobreventa.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -36,6 +39,7 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return apiError("Datos de reserva inválidos.", undefined, { status: 400 });
     }
+
     const {
       sucursalId,
       servicioId,
@@ -49,9 +53,26 @@ export async function POST(request: NextRequest) {
       notasCliente,
       aceptaPrivacidad,
       aceptaPoliticaCancelacion,
+      turnstileToken,
+      idempotencyKey,
     } = body as Record<string, unknown>;
 
-    // Validar campos requeridos
+    if (shouldEnforceTurnstile()) {
+      const verified = await verifyTurnstileToken(
+        typeof turnstileToken === "string" ? turnstileToken : undefined,
+        getClientIp(request),
+      );
+      if (!verified.success) {
+        const isUnavailable =
+          verified.error?.includes("no disponible") || verified.error?.includes("comunicarse");
+        return apiError(
+          verified.error || "Por favor completa la verificación de seguridad anti-spam.",
+          undefined,
+          { status: isUnavailable ? 503 : 400, code: "TURNSTILE_FAILED", capture: false },
+        );
+      }
+    }
+
     if (
       !sucursalId || !servicioId || !profesionalId ||
       !clienteNombre || !clienteApellido || !fecha || !hora
@@ -76,16 +97,17 @@ export async function POST(request: NextRequest) {
           (typeof clienteEmail !== "string" || (clienteEmail.trim() &&
             (clienteEmail.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail.trim()))))) ||
         (notasCliente !== undefined && notasCliente !== null &&
-          (typeof notasCliente !== "string" || notasCliente.length > 2000))) {
+          (typeof notasCliente !== "string" || notasCliente.length > 2000)) ||
+        (idempotencyKey !== undefined && idempotencyKey !== null &&
+          (typeof idempotencyKey !== "string" || !IDEMPOTENCY_PATTERN.test(idempotencyKey.trim())))) {
       return apiError("Datos de reserva inválidos.", undefined, { status: 400, code: "INVALID_BOOKING_DATA" });
     }
 
     if (!isCalendarDate(fecha)) {
-      return apiError(
-        "La fecha debe ser válida y usar YYYY-MM-DD.",
-        undefined,
-        { status: 400, code: "INVALID_DATE_FORMAT" },
-      );
+      return apiError("La fecha debe ser válida y usar YYYY-MM-DD.", undefined, {
+        status: 400,
+        code: "INVALID_DATE_FORMAT",
+      });
     }
     if (typeof hora !== "string" || !/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(hora)) {
       return apiError("La hora debe ser válida y usar HH:MM.", undefined, { status: 400, code: "INVALID_TIME_FORMAT" });
@@ -107,6 +129,7 @@ export async function POST(request: NextRequest) {
       notasCliente: typeof notasCliente === "string" ? notasCliente.trim() : null,
       aceptaPrivacidad,
       aceptaPoliticaCancelacion: aceptaPoliticaCancelacion === true,
+      idempotencyKey: typeof idempotencyKey === "string" ? idempotencyKey.trim() : null,
     });
 
     return apiSuccess({ cita: nuevaCita }, 201);

@@ -35,7 +35,7 @@ export function DashboardOnboardingBanner({ nombreUsuario }: DashboardOnboarding
               2. Registrar primera sucursal
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-alt text-text-muted text-xs font-medium">
-              3. Recibir reservas
+              3. Servicios y equipo
             </span>
           </div>
         </div>

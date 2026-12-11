@@ -6,6 +6,7 @@ import type { Sucursal } from "@/lib/types";
 import { useModalEscapeAndScrollLock } from "@/lib/hooks/use-modal-colaborador-escape";
 import { useModalSucursalForm } from "@/lib/hooks/use-modal-sucursal-form";
 import { COLABORADOR_DIAS_SEMANA, COLABORADOR_HORAS_OPCIONES } from "@/lib/utils/modal-colaborador-constants";
+import type { SucursalModalDefaults } from "@/lib/utils/modal-sucursal-constants";
 import { SucursalModalFields } from "./SucursalModalFields";
 
 export interface ModalNuevaSucursalProps {
@@ -13,10 +14,19 @@ export interface ModalNuevaSucursalProps {
   onClose: () => void;
   onSuccess?: () => void;
   sucursalToEdit?: Sucursal | null;
+  isFirstBranch?: boolean;
+  defaults?: SucursalModalDefaults;
 }
 
-export function ModalNuevaSucursal({ isOpen, onClose, onSuccess, sucursalToEdit }: ModalNuevaSucursalProps) {
-  const form = useModalSucursalForm({ onClose, onSuccess, sucursalToEdit });
+export function ModalNuevaSucursal({
+  isOpen,
+  onClose,
+  onSuccess,
+  sucursalToEdit,
+  isFirstBranch = false,
+  defaults,
+}: ModalNuevaSucursalProps) {
+  const form = useModalSucursalForm({ onClose, onSuccess, sucursalToEdit, isFirstBranch, defaults });
   const handleClose = () => { form.resetForm(); onClose(); };
   useModalEscapeAndScrollLock(isOpen, handleClose);
 
@@ -64,6 +74,7 @@ export function ModalNuevaSucursal({ isOpen, onClose, onSuccess, sucursalToEdit 
             codigoPostal={form.codigoPostal} onChangeCodigoPostal={form.setCodigoPostal}
             telefono={form.telefono} onChangeTelefono={form.setTelefono}
             zonaHoraria={form.zonaHoraria} onChangeZonaHoraria={form.setZonaHoraria}
+            isFirstBranch={isFirstBranch && !isEditing}
             isSubmitting={form.isSubmitting}
           />
 

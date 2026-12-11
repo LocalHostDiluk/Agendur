@@ -41,14 +41,14 @@ function useJsonMutation<TData, TVars>(url: string, method: "POST" | "PATCH" | "
 
 export function useUpdateConfiguracion() {
   return useJsonMutation<
-    { configuracion: NegocioConfig & { id?: string; monedaPrincipal?: string; logoUrl?: string | null } },
-    Partial<NegocioConfig> & { monedaPrincipal?: string; logoUrl?: string | null }
+    { configuracion: NegocioConfig & { id?: string; monedaPrincipal?: string; logoUrl?: string | null; portalColorAcento?: string | null } },
+    Partial<NegocioConfig> & { monedaPrincipal?: string; logoUrl?: string | null; portalColorAcento?: string }
   >("/api/negocio/configuracion", "PUT", [["negocio", "configuracion"], ["auth", "me"]]);
 }
 
 export function useCreateSucursal() {
-  return useJsonMutation<{ sucursal: Sucursal }, Partial<Sucursal> & { nombre: string; direccion: string; ciudad: string; telefono: string }>(
-    "/api/negocio/sucursales", "POST", [["negocio", "sucursales"]],
+  return useJsonMutation<{ sucursal: Sucursal }, Partial<Sucursal> & { nombre: string; direccion: string; ciudad: string; telefono: string; primeraSucursal?: boolean }>(
+    "/api/negocio/sucursales", "POST", [["negocio", "sucursales"], ["auth", "me"], ["negocio", "suscripcion"]],
   );
 }
 

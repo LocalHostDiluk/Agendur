@@ -33,6 +33,14 @@ export function formatDateShort(fechaStr: string): string {
   return `${dow} ${d} ${monthName}`;
 }
 
+export function formatDateChipLabel(fechaStr: string): string {
+  if (!fechaStr) return "";
+  const [y, m, d] = fechaStr.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const dow = DIAS_ABREV[date.getUTCDay()];
+  return `${dow} ${d.toString().padStart(2, "0")}`;
+}
+
 export function getNext3Days(
   fechaStr: string,
 ): Array<{ dateStr: string; label: string }> {
