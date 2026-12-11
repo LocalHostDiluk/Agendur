@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
-import { getPlanConfig, isValidPlan } from "./plans";
+import { getPlanConfig, isValidPlan, resolvePlanByPriceId } from "./plans";
 import {
   getStripeClient,
   extractSubscriptionPeriodDates,
@@ -109,19 +109,19 @@ async function handleCheckoutCompleted(
   const { data: filaActiva, error: dbError } = await adminClient
     .from("suscripciones")
     .upsert(
-    {
-      negocio_id: negocioId,
-      estado,
-      pasarela: "stripe",
-      customer_external_id: customerId || null,
-      subscription_external_id: subscriptionId || null,
-      ...extractPlanMetadata(session.metadata),
-      ...(periodStart && { current_period_start: periodStart }),
-      ...(periodEnd && { current_period_end: periodEnd }),
-      ...(trialEndsAt && { trial_ends_at: trialEndsAt }),
-    },
-    { onConflict: "negocio_id" },
-  )
+      {
+        negocio_id: negocioId,
+        estado,
+        pasarela: "stripe",
+        customer_external_id: customerId || null,
+        subscription_external_id: subscriptionId || null,
+        ...extractPlanMetadata(session.metadata),
+        ...(periodStart && { current_period_start: periodStart }),
+        ...(periodEnd && { current_period_end: periodEnd }),
+        ...(trialEndsAt !== undefined && { trial_ends_at: trialEndsAt }),
+      },
+      { onConflict: "negocio_id" },
+    )
     .select("id")
     .single();
 
@@ -220,7 +220,7 @@ export async function aplicarEventoVerificado(
             cancel_at_period_end: Boolean(sub.cancel_at_period_end),
             ...(formattedStart && { current_period_start: formattedStart }),
             ...(formattedEnd && { current_period_end: formattedEnd }),
-            ...extractPlanMetadata(sub.metadata),
+            ...extractPlanMetadata(resolvePlanByPriceId(sub.items?.data?.[0]?.price?.id) ?? sub.metadata),
           },
           event.type,
         );

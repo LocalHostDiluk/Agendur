@@ -904,7 +904,7 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
               }),
             }),
           }),
-                    upsert: (payload: Record<string, unknown>) => ({
+          upsert: (payload: Record<string, unknown>) => ({
             select: () => ({
               single: async () => {
                 actualizaciones.push(payload);
@@ -1004,7 +1004,7 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
               },
             }),
           }),
-        };  
+        };
       };
 
       const adapter = new StripeGatewayAdapter();
