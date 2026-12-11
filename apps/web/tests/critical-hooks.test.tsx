@@ -18,8 +18,8 @@ import {
   useUpdateProfesional,
 } from "@/lib/hooks/use-negocio-mutations";
 import { useLoginForm } from "@/lib/hooks/use-login-form";
+import { useNotificacionesForm } from "@/lib/hooks/use-notificaciones-form";
 import { useOnboardingForm } from "@/lib/hooks/use-onboarding-form";
-import * as supabaseClient from "@/lib/supabase/client";
 import { notify } from "@/lib/utils/toast";
 import type {
   Negocio,
@@ -1176,47 +1176,55 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
   // 4. useConfiguracionForm
   // ==========================================================================
   describe("4. useConfiguracionForm (lib/hooks/use-configuracion-form.ts)", () => {
-    it("aísla plantillas por tipo y canal y sincroniza pestaña por ?tab=", async () => {
+    it("sincroniza pestaña por ?tab= en useConfiguracionForm y aísla plantillas por evento/canal en useNotificacionesForm", async () => {
       await withMinimalDom(async ({ container, fakeLocation }) => {
         fakeLocation.search = "?tab=plan";
-        const mounted = await mountHook(
+        const cfgMounted = await mountHook(
           container,
           ({ cfg, tab }: { cfg: ConfigType; tab: "perfil" }) => useConfiguracionForm(cfg, tab),
           { cfg: BASE_CONFIG, tab: "perfil" },
         );
 
         try {
-          expect(mounted.getCurrent().activeTab).toBe("suscripcion");
-
-          const recWaInicial = mounted.getCurrent().plantillaWhatsApp;
-          const recSmsInicial = mounted.getCurrent().plantillaSMS;
-
-          await act(async () => {
-            mounted.getCurrent().setTipoPlantilla("confirmacion");
-          });
-          await act(async () => {
-            mounted.getCurrent().setPlantillaWhatsApp("Confirmación WA personalizada");
-            mounted.getCurrent().setCanalPlantilla("sms");
-          });
-          await act(async () => {
-            mounted.getCurrent().insertVariable("{cliente}");
-            mounted.getCurrent().setTipoPlantilla("cancelacion");
-          });
-          expect(mounted.getCurrent().plantillaWhatsApp).not.toBe("Confirmación WA personalizada");
-
-          await act(async () => {
-            mounted.getCurrent().setTipoPlantilla("recordatorio");
-          });
-          expect(mounted.getCurrent().plantillaWhatsApp).toBe(recWaInicial);
-          expect(mounted.getCurrent().plantillaSMS).toBe(recSmsInicial);
-
-          await act(async () => {
-            mounted.getCurrent().setTipoPlantilla("confirmacion");
-          });
-          expect(mounted.getCurrent().plantillaWhatsApp).toBe("Confirmación WA personalizada");
-          expect(mounted.getCurrent().plantillaSMS).toContain("{cliente}");
+          expect(cfgMounted.getCurrent().activeTab).toBe("suscripcion");
         } finally {
-          await mounted.unmount();
+          await cfgMounted.unmount();
+        }
+
+        const notifMounted = await mountHook(container, () => useNotificacionesForm(false), undefined);
+        try {
+          const recWaInicial = notifMounted.getCurrent().config.plantillas.recordatorio.whatsapp;
+          const recSmsInicial = notifMounted.getCurrent().config.plantillas.recordatorio.sms;
+
+          await act(async () => {
+            notifMounted.getCurrent().setEventoActivo("confirmacion");
+            notifMounted.getCurrent().setCanalActivo("whatsapp");
+          });
+          await act(async () => {
+            notifMounted.getCurrent().setBodyActual("Confirmación WA personalizada");
+            notifMounted.getCurrent().setCanalActivo("sms");
+          });
+          await act(async () => {
+            notifMounted.getCurrent().insertVariable("{cliente}");
+            notifMounted.getCurrent().setEventoActivo("cancelacion");
+          });
+          expect(notifMounted.getCurrent().bodyActual).not.toBe("Confirmación WA personalizada");
+
+          await act(async () => {
+            notifMounted.getCurrent().setEventoActivo("recordatorio");
+          });
+          expect(notifMounted.getCurrent().config.plantillas.recordatorio.whatsapp).toBe(recWaInicial);
+          expect(notifMounted.getCurrent().config.plantillas.recordatorio.sms).toBe(recSmsInicial);
+
+          await act(async () => {
+            notifMounted.getCurrent().setEventoActivo("confirmacion");
+          });
+          expect(notifMounted.getCurrent().config.plantillas.confirmacion.whatsapp).toBe(
+            "Confirmación WA personalizada",
+          );
+          expect(notifMounted.getCurrent().config.plantillas.confirmacion.sms).toContain("{cliente}");
+        } finally {
+          await notifMounted.unmount();
         }
       });
     });
@@ -1367,7 +1375,6 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
         sucursal_id: "suc-1",
         activo: true,
         serviciosIds: ["srv-1"],
-        kind: "professional",
       },
       {
         id: "prof-2",
@@ -1376,7 +1383,6 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
         sucursal_id: "suc-1",
         activo: true,
         serviciosIds: ["srv-1"],
-        kind: "professional",
       },
     ];
 
@@ -1627,24 +1633,24 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
       });
     });
 
-    it("ejecuta handleForgotPassword con validación de correo y fallback seguro", async () => {
+    it("ejecuta handleForgotPassword mediante POST /api/auth/forgot-password con validación y fallback seguro", async () => {
       await withMinimalDom(async ({ container, fakeLocation }) => {
         const spies = silenceNotifySpies();
         fakeLocation.origin = "https://app.agendur.test";
-        const resetCalls: Array<{ email: string; redirectTo: string }> = [];
-        let throwClient = false;
+        const forgotCalls: Array<{ url: string; body: Record<string, unknown> }> = [];
+        let failFetch = false;
 
-        const clientSpy = spyOn(supabaseClient, "createClient").mockImplementation(() => {
-          if (throwClient) throw new Error("Missing env");
-          return {
-            auth: {
-              resetPasswordForEmail: async (email: string, options: { redirectTo: string }) => {
-                resetCalls.push({ email, redirectTo: options.redirectTo });
-                return { data: {}, error: null };
-              },
-            },
-          } as unknown as ReturnType<typeof supabaseClient.createClient>;
-        });
+        globalThis.fetch = mock((url: string | URL | Request, init?: RequestInit) => {
+          if (failFetch) return Promise.reject(new Error("Network error"));
+          const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+          forgotCalls.push({ url: String(url), body });
+          return Promise.resolve(
+            new Response(JSON.stringify({ success: true, ok: true }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        }) as unknown as typeof fetch;
 
         const mounted = await mountHook(container, useLoginForm, undefined, { withRouter: true });
         try {
@@ -1653,7 +1659,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
           });
           expect(mounted.getCurrent().emailError).toContain("Ingresa tu correo electrónico arriba");
           expect(spies.warning).toHaveBeenCalledTimes(1);
-          expect(resetCalls).toHaveLength(0);
+          expect(forgotCalls).toHaveLength(0);
 
           await act(async () => {
             mounted.getCurrent().setEmail("owner@agendur.app");
@@ -1661,24 +1667,23 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
           await act(async () => {
             await mounted.getCurrent().handleForgotPassword();
           });
-          expect(resetCalls).toEqual([
+          expect(forgotCalls).toEqual([
             {
-              email: "owner@agendur.app",
-              redirectTo: "https://app.agendur.test/api/auth/callback?next=/configuracion",
+              url: "/api/auth/forgot-password",
+              body: { email: "owner@agendur.app" },
             },
           ]);
           expect(mounted.getCurrent().resetMessage).toContain("soporte@agendur.app");
           expect(mounted.getCurrent().resetLoading).toBe(false);
           expect(spies.info).toHaveBeenCalledTimes(1);
 
-          throwClient = true;
+          failFetch = true;
           await act(async () => {
             await mounted.getCurrent().handleForgotPassword();
           });
           expect(mounted.getCurrent().resetMessage).toContain("soporte@agendur.app");
           expect(mounted.getCurrent().resetLoading).toBe(false);
         } finally {
-          clientSpy.mockRestore();
           spies.restoreAll();
           await mounted.unmount();
         }

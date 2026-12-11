@@ -7,6 +7,13 @@ export interface DisponibilidadParams {
   fecha?: string;
   profesionalId?: string;
   priority?: "high" | "low" | "auto";
+  incluirSugerencias?: boolean;
+}
+
+export interface DisponibilidadResponse {
+  horarios: string[];
+  disponiblesPorHora?: Record<string, string[]>;
+  proximasFechasDisponibles?: string[];
 }
 
 export function useDisponibilidad(params: DisponibilidadParams) {
@@ -25,8 +32,9 @@ export function useDisponibilidad(params: DisponibilidadParams) {
       if (params.servicioId) searchParams.set("servicioId", params.servicioId);
       if (params.fecha) searchParams.set("fecha", params.fecha);
       if (params.profesionalId) searchParams.set("profesionalId", params.profesionalId);
+      if (params.incluirSugerencias) searchParams.set("incluirSugerencias", "1");
       const qs = searchParams.toString();
-      return apiFetch<{ horarios: string[] }>(`/api/cliente/disponibilidad?${qs}`, {
+      return apiFetch<DisponibilidadResponse>(`/api/cliente/disponibilidad?${qs}`, {
         signal,
         priority: params.priority,
       });

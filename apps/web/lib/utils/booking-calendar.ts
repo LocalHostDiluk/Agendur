@@ -36,6 +36,7 @@ export function buildCalendarCellAriaLabel(params: {
   isToday: boolean;
   isSelected: boolean;
   isDisabled: boolean;
+  isClosedBranch?: boolean;
   isDimmed: boolean;
   hasSpots: boolean;
 }): string {
@@ -44,7 +45,9 @@ export function buildCalendarCellAriaLabel(params: {
   let cellAria = `${diaSemanaNombre} ${params.day} de ${MESES_CALENDARIO[params.month]} de ${params.year}`;
   if (params.isToday) cellAria += ", hoy";
   if (params.isSelected) cellAria += ", seleccionado";
-  if (params.isDisabled) {
+  if (params.isClosedBranch) {
+    cellAria += ", cerrado en esta sucursal";
+  } else if (params.isDisabled) {
     cellAria += ", fecha no disponible";
   } else if (params.isDimmed) {
     cellAria += ", sin horarios para este servicio";
@@ -76,4 +79,21 @@ export function computeKeyboardTargetDate(
   else return null;
 
   return targetDate;
+}
+
+export function monthHasAvailableDays(params: {
+  year: number;
+  month: number;
+  totalDays: number;
+  todayStr: string;
+  maxDateStr: string;
+  isDateDisabledBySchedule?: (dateStr: string) => boolean;
+}): boolean {
+  for (let day = 1; day <= params.totalDays; day++) {
+    const dateStr = formatYMD(params.year, params.month, day);
+    if (dateStr >= params.todayStr && dateStr <= params.maxDateStr && !params.isDateDisabledBySchedule?.(dateStr)) {
+      return true;
+    }
+  }
+  return false;
 }

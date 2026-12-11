@@ -68,14 +68,13 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).toContain("Reportes");
       expect(html).toContain("Configuración");
 
-      // Badges "Pronto" y estado deshabilitado en módulos simulados (/pagos, /reportes)
+      // Badges "Pronto" y estado deshabilitado en /pagos; /reportes habilitado
       expect(html).toContain("Pronto");
       expect(html).not.toContain("Nuevo");
       expect(html).toContain('data-href="/pagos"');
-      expect(html).toContain('data-href="/reportes"');
       expect(html).toContain('aria-disabled="true"');
       expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
-      expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
+      expect(html).toMatch(/<a[^>]*\shref="\/reportes"/);
 
       // Estado activo en /dashboard con barra izquierda sólida de 3px y fondo grape-soft
       expect(html).toContain("bg-grape-soft");
@@ -242,7 +241,7 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).toContain("bg-surface");
       expect(html).toContain("border-border");
 
-      // 5 Accesos y módulos simulados deshabilitados con "Pronto"
+      // 5 Accesos (/pagos pendiente con "Pronto", /reportes habilitado)
       expect(html).toContain("Inicio");
       expect(html).toContain("Calendario");
       expect(html).toContain("Pagos");
@@ -250,10 +249,9 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).toContain("Más");
       expect(html).toContain("Pronto");
       expect(html).toContain('data-href="/pagos"');
-      expect(html).toContain('data-href="/reportes"');
       expect(html).toContain('aria-disabled="true"');
       expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
-      expect(html).not.toMatch(/<a[^>]*\shref="\/reportes"/);
+      expect(html).toMatch(/<a[^>]*\shref="\/reportes"/);
 
       // FAB flotante Nueva cita
       expect(html).toContain("fixed bottom-20 right-4");

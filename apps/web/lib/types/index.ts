@@ -31,6 +31,7 @@ export interface Negocio {
   email_cliente_requerido: boolean;
   notas_cliente_habilitadas: boolean;
   politica_cancelacion: string | null;
+  portal_color_acento?: string | null;
   desactivado_at?: string | null;
   created_at: string;
   updated_at: string;
@@ -174,6 +175,8 @@ export interface Cita {
   clientePhone?: string;
   cliente_email?: string | null;
   clienteEmail?: string;
+  cliente_total_citas?: number;
+  gestion_token?: string;
   fecha: string; // YYYY-MM-DD
   hora_inicio?: string;
   hora_fin?: string;
@@ -249,7 +252,6 @@ export interface NegocioConfig {
 }
 
 export interface UnifiedColaborador extends Profesional {
-  kind: "collaborator" | "professional";
   serviciosIds: string[];
   rol?: string;
   hora_inicio?: string;
@@ -319,4 +321,177 @@ export interface ConfirmDialogProps extends ConfirmDialogOptions {
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
   className?: string;
+}
+
+export interface ClienteBusquedaItem {
+  id: string;
+  nombre: string;
+  apellido: string | null;
+  telefono: string | null;
+  email: string | null;
+  bloqueado: boolean;
+}
+
+export interface ComprobantePublicoCita {
+  cita: Cita;
+  negocio: Negocio;
+  sucursal: Sucursal;
+  servicio: Servicio;
+  profesionalNombre: string;
+}
+
+export type RangoReporte = "7d" | "30d" | "mes" | "personalizado";
+export type ReporteGranularidad = "diaria" | "semanal" | "mensual";
+export type ReporteModoOcupacion = "capacidad" | "citas_activas";
+
+export type NotificacionCanal = "email" | "whatsapp" | "sms";
+export type NotificacionEvento = "recordatorio" | "confirmacion" | "cancelacion";
+export type NotificacionEventoEnvio = "confirmacion" | "recordatorio_primario" | "recordatorio_secundario" | "cancelacion" | "prueba";
+
+export interface PlantillaEventoConfig {
+  emailAsunto: string;
+  emailCuerpo: string;
+  whatsapp: string;
+  whatsappTemplateName: string;
+  sms: string;
+}
+
+export type PlantillasNotificacion = Record<NotificacionEvento, PlantillaEventoConfig>;
+export interface NotificacionesProveedoresEstado { email: boolean; whatsapp: boolean; sms: boolean; }
+
+export interface NotificacionesConfig {
+  activo: boolean;
+  canalEmailActivo: boolean;
+  canalWhatsappActivo: boolean;
+  canalSmsActivo: boolean;
+  recordatorioHorasAntes: number;
+  segundoRecordatorioHorasAntes: number | null;
+  enviarConfirmacion: boolean;
+  enviarRecordatorio: boolean;
+  enviarCancelacion: boolean;
+  remitenteNombre: string | null;
+  replyToEmail: string | null;
+  plantillas: PlantillasNotificacion;
+  proveedoresEstado?: NotificacionesProveedoresEstado;
+}
+
+export interface NotificacionEnvioItem {
+  id: string;
+  citaId: string | null;
+  evento: string;
+  canal: NotificacionCanal;
+  destinatario: string;
+  programadoPara: string;
+  estado: string;
+  intentos: number;
+  enviadoAt: string | null;
+  ultimoError: string | null;
+  createdAt: string;
+}
+
+export interface TemplateRenderVars {
+  cliente: string;
+  servicio: string;
+  fecha: string;
+  hora: string;
+  profesional: string;
+  sucursal: string;
+  negocio: string;
+  enlaceGestion: string;
+}
+
+export interface ReportesQueryParams {
+  rango: RangoReporte;
+  fechaInicio?: string;
+  fechaFin?: string;
+  sucursalId?: string | null;
+}
+
+export interface ReporteKpiResumen {
+  ocupacionPromedio: number;
+  ocupacionDeltaPp: number | null;
+  modoOcupacion: ReporteModoOcupacion;
+  citasCompletadas: number;
+  citasConfirmadas: number;
+  citasTotales: number;
+  citasCompletadasDelta: number | null;
+  ingresosPeriodo: number;
+  ingresosCompletados: number;
+  ingresosDeltaPct: number | null;
+  ticketPromedio: number;
+  ticketDelta: number | null;
+  tasaInasistencias: number;
+  tasaInasistenciasDeltaPp: number | null;
+  totalNoAsistio: number;
+  totalCanceladas: number;
+}
+
+export interface ReporteOcupacionSucursal {
+  sucursalId: string;
+  sucursal: string;
+  ocupacion: number;
+  citas: number;
+  citasCompletadas: number;
+  ingresos: number;
+  minutosOcupados: number;
+  capacidadMinutos: number;
+  color: string;
+}
+
+export interface ReporteServicioPopular {
+  servicioId: string | null;
+  name: string;
+  citas: number;
+  ingresos: number;
+  porcentaje: number;
+  color: string;
+}
+
+export interface ReporteInasistenciaPunto {
+  key: string;
+  fecha: string;
+  tasa: number;
+  inasistencias: number;
+  canceladas: number;
+  noAsistio: number;
+  totalCitas: number;
+}
+
+export interface ReporteRendimientoProfesional {
+  profesionalId: string;
+  nombre: string;
+  sucursalNombre: string;
+  totalCitas: number;
+  completadas: number;
+  noAsistio: number;
+  canceladas: number;
+  ocupacion: number;
+  ingresos: number;
+  ticketPromedio: number;
+}
+
+export interface ReporteNegocioData {
+  periodo: {
+    rango: RangoReporte;
+    fechaInicio: string;
+    fechaFin: string;
+    prevFechaInicio: string;
+    prevFechaFin: string;
+    dias: number;
+    granularidad: ReporteGranularidad;
+  };
+  alcance: {
+    role: "owner" | "manager" | "receptionist" | "professional";
+    sucursalId: string | null;
+    sucursalNombre: string;
+    soloPropias: boolean;
+  };
+  moneda: string;
+  negocioNombre: string;
+  kpis: ReporteKpiResumen;
+  ocupacionPorSucursal: ReporteOcupacionSucursal[];
+  serviciosPopulares: ReporteServicioPopular[];
+  inasistenciasSerie: ReporteInasistenciaPunto[];
+  rendimientoProfesionales: ReporteRendimientoProfesional[];
+  generadoEn: string;
 }

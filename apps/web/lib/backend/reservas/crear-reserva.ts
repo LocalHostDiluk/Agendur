@@ -1,11 +1,12 @@
 import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { assertActiveSubscription } from "@/lib/payments/guards";
-import { enviarNotificacionWhatsApp } from "../notificaciones/whatsapp-service";
+import { programarNotificacionesCitaCreada } from "../notificaciones/programar-notificaciones";
 import { isCalendarDate, getBusinessToday } from "@/lib/utils/business-date";
 import type { Cita } from "@/lib/types";
 import { minutesToTime, timeToMinutes } from "./calculo-disponibilidad";
 import { obtenerDisponibilidad } from "./disponibilidad";
+import { adjuntarTokenGestionCita, buscarCitaIdempotente } from "./gestion-publica";
 
 export interface CrearReservaInput {
   sucursalId: string;
@@ -15,11 +16,12 @@ export interface CrearReservaInput {
   clienteApellido: string;
   clientePhone: string | null;
   clienteEmail: string | null;
-  fecha: string; // YYYY-MM-DD
-  hora: string; // "HH:MM" o "HH:MM:SS"
+  fecha: string;
+  hora: string;
   notasCliente?: string | null;
   aceptaPrivacidad: boolean;
   aceptaPoliticaCancelacion?: boolean;
+  idempotencyKey?: string | null;
 }
 
 const verifiedSubscriptionInputs = new WeakSet<CrearReservaInput>();
@@ -36,10 +38,24 @@ function isSelectionNotFoundError(error: { code?: string } | null): boolean {
   return Boolean(error && (error.code === "PGRST116" || error.code === "22P02"));
 }
 
-async function cargarContextoYValidar(
-  input: CrearReservaInput,
-  skipSubscriptionCheck: boolean,
-) {
+function mapCitaResponse(
+  citaRow: Record<string, unknown>,
+  input: Pick<CrearReservaInput, "clienteNombre" | "clienteApellido" | "clientePhone" | "clienteEmail">,
+  gestionToken?: string,
+): Cita {
+  return {
+    ...citaRow,
+    cliente_nombre: input.clienteNombre,
+    cliente_apellido: input.clienteApellido,
+    cliente_telefono: input.clientePhone,
+    cliente_email: input.clienteEmail,
+    hora_fin: citaRow.hora_fin_servicio,
+    precio_total: citaRow.precio_servicio_snapshot,
+    ...(gestionToken ? { gestion_token: gestionToken } : {}),
+  } as Cita;
+}
+
+async function cargarContextoYValidar(input: CrearReservaInput, skipSubscriptionCheck: boolean) {
   const { data: sucursal, error: sucErr } = await adminClient
     .from("sucursales")
     .select("id, negocio_id, activa, nombre, zona_horaria")
@@ -56,33 +72,21 @@ async function cargarContextoYValidar(
     throw bookingError("La sucursal seleccionada no existe o no está activa.", 400, "INVALID_BOOKING_SELECTION");
   }
 
-  if (!skipSubscriptionCheck) {
-    await assertActiveSubscription(sucursal.negocio_id);
-  }
+  if (!skipSubscriptionCheck) await assertActiveSubscription(sucursal.negocio_id);
 
   const [negocioRes, servRes, profRes, asignacionRes] = await Promise.all([
-    adminClient
-      .from("negocios")
+    adminClient.from("negocios")
       .select("telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria")
-      .eq("id", sucursal.negocio_id)
-      .is("desactivado_at", null)
-      .single(),
-    adminClient
-      .from("servicios")
+      .eq("id", sucursal.negocio_id).is("desactivado_at", null).single(),
+    adminClient.from("servicios")
       .select("id, negocio_id, duracion_minutos, buffer_minutos, precio, activo, nombre")
-      .eq("id", input.servicioId)
-      .single(),
-    adminClient
-      .from("profesionales")
+      .eq("id", input.servicioId).single(),
+    adminClient.from("profesionales")
       .select("id, sucursal_id, activo, nombre")
-      .eq("id", input.profesionalId)
-      .single(),
-    adminClient
-      .from("profesional_servicios")
+      .eq("id", input.profesionalId).single(),
+    adminClient.from("profesional_servicios")
       .select("profesional_id")
-      .eq("profesional_id", input.profesionalId)
-      .eq("servicio_id", input.servicioId)
-      .maybeSingle(),
+      .eq("profesional_id", input.profesionalId).eq("servicio_id", input.servicioId).maybeSingle(),
   ]);
 
   const { data: negocio, error: negocioError } = negocioRes;
@@ -120,11 +124,14 @@ async function cargarContextoYValidar(
     }
     throw servErr;
   }
-  if (!servicio || !servicio.activo) {
-    throw bookingError("El servicio seleccionado no existe o no está activo.", 400, "INVALID_BOOKING_SELECTION");
-  }
-  if (servicio.negocio_id !== sucursal.negocio_id) {
-    throw bookingError("El servicio no pertenece al negocio de la sucursal seleccionada.", 400, "INVALID_BOOKING_SELECTION");
+  if (!servicio || !servicio.activo || servicio.negocio_id !== sucursal.negocio_id) {
+    throw bookingError(
+      !servicio || !servicio.activo
+        ? "El servicio seleccionado no existe o no está activo."
+        : "El servicio no pertenece al negocio de la sucursal seleccionada.",
+      400,
+      "INVALID_BOOKING_SELECTION",
+    );
   }
 
   const { data: profesional, error: profErr } = profRes;
@@ -134,11 +141,14 @@ async function cargarContextoYValidar(
     }
     throw profErr;
   }
-  if (!profesional || !profesional.activo) {
-    throw bookingError("El profesional seleccionado no existe o no está activo.", 400, "INVALID_BOOKING_SELECTION");
-  }
-  if (profesional.sucursal_id !== input.sucursalId) {
-    throw bookingError("El profesional seleccionado no pertenece a esta sucursal.", 400, "INVALID_BOOKING_SELECTION");
+  if (!profesional || !profesional.activo || profesional.sucursal_id !== input.sucursalId) {
+    throw bookingError(
+      !profesional || !profesional.activo
+        ? "El profesional seleccionado no existe o no está activo."
+        : "El profesional seleccionado no pertenece a esta sucursal.",
+      400,
+      "INVALID_BOOKING_SELECTION",
+    );
   }
 
   const { data: asignacion, error: asignacionErr } = asignacionRes;
@@ -155,14 +165,10 @@ async function cargarContextoYValidar(
   return { sucursal, negocio, servicio };
 }
 
-/**
- * Registra una nueva cita verificando que no exista solapamiento concurrente.
- */
 export async function crearReservaCita(
   input: CrearReservaInput,
   options?: { skipSubscriptionCheck?: boolean },
 ): Promise<Cita> {
-  // Sin captura local: `apiError` reporta una sola vez en la frontera HTTP.
   const {
     sucursalId, servicioId, profesionalId, clienteNombre, clienteApellido,
     clientePhone, clienteEmail, fecha, hora, notasCliente, aceptaPrivacidad,
@@ -181,6 +187,12 @@ export async function crearReservaCita(
   const skipSubscriptionCheck = Boolean(options?.skipSubscriptionCheck || verifiedSubscriptionInputs.has(input));
   const { sucursal, negocio, servicio } = await cargarContextoYValidar(input, skipSubscriptionCheck);
 
+  const existente = await buscarCitaIdempotente(sucursal.negocio_id, input.idempotencyKey);
+  if (existente) {
+    const tokenExistente = await adjuntarTokenGestionCita(existente.id);
+    return mapCitaResponse(existente as unknown as Record<string, unknown>, input, tokenExistente);
+  }
+
   const horaInicioMin = timeToMinutes(hora);
   const duracionMin = servicio.duracion_minutos || 30;
   const bufferMin = servicio.buffer_minutos ?? 0;
@@ -194,54 +206,43 @@ export async function crearReservaCita(
   }
 
   const aceptadaEn = new Date().toISOString();
-  const { data: nuevaCita, error: insertError } = await adminClient.rpc(
-    "create_booking_transactional",
-    {
-      p_negocio_id: sucursal.negocio_id,
-      p_sucursal_id: sucursalId,
-      p_servicio_id: servicioId,
-      p_profesional_id: profesionalId,
-      p_cliente_nombre: clienteNombre,
-      p_cliente_apellido: clienteApellido,
-      p_cliente_telefono: clientePhone,
-      p_cliente_email: clienteEmail,
-      p_fecha: fecha,
-      p_hora_inicio: `${minutesToTime(horaInicioMin)}:00`,
-      p_notas_cliente: notasCliente || null,
-      p_privacidad_aceptada_en: aceptadaEn,
-      p_politica_cancelacion_aceptada_en: negocio.politica_cancelacion?.trim() ? aceptadaEn : null,
-    },
-  );
+  const { data: nuevaCita, error: insertError } = await adminClient.rpc("create_booking_transactional", {
+    p_negocio_id: sucursal.negocio_id,
+    p_sucursal_id: sucursalId,
+    p_servicio_id: servicioId,
+    p_profesional_id: profesionalId,
+    p_cliente_nombre: clienteNombre,
+    p_cliente_apellido: clienteApellido,
+    p_cliente_telefono: clientePhone,
+    p_cliente_email: clienteEmail,
+    p_fecha: fecha,
+    p_hora_inicio: `${minutesToTime(horaInicioMin)}:00`,
+    p_notas_cliente: notasCliente || null,
+    p_privacidad_aceptada_en: aceptadaEn,
+    p_politica_cancelacion_aceptada_en: negocio.politica_cancelacion?.trim() ? aceptadaEn : null,
+  });
 
   if (insertError || !nuevaCita) {
-    if (insertError?.code === "23P01") {
-      throw bookingError("El horario seleccionado ya no está disponible.", 409, "SLOT_UNAVAILABLE");
-    }
-    if (insertError?.code === "23514") {
-      throw bookingError("Los datos de la reserva no son válidos.", 400, "INVALID_BOOKING_DATA");
-    }
+    if (insertError?.code === "23P01") throw bookingError("El horario seleccionado ya no está disponible.", 409, "SLOT_UNAVAILABLE");
+    if (insertError?.code === "23514") throw bookingError("Los datos de la reserva no son válidos.", 400, "INVALID_BOOKING_DATA");
     throw new Error(`Error al registrar la cita en Supabase: ${insertError?.message || "Sin datos"}`);
   }
 
-  if (clientePhone) {
-    enviarNotificacionWhatsApp({
-      telefono: clientePhone,
-      mensaje: `¡Hola ${clienteNombre}! Tu cita para "${servicio.nombre}" en ${sucursal.nombre} ha sido agendada para el ${fecha} a las ${minutesToTime(horaInicioMin)} hrs.`,
-      negocioNombre: sucursal.nombre,
-    }).catch((waErr) => {
-      Sentry.captureException(waErr, {
-        extra: { context: "crearReservaCita.whatsapp", citaId: nuevaCita.id },
-      });
-    });
-  }
+  const gestionToken = await adjuntarTokenGestionCita(nuevaCita.id, input.idempotencyKey);
+  const timeZone = sucursal.zona_horaria || negocio.zona_horaria || "America/Mexico_City";
+  programarNotificacionesCitaCreada({
+    citaId: nuevaCita.id,
+    negocioId: sucursal.negocio_id,
+    clienteId: nuevaCita.cliente_id ?? null,
+    fecha,
+    horaInicio: minutesToTime(horaInicioMin),
+    zonaHoraria: timeZone,
+    clienteEmail,
+    clienteTelefono: clientePhone,
+    gestionToken,
+  }).catch((notifErr) => {
+    Sentry.captureException(notifErr, { extra: { context: "crearReservaCita.notificaciones", citaId: nuevaCita.id } });
+  });
 
-  return {
-    ...nuevaCita,
-    cliente_nombre: clienteNombre,
-    cliente_apellido: clienteApellido,
-    cliente_telefono: clientePhone,
-    cliente_email: clienteEmail,
-    hora_fin: nuevaCita.hora_fin_servicio,
-    precio_total: nuevaCita.precio_servicio_snapshot,
-  } as Cita;
+  return mapCitaResponse(nuevaCita as Record<string, unknown>, input, gestionToken);
 }

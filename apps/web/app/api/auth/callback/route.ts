@@ -1,41 +1,70 @@
-import { createClient } from "@/lib/supabase/server";
-import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
+import type { EmailOtpType } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import { resolveRequestOrigin } from "@/lib/security/origin";
+import { createClient } from "@/lib/supabase/server";
 
-/**
- * Endpoint de intercambio de código PKCE de autenticación.
- * Se ejecuta cuando el usuario hace clic en el enlace de confirmación enviado por el servicio de correo configurado en Supabase Auth.
- */
-export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get("code");
-  const rawNext = searchParams.get("next");
+const ALLOWED_OTP_TYPES = new Set<string>([
+  "recovery",
+  "email",
+  "signup",
+  "email_change",
+  "invite",
+  "magiclink",
+]);
 
-  // Prevenir Open Redirect: permitir solo rutas relativas seguras
-  const next =
+function isAllowedOtpType(value: string | null): value is EmailOtpType {
+  return value !== null && ALLOWED_OTP_TYPES.has(value);
+}
+
+function resolveRedirectPath(rawNext: string | null, otpType: EmailOtpType | null): string {
+  if (
     rawNext &&
     rawNext.startsWith("/") &&
     !rawNext.startsWith("//") &&
     !rawNext.startsWith("/\\")
-      ? rawNext
-      : "/dashboard";
+  ) {
+    return rawNext;
+  }
+  if (otpType === "recovery") return "/restablecer-contrasena";
+  if (otpType === "email_change") return "/configuracion?emailUpdated=1";
+  return "/dashboard";
+}
 
-  if (code) {
+function buildSuccessRedirect(origin: string, nextPath: string): NextResponse {
+  const redirectResponse = NextResponse.redirect(`${origin}${nextPath}`);
+  redirectResponse.cookies.set("agendur_business", "", {
+    maxAge: 0,
+    expires: new Date(0),
+    path: "/",
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+  });
+  return redirectResponse;
+}
+
+/**
+ * Endpoint de callback SSR de autenticación Supabase (PKCE `code` y `token_hash` OTP).
+ */
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const origin = resolveRequestOrigin(request);
+  const code = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const rawType = searchParams.get("type");
+  const otpType = isAllowedOtpType(rawType) ? rawType : null;
+  const next = resolveRedirectPath(searchParams.get("next"), otpType);
+
+  if ((tokenHash && otpType) || (!tokenHash && code)) {
     try {
       const supabase = await createClient();
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      const { error } = tokenHash && otpType
+        ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType })
+        : await supabase.auth.exchangeCodeForSession(code as string);
 
       if (!error) {
-        const redirectResponse = NextResponse.redirect(`${origin}${next}`);
-        redirectResponse.cookies.set("agendur_business", "", {
-          maxAge: 0,
-          expires: new Date(0),
-          path: "/",
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-        });
-        return redirectResponse;
+        return buildSuccessRedirect(origin, next);
       }
 
       Sentry.captureException(error);
@@ -44,6 +73,5 @@ export async function GET(request: Request) {
     }
   }
 
-  // Si hay error en el código de verificación o expiró, redirigir a login con aviso
   return NextResponse.redirect(`${origin}/login?error=auth-code-error`);
 }

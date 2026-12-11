@@ -1,23 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useCrearReserva } from "./use-reserva";
 import { ApiClientError } from "@/lib/query/api-client";
 import { triggerBookingConfetti } from "@/lib/utils/confetti";
+import { createClientIdempotencyKey, resolveBookingCandidates } from "@/lib/utils/booking-wizard";
 import type { Cita, Negocio, Sucursal, Servicio } from "@/lib/types";
 
 const normalizePhone = (raw: string) => raw.replace(/[\s\-().]/g, "").trim();
 const SLOT_CONFLICT_MSG = "Ese horario acaba de ocuparse. Por favor elige otro horario disponible.";
 
 export interface UseBookingFormOptions {
-  negocio?: Negocio | null;
-  sucursalActiva?: Sucursal;
-  servicioActivo?: Servicio;
-  profesionalActivo?: { id: string };
-  profesionalesDisponibles?: Array<{ id: string }>;
-  disponiblesPorHora?: Record<string, string[]>;
-  fecha: string;
-  horaDisponible: string;
+  negocio?: Negocio | null; sucursalActiva?: Sucursal; servicioActivo?: Servicio;
+  profesionalActivo?: { id: string }; profesionalesDisponibles?: Array<{ id: string }>;
+  disponiblesPorHora?: Record<string, string[]>; fecha: string; horaDisponible: string;
   onSlotConflict?: () => Promise<void> | void;
 }
 
@@ -30,7 +26,10 @@ export function useBookingForm({
   const [telefono, setTelefono] = useState(""); const [email, setEmail] = useState("");
   const [notas, setNotas] = useState(""); const [privacidad, setPrivacidad] = useState(false);
   const [cancelacion, setCancelacion] = useState(false); const [error, setError] = useState("");
-  const [cita, setCita] = useState<Cita | null>(null); const [showCancelInfo, setShowCancelInfo] = useState(false);
+  const [cita, setCita] = useState<Cita | null>(null); const [gestionToken, setGestionToken] = useState<string | null>(null);
+  const [showCancelInfo, setShowCancelInfo] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState(""); const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const attemptRef = useRef<{ sig: string; key: string }>({ sig: "", key: "" });
 
   const isDatosValid = Boolean(
     nombre.trim() && apellido.trim() && (!negocio?.email_cliente_requerido || email.trim()) &&
@@ -39,43 +38,48 @@ export function useBookingForm({
   );
 
   async function handleBooking(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
+    event.preventDefault(); setError("");
     if (!negocio || !sucursalActiva || !servicioActivo || !fecha || !horaDisponible) {
-      setError("Por favor completa todos los pasos de la cita antes de confirmar.");
+      setError("Por favor completa todos los pasos de la cita antes de confirmar."); return;
+    }
+    const cleanPhone = normalizePhone(telefono) || null;
+    const cleanEmail = email.trim() || null;
+    if (!cleanPhone && !cleanEmail) {
+      setError("Ingresa al menos un teléfono o correo electrónico de contacto.");
+      if (typeof document?.getElementById === "function") document.getElementById("reserva-telefono")?.focus();
       return;
     }
-    const horaProfs = disponiblesPorHora?.[horaDisponible];
-    const candidatos = profesionalActivo?.id
-      ? [profesionalActivo.id]
-      : Array.isArray(horaProfs)
-        ? profesionalesDisponibles.filter((p) => horaProfs.includes(p.id)).map((p) => p.id)
-        : profesionalesDisponibles.map((p) => p.id);
+    if (process.env.NODE_ENV !== "test" && !turnstileToken.trim()) {
+      setError("Por favor completa la verificación de seguridad anti-spam."); return;
+    }
+    const candidatos = resolveBookingCandidates(profesionalActivo?.id, disponiblesPorHora?.[horaDisponible], profesionalesDisponibles);
     if (candidatos.length === 0) {
-      if (!profesionalActivo?.id && profesionalesDisponibles.length > 0) {
-        setError(SLOT_CONFLICT_MSG);
-        await onSlotConflict?.();
-      } else {
-        setError("No hay personal disponible para este servicio en esta fecha.");
-      }
+      if (!profesionalActivo?.id && profesionalesDisponibles.length > 0) { setError(SLOT_CONFLICT_MSG); await onSlotConflict?.(); }
+      else setError("No hay personal disponible para este servicio en esta fecha.");
       return;
     }
+    const sig = `${sucursalActiva.id}|${servicioActivo.id}|${fecha}|${horaDisponible}|${cleanPhone ?? ""}|${cleanEmail ?? ""}`;
+    if (attemptRef.current.sig !== sig) attemptRef.current = { sig, key: createClientIdempotencyKey() };
     const payload = {
       sucursalId: sucursalActiva.id, servicioId: servicioActivo.id, fecha, hora: horaDisponible,
-      clienteNombre: nombre.trim(), clienteApellido: apellido.trim(),
-      clientePhone: normalizePhone(telefono) || null, clienteEmail: email.trim() || null,
+      clienteNombre: nombre.trim(), clienteApellido: apellido.trim(), clientePhone: cleanPhone, clienteEmail: cleanEmail,
       notasCliente: negocio.notas_cliente_habilitadas ? notas.trim() : undefined,
       aceptaPrivacidad: privacidad, aceptaPoliticaCancelacion: cancelacion,
+      ...(turnstileToken ? { turnstileToken } : {}), idempotencyKey: attemptRef.current.key,
     };
     for (let i = 0; i < candidatos.length; i++) {
       try {
         const result = await reserva.mutateAsync({ ...payload, profesionalId: candidatos[i] });
-        setCita(result.cita);
-        triggerBookingConfetti();
+        const token = result.cita.gestion_token ?? null;
+        setCita(result.cita); setGestionToken(token); triggerBookingConfetti();
+        if (token && negocio.slug && typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+          window.history.replaceState(null, "", `/reserva/${negocio.slug}/cita/${token}`);
+        }
         return;
       } catch (cause) {
         const isConflict = cause instanceof ApiClientError && cause.status === 409;
         if (isConflict && i < candidatos.length - 1) continue;
+        setTurnstileToken(""); setTurnstileResetKey((k) => k + 1);
         setError(isConflict ? SLOT_CONFLICT_MSG : (cause instanceof Error ? cause.message : "No se pudo completar la reserva. Intenta de nuevo."));
         if (isConflict) await onSlotConflict?.();
         return;
@@ -84,8 +88,9 @@ export function useBookingForm({
   }
 
   return {
-    nombre, setNombre, apellido, setApellido, telefono, setTelefono, email, setEmail,
-    notas, setNotas, privacidad, setPrivacidad, cancelacion, setCancelacion, error, setError,
-    cita, setCita, showCancelInfo, setShowCancelInfo, isDatosValid, handleBooking, reserva, isPending: reserva.isPending,
+    nombre, setNombre, apellido, setApellido, telefono, setTelefono, email, setEmail, notas, setNotas,
+    privacidad, setPrivacidad, cancelacion, setCancelacion, error, setError, cita, setCita, gestionToken,
+    showCancelInfo, setShowCancelInfo, turnstileToken, setTurnstileToken, turnstileResetKey,
+    isDatosValid, handleBooking, reserva, isPending: reserva.isPending,
   };
 }

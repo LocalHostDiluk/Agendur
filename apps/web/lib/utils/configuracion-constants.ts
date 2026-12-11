@@ -4,6 +4,7 @@ export type ConfigType = Omit<NegocioConfig, "whatsappNotificaciones"> & {
   id?: string;
   monedaPrincipal?: string;
   logoUrl?: string | null;
+  portalColorAcento?: string | null;
 };
 
 export type ConfigTab =

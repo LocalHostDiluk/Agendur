@@ -200,3 +200,26 @@ export async function obtenerDisponibilidad(params: DisponibilidadParams): Promi
   const { horarios } = await obtenerDisponibilidadDetallada(params);
   return horarios;
 }
+
+function addDaysIso(dateStr: string, offset: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + offset, 12, 0, 0));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Busca hasta `limite` próximas fechas reales con al menos un horario disponible.
+ */
+export async function obtenerProximasFechasDisponibles(
+  params: DisponibilidadParams,
+  maxDiasBuscar = 14,
+  limite = 3,
+): Promise<string[]> {
+  const encontradas: string[] = [];
+  for (let offset = 1; offset <= maxDiasBuscar && encontradas.length < limite; offset++) {
+    const candidata = addDaysIso(params.fecha, offset);
+    const horarios = await obtenerDisponibilidad({ ...params, fecha: candidata });
+    if (horarios.length > 0) encontradas.push(candidata);
+  }
+  return encontradas;
+}

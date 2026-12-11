@@ -1,16 +1,21 @@
 "use client";
 
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
-import { SERVICIOS_POPULARES_DATA } from "@/lib/utils/reportes-data";
 import { ReportesTooltip } from "./ReportesTooltip";
+import type { ReporteServicioPopular } from "@/lib/types";
 
-export function ReportesServiciosPlot() {
+export interface ReportesServiciosPlotProps {
+  data: ReporteServicioPopular[];
+  moneda?: string;
+}
+
+export function ReportesServiciosPlot({ data, moneda = "MXN" }: ReportesServiciosPlotProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <PieChart>
-        <Tooltip content={<ReportesTooltip unit="citas" />} />
+        <Tooltip content={<ReportesTooltip unit="citas" moneda={moneda} />} />
         <Pie
-          data={SERVICIOS_POPULARES_DATA}
+          data={data}
           dataKey="citas"
           nameKey="name"
           cx="50%"
@@ -20,8 +25,13 @@ export function ReportesServiciosPlot() {
           paddingAngle={3}
           isAnimationActive={false}
         >
-          {SERVICIOS_POPULARES_DATA.map((entry, index) => (
-            <Cell key={`donut-cell-${index}`} fill={entry.color} stroke="var(--surface)" strokeWidth={2} />
+          {data.map((entry, index) => (
+            <Cell
+              key={`donut-cell-${entry.servicioId ?? index}`}
+              fill={entry.color}
+              stroke="var(--surface)"
+              strokeWidth={2}
+            />
           ))}
         </Pie>
       </PieChart>

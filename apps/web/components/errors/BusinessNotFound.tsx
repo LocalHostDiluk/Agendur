@@ -1,11 +1,10 @@
 import React from "react";
 import { ErrorShell } from "./ErrorShell";
 import { BusinessNotFoundVisual } from "./BusinessNotFoundVisual";
-import { NoiseBackground } from "./NoiseBackground";
 
 /**
- * Vista completa para Negocio No Encontrado (REGLAS A.6, A.10).
- * Cliente final: CERO enlaces a /dashboard, /login o /registro. Logo NO es link.
+ * Vista completa para Negocio No Encontrado (Design-system.md §10.2, §11.2).
+ * Cliente final: CERO enlaces a /dashboard, /login o /registro. Sin fondos interactivos.
  */
 export function BusinessNotFound() {
   return (
@@ -18,7 +17,6 @@ export function BusinessNotFound() {
         href: "/",
       }}
       animation={<BusinessNotFoundVisual />}
-      background={<NoiseBackground />}
       isLogoLink={false}
     />
   );

@@ -36,17 +36,20 @@ export function createQueryClient() {
       },
     }),
     mutationCache: new MutationCache({
-      onError: (error) => {
+      onError: (error, _variables, _context, mutation) => {
+        const skipGlobalToast = Boolean(
+          (mutation?.options?.meta as { skipGlobalErrorToast?: boolean } | undefined)?.skipGlobalErrorToast,
+        );
         if (error instanceof ApiClientError) {
           if (error.status >= 500) {
             Sentry.captureException(error, {
               extra: { status: error.status, code: error.code },
             });
           }
-          notify.error(error.message);
+          if (!skipGlobalToast) notify.error(error.message);
         } else {
           Sentry.captureException(error);
-          notify.error("Ha ocurrido un error inesperado.");
+          if (!skipGlobalToast) notify.error("Ha ocurrido un error inesperado.");
         }
       },
     }),

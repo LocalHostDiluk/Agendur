@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/query/api-client";
-import type { Cita } from "@/lib/types";
+import type { Cita, ComprobantePublicoCita } from "@/lib/types";
 
 export interface CrearReservaInput {
   sucursalId: string;
@@ -15,6 +15,8 @@ export interface CrearReservaInput {
   notasCliente?: string;
   aceptaPrivacidad: boolean;
   aceptaPoliticaCancelacion?: boolean;
+  turnstileToken?: string;
+  idempotencyKey?: string;
 }
 
 export function useCrearReserva() {
@@ -27,6 +29,33 @@ export function useCrearReserva() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(reserva),
       }),
+    meta: { skipGlobalErrorToast: true },
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });
+    },
+  });
+}
+
+export function useCancelarReservaPublica(token?: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (turnstileToken?: string) => {
+      if (!token) throw new Error("Falta el enlace autorizado de la cita.");
+      return apiFetch<{ data: ComprobantePublicoCita }>(
+        `/api/cliente/reservas/${encodeURIComponent(token)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accion: "cancelar",
+            ...(turnstileToken ? { turnstileToken } : {}),
+          }),
+        },
+      );
+    },
+    meta: { skipGlobalErrorToast: true },
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });

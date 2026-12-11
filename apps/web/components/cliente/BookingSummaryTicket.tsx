@@ -1,4 +1,3 @@
-import { BlurText } from "./BlurText";
 import { formatDateShort } from "@/lib/utils/booking-date";
 import type { Sucursal, Servicio, Profesional } from "@/lib/types";
 
@@ -22,8 +21,7 @@ export function BookingSummaryTicket({
   moneda,
 }: BookingSummaryTicketProps) {
   return (
-    <div className="ticket-on-ink bg-[#FFFFFF] text-[#211A26] [--grape:#6E49A6] rounded-2xl p-6 shadow-2xl relative my-6">
-      {/* Encabezado */}
+    <div className="ticket-on-ink print-ticket bg-[#FFFFFF] text-[#211A26] rounded-2xl p-6 shadow-2xl relative my-6">
       <div className="text-center pb-2">
         <span className="font-mono text-[11px] font-bold text-[#736A5A] tracking-[0.1em] uppercase">
           TU RESERVA
@@ -32,89 +30,61 @@ export function BookingSummaryTicket({
 
       <div className="perforacion my-3" />
 
-      {/* Filas de datos obligatorias: Sucursal, Fecha, Servicio, Hora, Profesional */}
       <div className="space-y-3.5 py-1">
-        {/* 1. Sucursal */}
         <div>
           <div className="text-[12px] font-sans text-[#736A5A]">Sucursal</div>
           {sucursalActiva ? (
-            <BlurText
-              key={sucursalActiva.id}
-              className="text-[15px] font-sans font-semibold text-[#211A26] block"
-            >
+            <span key={sucursalActiva.id} className="portal-fade-in text-[15px] font-sans font-semibold text-[#211A26] block">
               {sucursalActiva.nombre}
-            </BlurText>
+            </span>
           ) : (
             <div className="border-b border-dashed border-[#E7E1D3] h-5 w-full my-0.5" />
           )}
         </div>
 
-        {/* 2. Fecha */}
         <div>
           <div className="text-[12px] font-sans text-[#736A5A]">Fecha</div>
           {fecha ? (
-            <BlurText
-              key={fecha}
-              className="font-mono text-[15px] font-semibold text-[#211A26] block"
-            >
+            <span key={fecha} className="portal-fade-in font-mono text-[15px] font-semibold text-[#211A26] block">
               {formatDateShort(fecha)}
-            </BlurText>
+            </span>
           ) : (
             <div className="border-b border-dashed border-[#E7E1D3] h-5 w-full my-0.5" />
           )}
         </div>
 
-        {/* 3. Servicio */}
         <div>
           <div className="text-[12px] font-sans text-[#736A5A]">Servicio</div>
           {servicioActivo ? (
-            <BlurText
-              key={servicioActivo.id}
-              className="text-[15px] font-sans font-semibold text-[#211A26] block"
-            >
+            <span key={servicioActivo.id} className="portal-fade-in text-[15px] font-sans font-semibold text-[#211A26] block">
               {servicioActivo.nombre}
-            </BlurText>
+            </span>
           ) : (
             <div className="border-b border-dashed border-[#E7E1D3] h-5 w-full my-0.5" />
           )}
         </div>
 
-        {/* 4. Hora */}
         <div>
           <div className="text-[12px] font-sans text-[#736A5A]">Hora</div>
           {horaDisponible ? (
-            <BlurText
-              key={horaDisponible}
-              className="font-mono text-[15px] font-semibold text-grape block"
-            >
+            <span key={horaDisponible} className="portal-fade-in font-mono text-[15px] font-semibold text-[var(--portal-accent,#6E49A6)] block">
               {horaDisponible} hrs
-            </BlurText>
+            </span>
           ) : (
             <div className="border-b border-dashed border-[#E7E1D3] h-5 w-full my-0.5" />
           )}
         </div>
 
-        {/* 5. Profesional */}
         <div>
-          <div className="text-[12px] font-sans text-[#736A5A]">
-            Profesional
-          </div>
+          <div className="text-[12px] font-sans text-[#736A5A]">Profesional</div>
           {profesionalActivo ? (
-            <BlurText
-              key={profesionalActivo.id}
-              className="text-[15px] font-sans font-semibold text-[#211A26] block"
-            >
+            <span key={profesionalActivo.id} className="portal-fade-in text-[15px] font-sans font-semibold text-[#211A26] block">
               {profesionalActivo.nombre} {profesionalActivo.apellido}
-            </BlurText>
-          ) : horaDisponible ||
-            activeStepKey === "hora" ||
-            activeStepKey === "datos" ? (
-            <BlurText
-              key="cualquiera"
-              className="text-[15px] font-sans font-semibold text-[#211A26] block"
-            >
+            </span>
+          ) : horaDisponible || activeStepKey === "hora" || activeStepKey === "datos" ? (
+            <span key="cualquiera" className="portal-fade-in text-[15px] font-sans font-semibold text-[#211A26] block">
               Cualquier profesional disponible
-            </BlurText>
+            </span>
           ) : (
             <div className="border-b border-dashed border-[#E7E1D3] h-5 w-full my-0.5" />
           )}
@@ -123,7 +93,6 @@ export function BookingSummaryTicket({
 
       <div className="perforacion my-3" />
 
-      {/* Pie con duración y precio en Space Mono */}
       <div className="pt-1 flex items-baseline justify-between text-xs">
         <span className="text-[#6B6355] font-sans">
           {servicioActivo ? `${servicioActivo.duracion_minutos} min` : "Total"}

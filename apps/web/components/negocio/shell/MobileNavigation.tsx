@@ -36,7 +36,7 @@ export function MobileNavigation({
     { name: "Inicio", href: "/dashboard", icon: LayoutDashboard, isActive: pathname === "/dashboard", disabled: false },
     { name: "Calendario", href: "/agendas", icon: Calendar, isActive: pathname.startsWith("/agendas"), disabled: false },
     { name: "Pagos", href: "/pagos", icon: CreditCard, isActive: false, disabled: true, badge: "Pronto" },
-    { name: "Reportes", href: "/reportes", icon: BarChart3, isActive: false, disabled: true, badge: "Pronto" },
+    { name: "Reportes", href: "/reportes", icon: BarChart3, isActive: pathname.startsWith("/reportes"), disabled: false },
   ];
 
   return (

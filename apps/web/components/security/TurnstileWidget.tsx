@@ -28,6 +28,8 @@ interface TurnstileWidgetProps {
   onExpire?: () => void;
   className?: string;
   size?: "normal" | "compact" | "invisible";
+  theme?: "light" | "dark" | "auto";
+  resetKey?: number;
 }
 
 const TURNSTILE_DEV_SITE_KEY = "1x00000000000000000000AA";
@@ -40,6 +42,8 @@ export default function TurnstileWidget({
   onExpire,
   className = "",
   size = "normal",
+  theme = "auto",
+  resetKey = 0,
 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -73,7 +77,7 @@ export default function TurnstileWidget({
       try {
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: "auto",
+          theme,
           size,
           callback: (token: string) => callbacksRef.current.onVerify(token),
           "error-callback": (err: unknown) => callbacksRef.current.onError?.(err),
@@ -109,14 +113,17 @@ export default function TurnstileWidget({
         }
       }
     };
-  }, [siteKey, size]);
+  }, [siteKey, size, theme]);
+
+  useEffect(() => {
+    if (resetKey > 0 && widgetIdRef.current && window.turnstile) {
+      try { window.turnstile.reset(widgetIdRef.current); } catch { /* noop */ }
+    }
+  }, [resetKey]);
 
   if (!siteKey) {
     return (
-      <div
-        role="alert"
-        className={`rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-center text-xs text-danger ${className}`}
-      >
+      <div role="alert" className={`rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-center text-xs text-danger ${className}`}>
         Configuración anti-spam no disponible.
       </div>
     );

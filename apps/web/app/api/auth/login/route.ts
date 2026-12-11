@@ -63,6 +63,19 @@ export async function POST(request: Request) {
       });
 
     if (authError || !authData.user) {
+      const errorCode = (authError as { code?: string } | null)?.code;
+      const errorMessage = authError?.message?.toLowerCase() ?? "";
+      if (authError && (errorCode === "email_not_confirmed" || errorMessage.includes("email not confirmed"))) {
+        return NextResponse.json(
+          {
+            success: false,
+            ok: false,
+            code: "EMAIL_NOT_CONFIRMED",
+            error: "Debes confirmar tu correo electrónico antes de iniciar sesión.",
+          },
+          { status: 403 },
+        );
+      }
       return NextResponse.json(
         {
           success: false,

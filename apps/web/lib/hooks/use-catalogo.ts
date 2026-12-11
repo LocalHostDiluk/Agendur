@@ -7,6 +7,9 @@ export interface CatalogoData {
   sucursales: Sucursal[];
   servicios: Servicio[];
   profesionales: (Profesional & { serviciosIds: string[] })[];
+  reservasHabilitadas?: boolean;
+  diasLaborablesPorSucursal?: Record<string, number[]>;
+  fechasCerradasPorSucursal?: Record<string, string[]>;
 }
 
 export interface CatalogoResponse {

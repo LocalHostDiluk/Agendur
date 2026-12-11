@@ -34,7 +34,7 @@ export const navModules: NavModuleItem[] = [
   { name: "Servicios y sucursales", href: "/sucursales", icon: Store, disabled: false, keywords: "sedes" },
   { name: "Personal", href: "/personal", icon: Users, disabled: false, requiredCapability: "staff:read", keywords: "equipo especialistas" },
   { name: "Pagos y facturación", href: "/pagos", icon: CreditCard, disabled: true, badge: "Pronto", requiredCapability: "billing:read" },
-  { name: "Reportes", href: "/reportes", icon: BarChart3, disabled: true, badge: "Pronto" },
+  { name: "Reportes", href: "/reportes", icon: BarChart3, disabled: false, keywords: "analitica metricas ocupacion ingresos exportar" },
   { name: "Configuración", href: "/configuracion", icon: Settings, disabled: false, requiredCapability: "config:read", keywords: "ajustes cuenta" },
 ];
 

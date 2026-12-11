@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { ApiClientError, apiFetch } from "@/lib/query/api-client";
 import { notify } from "@/lib/utils/toast";
+import { useLoginRecovery } from "./use-login-recovery";
 
 const isValidEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
-const RESET_INFO_MESSAGE =
-  "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Si necesitas ayuda inmediata escribe a soporte@agendur.app.";
 
 export function useLoginForm() {
   const router = useRouter();
@@ -17,21 +16,40 @@ export function useLoginForm() {
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const [resetMessage, setResetMessage] = useState("");
-  const [resetLoading, setResetLoading] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState("");
+
+  const {
+    resetMessage, setResetMessage, resetLoading, resendLoading,
+    handleForgotPassword: triggerForgotPassword,
+    handleResendConfirmation: triggerResendConfirmation,
+  } = useLoginRecovery();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (new URLSearchParams(window.location.search).get("error") === "auth-code-error") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") === "auth-code-error") {
       notify.error(
         "Enlace inválido o expirado",
         "El enlace de verificación ya no es válido o ha expirado. Por favor solicita uno nuevo o inicia sesión.",
       );
     }
+    if (params.get("passwordUpdated") === "1") {
+      notify.success("Contraseña actualizada", "Ya puedes iniciar sesión con tu nueva contraseña.");
+    }
+    if (params.get("accountDeleted") === "1") {
+      notify.info("Cuenta eliminada", "Tu cuenta y los datos asociados han sido desactivados.");
+    }
   }, []);
 
-  const setEmail = (val: string) => { setEmailState(val); if (emailError) setEmailError(""); };
-  const setPassword = (val: string) => { setPasswordState(val); if (passwordError) setPasswordError(""); };
+  const setEmail = (val: string) => {
+    setEmailState(val);
+    if (emailError) setEmailError("");
+    if (unconfirmedEmail) setUnconfirmedEmail("");
+  };
+  const setPassword = (val: string) => {
+    setPasswordState(val);
+    if (passwordError) setPasswordError("");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,56 +59,41 @@ export function useLoginForm() {
     if (!password || password.length < 6) return setPasswordError("Ingresa tu contraseña (mínimo 6 caracteres).");
     setPasswordError("");
     setResetMessage("");
+    setUnconfirmedEmail("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const data = await apiFetch<{ success?: boolean; ok?: boolean; error?: string }>("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmedEmail, password }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || (!data.success && !data.ok)) {
-        const msg = data.error || "Credenciales inválidas. Verifica tu correo y contraseña.";
-        if (res.status === 400 || res.status === 401) setPasswordError(msg);
-        throw new Error(msg);
+      if (!data.success && !data.ok) {
+        throw new Error(data.error || "Credenciales inválidas. Verifica tu correo y contraseña.");
       }
       notify.success("¡Bienvenido de nuevo!", "Sesión iniciada correctamente");
       router.push("/dashboard");
       router.refresh();
     } catch (err: unknown) {
+      if (err instanceof ApiClientError) {
+        if (err.status === 403 && err.code === "EMAIL_NOT_CONFIRMED") setUnconfirmedEmail(trimmedEmail);
+        if (err.status === 400 || err.status === 401) setPasswordError(err.message);
+      }
       notify.error(err, "Error al iniciar sesión.");
       setLoading(false);
     }
   };
 
-  const handleForgotPassword = async () => {
-    const trimmedEmail = email.trim();
-    if (!isValidEmail(trimmedEmail)) {
-      const msg = "Ingresa tu correo electrónico arriba para enviarte las instrucciones de recuperación.";
-      setResetMessage("");
-      setEmailError(msg);
-      notify.warning("Correo requerido", msg);
-      return;
-    }
+  const handleForgotPassword = () => {
     setEmailError("");
-    setResetLoading(true);
-    try {
-      const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "";
-      await createClient().auth.resetPasswordForEmail(trimmedEmail, {
-        redirectTo: `${origin}/api/auth/callback?next=/configuracion`,
-      });
-    } catch {
-      // Fallback seguro si no existe configuración de Supabase en navegador.
-    } finally {
-      setResetMessage(RESET_INFO_MESSAGE);
-      notify.info("Recuperación de contraseña", RESET_INFO_MESSAGE);
-      setResetLoading(false);
-    }
+    return triggerForgotPassword(email, setEmailError);
   };
+
+  const handleResendConfirmation = () =>
+    triggerResendConfirmation(unconfirmedEmail || email);
 
   return {
     email, setEmail, password, setPassword, showPassword, setShowPassword,
     loading, emailError, passwordError, resetMessage, resetLoading,
-    handleSubmit, handleForgotPassword,
+    unconfirmedEmail, resendLoading, handleSubmit, handleForgotPassword, handleResendConfirmation,
   };
 }

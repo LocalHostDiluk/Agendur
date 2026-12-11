@@ -1161,4 +1161,39 @@ dialog.modal-dialog::backdrop {
   .auth-headline-enter {
     animation: auth-headline-in 280ms ease-out both;
   }
+
+  .portal-fade-in {
+    animation: panel-fade-up 200ms var(--ease-out) both;
+  }
+}
+
+.reporte-print-header {
+  display: none;
+}
+
+@media print {
+  .no-print,
+  aside[aria-label="Navegación del panel"],
+  header.header-scroll-reactive,
+  nav[aria-label="Navegación móvil inferior"],
+  button[aria-label="Nueva cita"] {
+    display: none !important;
+  }
+
+  .reporte-print-header {
+    display: block !important;
+  }
+
+  .reporte-print-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .print-ticket {
+    box-shadow: none !important;
+    border: 1px solid #211A26 !important;
+    color: #211A26 !important;
+    background: #FFFFFF !important;
+  }
 }

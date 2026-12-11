@@ -61,10 +61,8 @@ export function resolveCitaDetailView(
   const waPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone;
   const clienteEmail = currentCita.cliente_email ?? currentCita.clienteEmail ?? null;
 
-  const notasLower = currentCita.notas_cliente?.toLowerCase();
-  const isClienteNuevo = Boolean(
-    notasLower?.includes("primera vez") || notasLower?.includes("primer") || notasLower?.includes("nuevo"),
-  );
+  const totalCitasCliente = currentCita.cliente_total_citas ?? 1;
+  const isClienteNuevo = totalCitasCliente <= 1;
   const horaInicio = currentCita.hora_inicio ?? currentCita.hora ?? "";
 
   return {
@@ -79,6 +77,7 @@ export function resolveCitaDetailView(
     waPhone,
     clienteEmail,
     isClienteNuevo,
+    totalCitasCliente,
     fechaFormateada: formatDateSpanish(currentCita.fecha),
     rangoHora: currentCita.hora_fin ? `${horaInicio} - ${currentCita.hora_fin}` : horaInicio,
     folio: `#AG-${currentCita.id.slice(0, 6).toUpperCase()}`,

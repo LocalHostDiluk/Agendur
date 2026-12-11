@@ -11,10 +11,6 @@ export interface CreatePersonalPayload {
   sucursalId?: string;
   nombre?: string;
   apellido?: string;
-  telefono?: string;
-  password?: string;
-  servicioIds?: string[];
-  horarios?: Array<{ dia_semana: number; hora_inicio: string; hora_fin: string }>;
 }
 
 export interface UpdatePersonalPayload {
@@ -41,8 +37,8 @@ function useJsonMutation<TData, TVars>(url: string, method: "POST" | "PATCH" | "
 
 export function useUpdateConfiguracion() {
   return useJsonMutation<
-    { configuracion: NegocioConfig & { id?: string; monedaPrincipal?: string; logoUrl?: string | null } },
-    Partial<NegocioConfig> & { monedaPrincipal?: string; logoUrl?: string | null }
+    { configuracion: NegocioConfig & { id?: string; monedaPrincipal?: string; logoUrl?: string | null; portalColorAcento?: string | null } },
+    Partial<NegocioConfig> & { monedaPrincipal?: string; logoUrl?: string | null; portalColorAcento?: string }
   >("/api/negocio/configuracion", "PUT", [["negocio", "configuracion"], ["auth", "me"]]);
 }
 
