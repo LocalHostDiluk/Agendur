@@ -298,7 +298,7 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
 
     expect(html).toContain("Barbería &amp; Spa Vintage");
     expect(html).toContain("barberia-vintage");
-    expect(html).toContain("agendur.com/reserva/");
+    expect(html).toContain("datesync.me/reserva/");
     expect(html).toContain("Copiar enlace");
     expect(html).toContain("Abrir portal");
     expect(html).toContain("Moneda Comercial");

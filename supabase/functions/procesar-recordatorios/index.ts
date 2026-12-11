@@ -417,7 +417,7 @@ async function processRow(supabase: ReturnType<typeof createClient>, row: Envios
   }
 
   const plainToken = await decryptManageToken(row.gestion_token_cifrado);
-  const appUrl = (Deno.env.get("APP_PUBLIC_URL") || "https://agendur.app").replace(/\/$/, "");
+  const appUrl = (Deno.env.get("APP_PUBLIC_URL") || "https://www.datesync.me").replace(/\/$/, "");
   const enlaceGestion = plainToken
     ? `${appUrl}/reserva/${negocio.slug}/cita/${plainToken}`
     : `${appUrl}/reserva/${negocio.slug}`;

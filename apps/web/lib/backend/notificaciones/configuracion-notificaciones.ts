@@ -196,7 +196,7 @@ export async function enviarPruebaNotificacion(access: NegocioAccess, body: unkn
   const slug = (negRes.data?.slug as string | undefined) || "mi-negocio";
   const config = mapConfigRow((cfgRes.data as Record<string, unknown> | null) ?? null);
   const tpl = config.plantillas[evento];
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://agendur.app").replace(/\/$/, "");
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.datesync.me").replace(/\/$/, "");
   const vars = {
     cliente: "María González", servicio: "Servicio de prueba", fecha: "30 Sep 2026", hora: "16:00",
     profesional: "Especialista Agendur", sucursal: (sucRes.data?.nombre as string | undefined) || negocioNombre,

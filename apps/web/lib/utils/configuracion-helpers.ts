@@ -38,5 +38,5 @@ export function renderTemplatePreview(
     .replace(/{profesional}/g, "Carlos Ruiz")
     .replace(/{sucursal}/g, sucursalNombre || "Sucursal Principal")
     .replace(/{negocio}/g, nombreNegocio || "Agendur")
-    .replace(/{enlace_gestion}/g, `agendur.com/r/${slug || "mi-negocio"}`);
+    .replace(/{enlace_gestion}/g, `datesync.me/reserva/${slug || "mi-negocio"}`);
 }

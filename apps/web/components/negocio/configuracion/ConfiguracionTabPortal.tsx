@@ -36,7 +36,7 @@ export function ConfiguracionTabPortal({
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-surface border border-border rounded-xl">
         <div className="flex items-center gap-1.5 overflow-hidden">
           <span className="text-xs text-text-secondary font-mono select-none">
-            agendur.com/reserva/
+            datesync.me/reserva/
           </span>
           <span className="text-xs font-mono font-bold text-grape truncate">
             {slug || "mi-negocio"}

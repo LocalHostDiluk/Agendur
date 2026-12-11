@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function FidelidadQrCard({ codigo, clienteNombre, negocioSlug, onRegenerarCodigo, regenerando }: Props) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://agendur.com";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://www.datesync.me";
   const url = codigo && negocioSlug ? `${origin}/reserva/${negocioSlug}?fidelidad=${encodeURIComponent(codigo)}` : "";
 
   const copy = async (value: string, label: string) => {

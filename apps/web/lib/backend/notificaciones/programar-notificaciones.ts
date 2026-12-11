@@ -70,7 +70,7 @@ export function zonedDateTimeToUtc(fecha: string, hora: string, timeZone: string
 }
 
 export function construirEnlaceGestionCita(slug: string, encryptedToken?: string | null): string {
-  const base = (process.env.NEXT_PUBLIC_APP_URL || "https://agendur.app").replace(/\/$/, "");
+  const base = (process.env.NEXT_PUBLIC_APP_URL || "https://www.datesync.me").replace(/\/$/, "");
   const token = encryptedToken ? decryptManageToken(encryptedToken) : null;
   return token ? `${base}/reserva/${slug}/cita/${token}` : `${base}/reserva/${slug}`;
 }
