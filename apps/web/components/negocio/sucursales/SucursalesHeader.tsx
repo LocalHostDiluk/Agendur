@@ -9,6 +9,8 @@ interface SucursalesHeaderProps {
   activeTab: SucursalesTab;
   canWriteBranches?: boolean;
   canWriteServices?: boolean;
+  /** Presente solo cuando el negocio ya alcanzó el límite de sucursales de su plan. */
+  limiteSucursales?: number;
   onOpenModalSucursal: () => void;
   onOpenModalServicio: () => void;
 }
@@ -17,6 +19,7 @@ export function SucursalesHeader({
   activeTab,
   canWriteBranches = true,
   canWriteServices = true,
+  limiteSucursales,
   onOpenModalSucursal,
   onOpenModalServicio,
 }: SucursalesHeaderProps) {
@@ -36,10 +39,17 @@ export function SucursalesHeader({
 
       {showAddButton && (
         <div className="flex items-center gap-3">
+          {activeTab === "sucursales" && limiteSucursales !== undefined && (
+            <p id="limite-sucursales-hint" className="text-xs text-text-secondary max-w-[220px] text-right">
+              Tu plan permite {limiteSucursales} {limiteSucursales === 1 ? "sucursal" : "sucursales"}. Mejora tu plan para agregar más.
+            </p>
+          )}
           {activeTab === "sucursales" ? (
             <Button
               variant="primary"
               onClick={onOpenModalSucursal}
+              disabled={limiteSucursales !== undefined}
+              aria-describedby={limiteSucursales !== undefined ? "limite-sucursales-hint" : undefined}
               className="min-h-[44px]"
             >
               <Plus className="w-4 h-4" strokeWidth={2} />

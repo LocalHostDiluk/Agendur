@@ -527,6 +527,55 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
       }
     });
 
+    it("rechaza crear una sucursal inactiva si ya se crearon tantas como permite el plan", async () => {
+      const { createSucursal } = await import("@/lib/backend/sucursales/servicio");
+      const { getAdminClient } = await import("@/lib/supabase/admin");
+      const client = getAdminClient();
+      const originalFrom = client.from;
+      let inserted = false;
+
+      try {
+        (client as unknown as Record<string, unknown>).from = (table: string) => {
+          if (table === "suscripciones") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      id: "sub-1", negocio_id: "neg-1", estado: "active", plan_nombre: "starter",
+                      limite_sucursales: 1, limite_profesionales: 3,
+                      current_period_end: new Date(Date.now() + 1000000).toISOString(),
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "sucursales") {
+            return {
+              // 1 sucursal creada pero inactiva: quedan "disponibles" activas, no creables.
+              select: () => ({ eq: async () => ({ data: [{ id: "suc-1", activa: false }], error: null }) }),
+              insert: () => { inserted = true; throw new Error("no debería insertar"); },
+            };
+          }
+          if (table === "profesionales") {
+            return { select: () => ({ in: () => ({ eq: () => ({ count: 0 }) }) }) };
+          }
+          return (originalFrom as unknown as (t: string) => unknown).call(client, table);
+        };
+
+        await expect(createSucursal("neg-1", {
+          nombre: "Sede extra", es_matriz: false, direccion: "Calle 1", ciudad: "CDMX",
+          telefono: "+525511223344", zona_horaria: "America/Mexico_City", activa: false,
+          estado_provincia: "CDMX", codigo_postal: "11000",
+        })).rejects.toMatchObject({ status: 403, message: expect.stringContaining("Límite de sucursales") });
+        expect(inserted).toBe(false);
+      } finally {
+        (client as unknown as Record<string, unknown>).from = originalFrom;
+      }
+    });
+
     it("debería asignar es_matriz a true si es la primera sucursal creada del negocio", async () => {
       const { createSucursal } = await import("@/lib/backend/sucursales/servicio");
       const { getAdminClient } = await import("@/lib/supabase/admin");

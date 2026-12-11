@@ -244,6 +244,19 @@ describe("Página de Sucursales y Servicios (apps/web/app/(negocio)/sucursales/p
     expect(managerHtml).toContain("Eliminar");
   });
 
+  it("deshabilita Agregar Sucursal y explica el límite cuando el plan está lleno", () => {
+    const html = renderToStaticMarkup(
+      <SucursalesHeader
+        activeTab="sucursales"
+        limiteSucursales={1}
+        onOpenModalSucursal={() => {}}
+        onOpenModalServicio={() => {}}
+      />,
+    );
+    expect(html).toContain("Tu plan permite 1 sucursal.");
+    expect(html).toMatch(/<button[^>]*disabled/);
+  });
+
   it("oculta controles de escritura de servicios cuando falta services:write (URG-30.2)", () => {
     const readOnlyHeader = renderToStaticMarkup(
       <SucursalesHeader
