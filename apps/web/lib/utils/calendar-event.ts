@@ -60,7 +60,7 @@ export function buildIcsContent(event: CalendarEventData): string {
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:reserva-${Date.now()}@agendur.app`,
+    `UID:reserva-${Date.now()}@datesync.me`,
     `DTSTAMP:${nowDt}`,
     `DTSTART${tzParam}:${startDt}`,
     `DTEND${tzParam}:${endDt}`,

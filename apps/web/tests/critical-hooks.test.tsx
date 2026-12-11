@@ -1677,7 +1677,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
               body: { email: "owner@agendur.app" },
             },
           ]);
-          expect(mounted.getCurrent().resetMessage).toContain("soporte@agendur.app");
+          expect(mounted.getCurrent().resetMessage).toContain("datesync@datesync.me");
           expect(mounted.getCurrent().resetLoading).toBe(false);
           expect(spies.info).toHaveBeenCalledTimes(1);
 
@@ -1685,7 +1685,7 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
           await act(async () => {
             await mounted.getCurrent().handleForgotPassword();
           });
-          expect(mounted.getCurrent().resetMessage).toContain("soporte@agendur.app");
+          expect(mounted.getCurrent().resetMessage).toContain("datesync@datesync.me");
           expect(mounted.getCurrent().resetLoading).toBe(false);
         } finally {
           spies.restoreAll();

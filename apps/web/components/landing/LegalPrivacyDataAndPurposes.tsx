@@ -122,8 +122,8 @@ export function LegalPrivacyDataAndPurposes() {
             producto. Si no desea que sus datos sean tratados para estas
             finalidades secundarias, puede manifestar su negativa o solicitar su
             baja inmediata en cualquier momento enviando un correo a{" "}
-            <a href="mailto:privacidad@agendur.app" className={privacyLinkClass}>
-              privacidad@agendur.app
+            <a href="mailto:datesync@datesync.me" className={privacyLinkClass}>
+              datesync@datesync.me
             </a>
             , sin que ello afecte el uso ni la continuidad de su cuenta en
             Agendur.

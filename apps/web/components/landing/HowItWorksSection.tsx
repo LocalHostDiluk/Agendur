@@ -70,7 +70,7 @@ export function HowItWorksSection({ lang = "es" }: { lang?: Language } = {}) {
                   <div className="mt-7 border border-ink/25 bg-paper p-3">
                     <div className="flex items-center gap-2 font-mono text-sm font-bold">
                       <Share2 className="size-4 text-flame" aria-hidden="true" />
-                      tunegocio.agendur.app
+                      datesync.me/reserva/tunegocio
                     </div>
                     <p className="mt-2 text-sm text-mist text-pretty">{step.note}</p>
                   </div>

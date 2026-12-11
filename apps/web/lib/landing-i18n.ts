@@ -70,7 +70,7 @@ export const landingCopy = {
         title: "Tu negocio, tu link",
         subtitle:
           "Página de reservas personalizada lista en segundos. Sin que tus clientes tengan que descargar aplicaciones raras.",
-        url: "negocio.agendur.app",
+        url: "datesync.me/reserva/negocio",
         previewService: "Consulta de Valoración",
         previewDuration: "40 min · $500 MXN",
         previewAction: "Reservar ahora",
@@ -290,7 +290,7 @@ export const landingCopy = {
         title: "Your business, your link",
         subtitle:
           "Personalized booking page ready in seconds. No apps or downloads required for your clients.",
-        url: "business.agendur.app",
+        url: "datesync.me/reserva/business",
         previewService: "Assessment Session",
         previewDuration: "40 min · $50 USD",
         previewAction: "Book now",
