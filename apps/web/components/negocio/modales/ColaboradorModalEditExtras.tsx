@@ -3,6 +3,7 @@
 import React from "react";
 import { UserCheck } from "lucide-react";
 import { ImageUploadButton } from "@/components/negocio/ImageUploadButton";
+import { StatusSwitch } from "@/components/ui/StatusSwitch";
 
 interface ColaboradorModalAvatarFieldProps {
   avatarUrl: string;
@@ -20,7 +21,7 @@ export function ColaboradorModalAvatarField({
   onUploaded,
 }: ColaboradorModalAvatarFieldProps) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-border bg-surface-alt p-3.5">
+    <div className="flex items-center gap-4 rounded-xl bg-surface-alt/60 p-3">
       <div className="size-12 shrink-0 overflow-hidden rounded-full border border-border bg-surface">
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -55,29 +56,18 @@ interface ColaboradorModalEstadoFieldProps {
   onChangeActivo: (val: boolean) => void;
 }
 
-export function ColaboradorModalEstadoField({
-  activo,
-  onChangeActivo,
-}: ColaboradorModalEstadoFieldProps) {
+export function ColaboradorModalEstadoField({ activo, onChangeActivo }: ColaboradorModalEstadoFieldProps) {
   return (
-    <div className="flex items-center justify-between p-3.5 bg-surface-alt border border-border rounded-xl">
-      <div>
-        <p className="text-xs font-semibold text-text-primary">Estado del Colaborador</p>
-        <p className="text-[11px] text-text-secondary">
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-alt/60 p-4">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-text-primary">Cuenta activa</p>
+        <p className="text-xs text-text-secondary">
           {activo
-            ? "Activo — Disponible para agendar citas y aparecer en el portal."
-            : "Inactivo — Temporalmente suspendido de nuevas reservas."}
+            ? "Recibe citas y aparece en el portal de reservas."
+            : "No recibe nuevas reservas hasta que la reactives."}
         </p>
       </div>
-      <label className="relative inline-flex items-center cursor-pointer">
-        <input
-          type="checkbox"
-          checked={activo}
-          onChange={(e) => onChangeActivo(e.target.checked)}
-          className="sr-only peer"
-        />
-        <div className="w-11 h-6 bg-border peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mint"></div>
-      </label>
+      <StatusSwitch checked={activo} onToggle={() => onChangeActivo(!activo)} label="Cuenta activa" />
     </div>
   );
 }

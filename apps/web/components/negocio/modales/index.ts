@@ -18,3 +18,5 @@ export * from "./ColaboradorModalServiciosField";
 export * from "./CitaDetailDrawer";
 export * from "./CitaDetailClienteSection";
 export * from "./CitaDetailTicketSection";
+export * from "./ColaboradorModalShell";
+export * from "./ColaboradorModalSection";

@@ -112,7 +112,7 @@ export function useModalColaboradorCreate({
     nombre, setNombre, apellido, setApellido, sucursalId: activeSucursalId, setSucursalId,
     email, setEmail, telefono, setTelefono, rol, setRol, password, setPassword,
     selectedServicios, toggleServicio, selectAllServicios,
-    horaInicio, setHoraInicio, horaFin, setHoraFin, diasLaborables, toggleDia,
+    horaInicio, setHoraInicio, horaFin, setHoraFin, diasLaborables, setDiasLaborables, toggleDia,
     isPending: createPersonal.isPending, handleSubmit,
   };
 }

@@ -14,9 +14,8 @@ export function DeferredHorariosEspeciales({
   canWrite: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(
-    () => typeof window === "undefined" || typeof IntersectionObserver === "undefined",
-  );
+  // Arranca oculto también en SSR para que servidor y cliente hidraten igual.
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (visible || !hostRef.current) return;
