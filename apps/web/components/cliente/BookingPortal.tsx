@@ -33,7 +33,7 @@ const PORTAL_SHELL =
 export function BookingPortal({ negocioSlug, fidelidadToken }: { negocioSlug: string; fidelidadToken?: string | null }) {
   const catalogo = useCatalogo(negocioSlug);
   const data = catalogo.data?.data;
-  const { negocio, sucursales = [], servicios = [], profesionales: todosProfesionales = [] } = data ?? {};
+  const { negocio, sucursales = [], servicios: todosServicios = [], profesionales: todosProfesionales = [] } = data ?? {};
   const isMultiBranch = sucursales.length > 1;
   const [conflictNotice, setConflictNotice] = useState("");
   const {
@@ -44,6 +44,7 @@ export function BookingPortal({ negocioSlug, fidelidadToken }: { negocioSlug: st
   } = useBookingWizard({ isMultiBranch });
 
   const sucursalActiva = sucursales.find((s) => s.id === selectedSucursalId) || (sucursales.length === 1 ? sucursales[0] : undefined);
+  const servicios = todosServicios.filter((s) => todosProfesionales.some((p) => p.sucursal_id === sucursalActiva?.id && (p.serviciosIds ?? []).includes(s.id)));
   const servicioActivo = servicios.find((s) => s.id === servicioId);
   const profesionalesDisponibles = todosProfesionales.filter((p) =>
     p.sucursal_id === sucursalActiva?.id && (!servicioActivo || (p.serviciosIds ?? []).includes(servicioActivo.id)),
@@ -59,8 +60,7 @@ export function BookingPortal({ negocioSlug, fidelidadToken }: { negocioSlug: st
       : {},
   );
 
-  const horarios = disponibilidad.data?.horarios ?? [];
-  const horaDisponible = horarios.includes(hora) ? hora : "";
+  const horarios = disponibilidad.data?.horarios ?? [], horaDisponible = horarios.includes(hora) ? hora : "";
   const { slotsManana, slotsTarde, slotsNoche } = groupHorariosByDayPeriod(horarios);
   const isSucursalValid = Boolean(sucursalActiva?.id && sucursalActiva.activa !== false);
   const isFechaValid = Boolean(fecha);

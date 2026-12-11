@@ -1,0 +1,104 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase fluent-client test double. */
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { NextRequest } from "next/server";
+import { consultarCatalogoNegocio } from "@/lib/backend/reservas/catalogo-publico";
+import { filtrarSucursalesPorAlcance, puedeGestionarRol, sucursalFueraDeAlcance } from "@/lib/backend/personal/alcance";
+import { POST, PATCH } from "@/app/api/negocio/personal/route";
+import * as negocioAccess from "@/lib/auth/negocio-access";
+import * as supabaseAdmin from "@/lib/supabase/admin";
+
+function tableMock(listRows: Record<string, unknown[]>, singleRows: Record<string, unknown>) {
+  return (table: string) => {
+    const q: any = {};
+    for (const m of ["select", "eq", "is", "in", "gte", "order", "update", "insert"]) q[m] = () => q;
+    q.maybeSingle = async () => ({ data: singleRows[table] ?? null, error: null });
+    q.single = q.maybeSingle;
+    q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: listRows[table] ?? [], error: null, count: 0 }).then(resolve);
+    return q;
+  };
+}
+
+describe("Portal público: solo muestra lo reservable", () => {
+  it("oculta sedes sin profesionales activos y servicios que nadie ofrece", async () => {
+    const client = supabaseAdmin.getAdminClient();
+    const originalFrom = client.from;
+    (client as any).from = tableMock(
+      {
+        sucursales: [{ id: "suc-con-equipo", activa: true }, { id: "suc-vacia", activa: true }],
+        servicios: [{ id: "corte", orden: 0 }, { id: "tinte", orden: 1 }],
+        profesionales: [{ id: "prof-1", sucursal_id: "suc-con-equipo" }],
+        profesional_servicios: [{ profesional_id: "prof-1", servicio_id: "corte" }],
+      },
+      { negocios: { id: "neg-1", zona_horaria: "America/Mexico_City" } },
+    );
+    try {
+      const catalogo = await consultarCatalogoNegocio("demo");
+      expect(catalogo?.sucursales.map((s) => s.id)).toEqual(["suc-con-equipo"]);
+      expect(catalogo?.servicios.map((s) => s.id)).toEqual(["corte"]);
+    } finally {
+      (client as any).from = originalFrom;
+    }
+  });
+});
+
+describe("Alcance de gestión de personal por rol", () => {
+  it("nadie gestiona a su mismo nivel o superior", () => {
+    expect(puedeGestionarRol({ role: "owner" }, "manager")).toBe(true);
+    expect(puedeGestionarRol({ role: "manager" }, "manager")).toBe(false);
+    expect(puedeGestionarRol({ role: "manager" }, "receptionist")).toBe(true);
+    expect(puedeGestionarRol({ role: "receptionist" }, "receptionist")).toBe(false);
+    expect(puedeGestionarRol({ role: "receptionist" }, "manager")).toBe(false);
+    expect(puedeGestionarRol({ role: "receptionist" }, "professional")).toBe(true);
+  });
+
+  it("recepcionista solo administra su sucursal", () => {
+    const recep = { sucursalId: "a", sucursalIds: undefined };
+    expect(filtrarSucursalesPorAlcance(recep, ["a", "b"])).toEqual(["a"]);
+    expect(filtrarSucursalesPorAlcance({ sucursalId: null }, ["a", "b"])).toEqual(["a", "b"]);
+    expect(sucursalFueraDeAlcance(recep, "b")).toBe(true);
+    expect(sucursalFueraDeAlcance(recep, "a")).toBe(false);
+  });
+});
+
+describe("/api/negocio/personal respeta la jerarquía de roles", () => {
+  let accessSpy: ReturnType<typeof spyOn>;
+  let adminSpy: ReturnType<typeof spyOn>;
+  const colaborador = { id: "colab-1", usuario_id: "otro", rol: "receptionist", sucursal_id: "suc-a" };
+
+  beforeEach(() => {
+    accessSpy = spyOn(negocioAccess, "requireNegocioAccess").mockResolvedValue({
+      user: { id: "recep-1" }, negocioId: "neg-1", role: "receptionist", sucursalId: "suc-a", profesionalId: null,
+    } as never);
+    adminSpy = spyOn(supabaseAdmin, "createAdminClient").mockReturnValue({
+      from: tableMock({ sucursales: [{ id: "suc-a" }] }, { colaboradores: colaborador, sucursales: { id: "suc-b" } }),
+    } as never);
+  });
+  afterEach(() => { accessSpy.mockRestore(); adminSpy.mockRestore(); });
+
+  const req = (method: string, body: unknown) => new NextRequest("http://localhost/api/negocio/personal", {
+    method, body: JSON.stringify(body), headers: { "content-type": "application/json" },
+  });
+
+  it("un recepcionista no puede crear gerentes", async () => {
+    const res = await POST(req("POST", { rol: "manager", email: "g@x.com" }));
+    expect(res.status).toBe(403);
+  });
+
+  it("un recepcionista no puede dar de alta profesionales en otra sucursal", async () => {
+    const res = await POST(req("POST", { rol: "professional", email: "p@x.com", sucursalId: "suc-b" }));
+    expect((await res.json()).code).toBe("STAFF_BRANCH_FORBIDDEN");
+  });
+
+  it("un recepcionista no puede ascender ni desactivar a otro recepcionista", async () => {
+    const res = await PATCH(req("PATCH", { id: "colab-1", kind: "collaborator", rol: "manager" }));
+    expect((await res.json()).code).toBe("STAFF_ROLE_FORBIDDEN");
+  });
+
+  it("nadie cambia su propio rol o estado", async () => {
+    accessSpy.mockResolvedValue({
+      user: { id: "otro" }, negocioId: "neg-1", role: "manager", sucursalId: null, profesionalId: null,
+    } as never);
+    const res = await PATCH(req("PATCH", { id: "colab-1", kind: "collaborator", activo: false }));
+    expect((await res.json()).code).toBe("STAFF_SELF_EDIT");
+  });
+});

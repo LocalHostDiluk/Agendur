@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { adminClient } from "@/lib/supabase/admin";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
+import { filtrarSucursalesPorAlcance } from "@/lib/backend/personal/alcance";
 
 const PROFESIONAL_SELECT =
   "id, sucursal_id, usuario_id, nombre, apellido, cargo, email, telefono, avatar_url, activo, created_at, updated_at";
@@ -52,10 +53,7 @@ export async function consultarProfesionales(
   filterSucursalId: string | null,
   filterActivo: string | null,
 ) {
-  const scopes = access.sucursalIds ?? (access.sucursalId ? [access.sucursalId] : null);
-  const sucursalIds = (await getNegocioSucursalesIds(access.negocioId)).filter(
-    (id) => !scopes || scopes.includes(id),
-  );
+  const sucursalIds = filtrarSucursalesPorAlcance(access, await getNegocioSucursalesIds(access.negocioId));
 
   if (sucursalIds.length === 0) {
     return { profesionales: [] };

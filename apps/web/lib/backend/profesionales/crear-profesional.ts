@@ -6,6 +6,7 @@ import type { HorarioProfesionalInput } from "@/lib/types";
 import { assertActiveSubscription, SubscriptionExpiredError } from "@/lib/payments/guards";
 import { parseProfessionalSchedule } from "@/lib/schedules/professional";
 import { getNegocioSucursalesIds } from "./consultar-profesionales";
+import { sucursalFueraDeAlcance, sucursalNoPermitida } from "@/lib/backend/personal/alcance";
 import { validateServiciosIds } from "./asignar-servicios";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -153,6 +154,7 @@ export async function crearProfesional(access: NegocioAccess, body: unknown) {
   const validatedServices = await validateServiciosIds(access.negocioId, parsed.serviciosIds);
   if (validatedServices instanceof NextResponse) return validatedServices;
 
+  if (sucursalFueraDeAlcance(access, parsed.cleanSucursalId)) return sucursalNoPermitida();
   const guardError = await assertCreationAllowed(access.negocioId, parsed.cleanSucursalId, parsed.activo);
   if (guardError) return guardError;
 
