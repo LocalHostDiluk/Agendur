@@ -61,7 +61,7 @@ describe("Landing Page Agendur - Sistema Risográfico y Ticket de Turno", () => 
       expect(html).toContain('href="#main-content"');
       expect(html).toContain('href="/#como-funciona"');
       expect(html).toContain('href="/#precios"');
-      expect(html).toContain('href="/beneficios"');
+      expect(html).toContain('href="/#beneficios"');
       expect(html).toContain('href="/#diferenciadores"');
       expect(html).toContain('href="/#contacto"');
 
