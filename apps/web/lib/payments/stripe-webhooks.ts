@@ -108,7 +108,9 @@ async function handleCheckoutCompleted(
 
   const { data: filaActiva, error: dbError } = await adminClient
     .from("suscripciones")
-    .update({
+    .upsert(
+    {
+      negocio_id: negocioId,
       estado,
       pasarela: "stripe",
       customer_external_id: customerId || null,
@@ -116,9 +118,10 @@ async function handleCheckoutCompleted(
       ...extractPlanMetadata(session.metadata),
       ...(periodStart && { current_period_start: periodStart }),
       ...(periodEnd && { current_period_end: periodEnd }),
-      ...(trialEndsAt !== undefined && { trial_ends_at: trialEndsAt }),
-    })
-    .eq("negocio_id", negocioId)
+      ...(trialEndsAt && { trial_ends_at: trialEndsAt }),
+    },
+    { onConflict: "negocio_id" },
+  )
     .select("id")
     .single();
 
