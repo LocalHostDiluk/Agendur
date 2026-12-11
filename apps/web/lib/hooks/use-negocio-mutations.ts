@@ -26,8 +26,9 @@ export interface UpdatePersonalPayload {
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
-const PROFESIONAL_KEYS = [["negocio", "profesionales"], ["negocio", "suscripcion"], ["cliente", "catalogo"]] as const;
-const PERSONAL_KEYS = [["negocio", "personal"], ["negocio", "profesionales"]] as const;
+// El listado de Personal lee ["negocio","personal"] y Sucursales muestra el conteo de profesionales activos.
+const PROFESIONAL_KEYS = [["negocio", "profesionales"], ["negocio", "personal"], ["negocio", "sucursales"], ["negocio", "suscripcion"], ["cliente", "catalogo"]] as const;
+const PERSONAL_KEYS = [["negocio", "personal"], ["negocio", "profesionales"], ["negocio", "sucursales"]] as const;
 
 function useJsonMutation<TData, TVars>(url: string, method: "POST" | "PATCH" | "PUT", keys: readonly (readonly string[])[]) {
   const queryClient = useQueryClient();
