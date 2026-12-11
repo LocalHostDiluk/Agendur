@@ -24,10 +24,7 @@ export async function POST(req: NextRequest) {
     const adapter = new StripeGatewayAdapter();
     const result = await adapter.handleWebhookEvent(rawPayload, signature);
 
-    return NextResponse.json({
-      ok: true,
-      ...result,
-    });
+        return NextResponse.json({ ok: true, ...result});
   } catch (error: unknown) {
     Sentry.captureException(error, {
       extra: { route: "POST /api/webhooks/stripe" },
@@ -44,8 +41,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(
-      { error: "Error interno al procesar el evento de pago." },
+    return NextResponse.json({ error: "Error interno al procesar el evento de pago." },
       { status: 500 }
     );
   }
