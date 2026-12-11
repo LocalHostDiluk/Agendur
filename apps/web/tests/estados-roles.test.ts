@@ -4,13 +4,14 @@ import { NextRequest } from "next/server";
 import { consultarCatalogoNegocio } from "@/lib/backend/reservas/catalogo-publico";
 import { filtrarSucursalesPorAlcance, puedeGestionarRol, sucursalFueraDeAlcance } from "@/lib/backend/personal/alcance";
 import { POST, PATCH } from "@/app/api/negocio/personal/route";
+import { eliminarProfesional } from "@/lib/backend/profesionales/eliminar-profesional";
 import * as negocioAccess from "@/lib/auth/negocio-access";
 import * as supabaseAdmin from "@/lib/supabase/admin";
 
 function tableMock(listRows: Record<string, unknown[]>, singleRows: Record<string, unknown>) {
   return (table: string) => {
     const q: any = {};
-    for (const m of ["select", "eq", "is", "in", "gte", "order", "update", "insert"]) q[m] = () => q;
+    for (const m of ["select", "eq", "is", "in", "gte", "order", "update", "insert", "delete"]) q[m] = () => q;
     q.maybeSingle = async () => ({ data: singleRows[table] ?? null, error: null });
     q.single = q.maybeSingle;
     q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: listRows[table] ?? [], error: null, count: 0 }).then(resolve);
@@ -100,5 +101,29 @@ describe("/api/negocio/personal respeta la jerarquía de roles", () => {
     } as never);
     const res = await PATCH(req("PATCH", { id: "colab-1", kind: "collaborator", activo: false }));
     expect((await res.json()).code).toBe("STAFF_SELF_EDIT");
+  });
+});
+
+describe("Baja de personal", () => {
+  it("quita al profesional sin borrar su cuenta de Auth (puede tener otros negocios)", async () => {
+    const client = supabaseAdmin.getAdminClient() as any;
+    const originalFrom = client.from;
+    const originalDelete = client.auth.admin.deleteUser;
+    let cuentasBorradas = 0;
+    client.from = tableMock(
+      { sucursales: [{ id: "suc-a" }] },
+      { profesionales: { id: "prof-1", usuario_id: "usuario-2" }, negocios: { owner_id: "owner-1" } },
+    );
+    client.auth.admin.deleteUser = async () => { cuentasBorradas++; return { error: null }; };
+    try {
+      const res = await eliminarProfesional({
+        user: { id: "owner-1" }, negocioId: "neg-1", role: "owner", sucursalId: null, profesionalId: null,
+      }, "prof-1");
+      expect(res).toEqual({ success: true, id: "prof-1" });
+      expect(cuentasBorradas).toBe(0);
+    } finally {
+      client.from = originalFrom;
+      client.auth.admin.deleteUser = originalDelete;
+    }
   });
 });
