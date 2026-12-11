@@ -161,7 +161,7 @@ async function main() {
     writeFileSync(join(OUT_DIR, "onboarding-headers.json"), JSON.stringify({ Cookie: onboardingCookie }, null, 2));
 
     const routes: RouteDef[] = [
-      { path: "/", auth: "none" }, { path: "/beneficios", auth: "none" }, { path: "/login", auth: "none" }, { path: "/register", auth: "none" }, { path: `/reserva/${publicSlug}`, auth: "none" },
+      { path: "/", auth: "none" }, { path: "/login", auth: "none" }, { path: "/register", auth: "none" }, { path: `/reserva/${publicSlug}`, auth: "none" },
       { path: "/dashboard", auth: "populated" }, { path: "/agendas", auth: "populated" }, { path: "/sucursales", auth: "populated" }, { path: "/personal", auth: "populated" },
       { path: "/configuracion", auth: "populated" }, { path: "/pagos", auth: "populated" }, { path: "/reportes", auth: "populated" }, { path: "/onboarding", auth: "onboarding" },
     ];

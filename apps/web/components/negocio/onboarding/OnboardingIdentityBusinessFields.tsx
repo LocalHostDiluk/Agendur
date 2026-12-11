@@ -1,7 +1,6 @@
 "use client";
 
 import { memo } from "react";
-import { PendingBadge } from "@/components/ui/PendingBadge";
 import { ZONAS_HORARIAS } from "@/lib/utils/modal-sucursal-constants";
 
 export const onboardingFieldClass =
@@ -61,10 +60,7 @@ export const OnboardingIdentityBusinessFields = memo(function OnboardingIdentity
           <input name="apellidos" className={onboardingFieldClass} value={apellidosValue} onChange={(e) => setApellidos(e.target.value)} maxLength={120} required />
         </label>
         <label className={onboardingLabelClass}>
-          <span className="inline-flex items-center">
-            Teléfono personal (opcional)
-            <PendingBadge label="Opcional" tooltip="Dato opcional para contacto del administrador" className="ml-2" />
-          </span>
+          <span>Teléfono personal (opcional)</span>
           <input
             name="telefono_perfil"
             type="tel"

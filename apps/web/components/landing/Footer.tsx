@@ -55,7 +55,7 @@ export function Footer({ lang = "es" }: { lang?: Language } = {}) {
                 ))}
                 {index === 0 && (
                   <li>
-                    <Link href="/beneficios" className="hover:text-flame">
+                    <Link href="/#beneficios" className="hover:text-flame">
                       {t.nav.benefits}
                     </Link>
                   </li>

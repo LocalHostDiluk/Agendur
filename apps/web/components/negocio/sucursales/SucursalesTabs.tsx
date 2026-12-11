@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Store, Sparkles, ArrowUpDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { PendingBadge } from "@/components/ui/PendingBadge";
 import { descargarCsv } from "@/lib/utils/csv";
 import type { Servicio } from "@/lib/types";
 import type { SucursalesTab } from "./SucursalesHeader";
@@ -97,7 +96,7 @@ export function SucursalesTabs({
         </button>
       </div>
 
-      {/* 5. Opciones avanzadas con marcas de pendientes */}
+      {/* 5. Opciones avanzadas */}
       <div className="flex items-center gap-2">
         {activeTab === "servicios" ? (
           <div className="hidden sm:flex items-center gap-2">
@@ -113,23 +112,7 @@ export function SucursalesTabs({
             </Button>
             <ServiciosReordenarModal isOpen={reordenarOpen} onClose={() => setReordenarOpen(false)} servicios={servicios} />
           </div>
-        ) : (
-          <div className="hidden sm:flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs text-text-secondary"
-              disabled
-            >
-              <Sparkles className="w-3.5 h-3.5 text-grape" />
-              <span>Sincronizar Google Business</span>
-              <PendingBadge
-                label="Pendiente"
-                tooltip="Sincronización automática de sucursales con Google Business"
-              />
-            </Button>
-          </div>
-        )}
+        ) : null}
       </div>
     </div>
   );
