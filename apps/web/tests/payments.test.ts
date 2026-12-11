@@ -904,6 +904,14 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
               }),
             }),
           }),
+                    upsert: (payload: Record<string, unknown>) => ({
+            select: () => ({
+              single: async () => {
+                actualizaciones.push(payload);
+                return { data: { id: "sub-1" }, error: null };
+              },
+            }),
+          }),
         };
       };
 
@@ -988,7 +996,15 @@ describe("Bloque B — gate de Stripe: fila local e idempotencia", () => {
               }),
             }),
           }),
-        };
+          upsert: (payload: Record<string, unknown>) => ({
+            select: () => ({
+              single: async () => {
+                updates.push(payload);
+                return { data: { id: "sub-row-1" }, error: null };
+              },
+            }),
+          }),
+        };  
       };
 
       const adapter = new StripeGatewayAdapter();
