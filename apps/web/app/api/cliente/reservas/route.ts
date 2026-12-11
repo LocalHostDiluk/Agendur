@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
       aceptaPrivacidad,
       aceptaPoliticaCancelacion: aceptaPoliticaCancelacion === true,
       idempotencyKey: typeof idempotencyKey === "string" ? idempotencyKey.trim() : null,
-    });
+    }, { aplicarVentanaReserva: true });
 
     return apiSuccess({ cita: nuevaCita }, 201);
   } catch (error: unknown) {

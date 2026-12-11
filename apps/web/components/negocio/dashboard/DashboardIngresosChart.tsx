@@ -2,10 +2,11 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Button, PendingBadge } from "@/components/ui";
+import { Button } from "@/components/ui";
+import { descargarCsv } from "@/lib/utils/csv";
 import { DashboardChartFrame } from "./DashboardChartFrame";
 import { DashboardChartOverlay } from "./DashboardChartOverlay";
-import { ArrowUpRight, TrendingUp } from "lucide-react";
+import { ArrowUpRight, Download, TrendingUp } from "lucide-react";
 import { useDeferredChartMount } from "@/lib/hooks/use-deferred-chart-mount";
 import type { getDashboardMonthlySeries } from "@/lib/utils/dashboard-series";
 
@@ -36,20 +37,15 @@ export function DashboardIngresosChart({ ingresosPorMes, totalIngresos6Meses, mo
       summary={<>${totalIngresos6Meses.toLocaleString("es-MX")} MXN</>}
       subtitle={"Últimos 6 meses confirmados"}
       controls={
-            <div className="inline-flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-surface text-text-muted text-xs font-medium cursor-not-allowed select-none"
-                title="Exportación de reportes en preparación"
-              >
-                <span>Exportar reporte</span>
-                <PendingBadge
-                  label="Pendiente"
-                  tooltip="Exportación de reportes en preparación"
-                />
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={showEmptyOverlay}
+              onClick={() => descargarCsv("ingresos-6-meses.csv", [["Mes", "Ingresos (MXN)"], ...ingresosPorMes.map((m) => [m.month, m.ingresos.toFixed(2)])])}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-surface text-text-secondary hover:text-text-primary text-xs font-medium cursor-pointer disabled:cursor-not-allowed disabled:text-text-muted"
+            >
+              <Download className="w-3 h-3" aria-hidden="true" />
+              <span>Exportar CSV</span>
+            </button>
       }
       description={<>Gráfica de barras mostrando el total de ingresos por mes en pesos mexicanos durante los últimos 6 meses.</>}
     >

@@ -308,7 +308,7 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("conservaremos el historial");
   });
 
-  it("debe renderizar la pestaña de Políticas y Reservas con anticipo, switches y campos Próximamente deshabilitados", () => {
+  it("debe renderizar la pestaña de Políticas y Reservas con anticipo deshabilitado y ventana de anticipación editable", () => {
     const { html, client } = renderWithClient(<ConfiguracionPage initialTab="politicas" />);
     client.clear();
 
@@ -324,8 +324,10 @@ describe("Módulo de Configuración (/configuracion) — Tests de UI/UX", () => 
     expect(html).toContain("Cancelaciones con al menos 24 horas de anticipación.");
     expect(html).toContain("Ventana de Anticipación para Reservas");
     expect(html).toContain("Próximamente");
-    expect(html).toMatch(/<select[^>]*id="anticipacionMinima"[^>]*disabled/);
-    expect(html).toMatch(/<select[^>]*id="anticipacionMaxima"[^>]*disabled/);
+    expect(html).toMatch(/<select[^>]*id="anticipacionMinima"/);
+    expect(html).not.toMatch(/<select[^>]*id="anticipacionMinima"[^>]*disabled/);
+    expect(html).not.toMatch(/<select[^>]*id="anticipacionMaxima"[^>]*disabled/);
+    expect(html).toContain("Sin anticipación mínima");
     expect(html).toContain("opacity-60 cursor-not-allowed");
   });
 

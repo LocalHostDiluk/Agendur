@@ -2,7 +2,8 @@ import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { assertActiveSubscription } from "@/lib/payments/guards";
 import { programarNotificacionesCitaCreada } from "../notificaciones/programar-notificaciones";
-import { isCalendarDate, getBusinessToday } from "@/lib/utils/business-date";
+import { isCalendarDate } from "@/lib/utils/business-date";
+import { toBookingWindow, validarVentanaReserva, VENTANA_MENSAJES } from "@/lib/utils/booking-window";
 import type { Cita } from "@/lib/types";
 import { minutesToTime, timeToMinutes } from "./calculo-disponibilidad";
 import { obtenerDisponibilidad } from "./disponibilidad";
@@ -55,7 +56,7 @@ function mapCitaResponse(
   } as Cita;
 }
 
-async function cargarContextoYValidar(input: CrearReservaInput, skipSubscriptionCheck: boolean) {
+async function cargarContextoYValidar(input: CrearReservaInput, skipSubscriptionCheck: boolean, aplicarVentana: boolean) {
   const { data: sucursal, error: sucErr } = await adminClient
     .from("sucursales")
     .select("id, negocio_id, activa, nombre, zona_horaria")
@@ -76,7 +77,7 @@ async function cargarContextoYValidar(input: CrearReservaInput, skipSubscription
 
   const [negocioRes, servRes, profRes, asignacionRes] = await Promise.all([
     adminClient.from("negocios")
-      .select("telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria")
+      .select("telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria, anticipacion_minima_minutos, anticipacion_maxima_dias")
       .eq("id", sucursal.negocio_id).is("desactivado_at", null).single(),
     adminClient.from("servicios")
       .select("id, negocio_id, duracion_minutos, buffer_minutos, precio, activo, nombre")
@@ -106,15 +107,11 @@ async function cargarContextoYValidar(input: CrearReservaInput, skipSubscription
   }
 
   const timeZone = sucursal.zona_horaria || negocio.zona_horaria;
-  const today = getBusinessToday(timeZone);
-  if (!today) {
-    throw bookingError("No se pudo determinar la fecha local del negocio.", 503, "BOOKING_TIMEZONE_UNAVAILABLE");
-  }
-  const nowTime = new Intl.DateTimeFormat("en-GB", {
-    timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date());
-  if (input.fecha < today || (input.fecha === today && input.hora.slice(0, 5) <= nowTime)) {
-    throw bookingError("La fecha y hora de la cita deben ser futuras.", 400, "PAST_BOOKING_DATE");
+  // La ventana del negocio solo limita el portal público; el panel puede agendar cualquier hora futura.
+  const ventana = aplicarVentana ? toBookingWindow(negocio) : { minMinutos: 0, maxDias: 36_500 };
+  const ventanaError = validarVentanaReserva(input.fecha, input.hora.slice(0, 5), timeZone, ventana);
+  if (ventanaError) {
+    throw bookingError(VENTANA_MENSAJES[ventanaError], ventanaError === "BOOKING_TIMEZONE_UNAVAILABLE" ? 503 : 400, ventanaError);
   }
 
   const { data: servicio, error: servErr } = servRes;
@@ -167,7 +164,7 @@ async function cargarContextoYValidar(input: CrearReservaInput, skipSubscription
 
 export async function crearReservaCita(
   input: CrearReservaInput,
-  options?: { skipSubscriptionCheck?: boolean },
+  options?: { skipSubscriptionCheck?: boolean; aplicarVentanaReserva?: boolean },
 ): Promise<Cita> {
   const {
     sucursalId, servicioId, profesionalId, clienteNombre, clienteApellido,
@@ -185,7 +182,7 @@ export async function crearReservaCita(
   }
 
   const skipSubscriptionCheck = Boolean(options?.skipSubscriptionCheck || verifiedSubscriptionInputs.has(input));
-  const { sucursal, negocio, servicio } = await cargarContextoYValidar(input, skipSubscriptionCheck);
+  const { sucursal, negocio, servicio } = await cargarContextoYValidar(input, skipSubscriptionCheck, Boolean(options?.aplicarVentanaReserva));
 
   const existente = await buscarCitaIdempotente(sucursal.negocio_id, input.idempotencyKey);
   if (existente) {

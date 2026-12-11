@@ -76,17 +76,19 @@ export const MONEDAS = [
 ];
 
 export const ANTICIPACIONES_MINIMAS = [
-  { value: "30m", label: "30 minutos de anticipación" },
-  { value: "1h", label: "1 hora de anticipación" },
-  { value: "2h", label: "2 horas de anticipación (Recomendado)" },
-  { value: "4h", label: "4 horas de anticipación" },
-  { value: "12h", label: "12 horas de anticipación" },
-  { value: "24h", label: "24 horas de anticipación" },
+  { value: "0", label: "Sin anticipación mínima" },
+  { value: "30", label: "30 minutos de anticipación" },
+  { value: "60", label: "1 hora de anticipación" },
+  { value: "120", label: "2 horas de anticipación (Recomendado)" },
+  { value: "240", label: "4 horas de anticipación" },
+  { value: "720", label: "12 horas de anticipación" },
+  { value: "1440", label: "24 horas de anticipación" },
 ];
 
 export const ANTICIPACIONES_MAXIMAS = [
-  { value: "15d", label: "Hasta 15 días en el futuro" },
-  { value: "30d", label: "Hasta 30 días en el futuro (Recomendado)" },
-  { value: "60d", label: "Hasta 60 días en el futuro" },
-  { value: "90d", label: "Hasta 90 días en el futuro" },
+  { value: "15", label: "Hasta 15 días en el futuro" },
+  { value: "30", label: "Hasta 30 días en el futuro (Recomendado)" },
+  { value: "60", label: "Hasta 60 días en el futuro" },
+  { value: "90", label: "Hasta 90 días en el futuro" },
+  { value: "180", label: "Hasta 180 días en el futuro" },
 ];

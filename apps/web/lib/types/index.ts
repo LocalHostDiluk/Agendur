@@ -14,6 +14,9 @@ export interface PerfilUsuario {
   locale: string;
 }
 
+/** Rango del gráfico de citas del dashboard: preset o fechas ISO personalizadas. */
+export type RangoCitas = "30d" | "mes" | { desde: string; hasta: string };
+
 export interface Negocio {
   id: string;
   owner_id: string | null;
@@ -32,6 +35,7 @@ export interface Negocio {
   notas_cliente_habilitadas: boolean;
   politica_cancelacion: string | null;
   portal_color_acento?: string | null;
+  anticipacion_maxima_dias?: number | null;
   desactivado_at?: string | null;
   created_at: string;
   updated_at: string;
@@ -64,6 +68,7 @@ export interface Servicio {
   buffer_minutos?: number;
   precio: number;
   activo?: boolean;
+  orden?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -249,6 +254,8 @@ export interface NegocioConfig {
   emailClienteRequerido?: boolean;
   notasClienteHabilitadas?: boolean;
   politicaCancelacion?: string | null;
+  anticipacionMinimaMinutos?: number;
+  anticipacionMaximaDias?: number;
 }
 
 export interface UnifiedColaborador extends Profesional {

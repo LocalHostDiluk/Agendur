@@ -1325,6 +1325,8 @@ describe("Hooks críticos de Agendur (INC-14)", () => {
               emailClienteRequerido: true,
               notasClienteHabilitadas: true,
               politicaCancelacion: null,
+              anticipacionMinimaMinutos: 0,
+              anticipacionMaximaDias: 90,
             },
           });
           expect(spies.success).toHaveBeenCalledWith(

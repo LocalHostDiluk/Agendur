@@ -5,7 +5,7 @@ import { getBusinessToday } from "@/lib/utils/business-date";
 import type { Suscripcion } from "@/lib/types";
 
 const NEGOCIO_SELECT_V6 =
-  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion";
+  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, anticipacion_maxima_dias";
 
 const NEGOCIO_SELECT_LEGACY =
   "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion";
@@ -146,7 +146,7 @@ export async function consultarCatalogoNegocio(slug: string) {
         .order("es_matriz", { ascending: false }),
       adminClient
         .from("servicios")
-        .select("id, nombre, descripcion, duracion_minutos, precio, activo")
+        .select("id, nombre, descripcion, duracion_minutos, precio, activo, orden")
         .eq("negocio_id", negocioId)
         .eq("activo", true)
         .order("nombre", { ascending: true }),
@@ -167,7 +167,8 @@ export async function consultarCatalogoNegocio(slug: string) {
   return {
     negocio,
     sucursales: sucursales || [],
-    servicios: servicios || [],
+    // Orden manual del negocio; sort estable conserva el orden alfabético en empates.
+    servicios: [...(servicios || [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
     profesionales,
     reservasHabilitadas,
     ...resumenHorarios,

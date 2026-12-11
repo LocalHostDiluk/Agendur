@@ -55,12 +55,13 @@ export async function GET(request: NextRequest) {
       servicioId,
       fecha,
       profesionalId,
+      aplicarVentana: true,
     });
 
     const incluirSugerencias = searchParams.get("incluirSugerencias") === "1";
     const proximasFechasDisponibles =
       incluirSugerencias && horarios.length === 0
-        ? await obtenerProximasFechasDisponibles({ sucursalId, servicioId, fecha, profesionalId })
+        ? await obtenerProximasFechasDisponibles({ sucursalId, servicioId, fecha, profesionalId, aplicarVentana: true })
         : undefined;
 
     return apiSuccess({

@@ -1,4 +1,4 @@
-import type { Cita } from "@/lib/types";
+import type { Cita, RangoCitas } from "@/lib/types";
 import { parseReferenceDate } from "./dashboard-metrics";
 
 const DAY_LABEL_FMT = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -26,7 +26,7 @@ export function getDashboardCitasWindow(hoy?: string | null): {
 
 export function getDashboardDailySeries(
   citas: Cita[],
-  rangoCitas: "30d" | "mes",
+  rangoCitas: RangoCitas,
   hoy?: string | null,
 ) {
   const countsByDate = new Map<string, number>();
@@ -37,8 +37,11 @@ export function getDashboardDailySeries(
   }
 
   const series = [];
-  const { year, month, day } = parseReferenceDate(hoy);
-  const days = rangoCitas === "30d" ? 30 : day;
+  const custom = typeof rangoCitas === "object" ? rangoCitas : null;
+  const { year, month, day } = parseReferenceDate(custom ? custom.hasta : hoy);
+  const spanCustom = custom ? (Date.parse(custom.hasta) - Date.parse(custom.desde)) / 86_400_000 + 1 : 0;
+  // Tope ≈6 meses: el dashboard solo carga citas de ese periodo (getDashboardCitasWindow).
+  const days = custom ? Math.min(Math.max(Math.round(spanCustom) || 1, 1), 186) : rangoCitas === "30d" ? 30 : day;
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(Date.UTC(year, month - 1, day - i, 12, 0, 0));
     const dateStr = formatUtcIsoDate(d);

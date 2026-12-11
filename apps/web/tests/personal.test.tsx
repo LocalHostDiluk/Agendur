@@ -234,15 +234,14 @@ describe("Directorio real de personal", () => {
     expect(html).toContain("text-grape bg-grape-soft"); // Administrador / grape
   });
 
-  it("debe renderizar el modal de Roles y Permisos con PendingBadge para permisos en desarrollo (§10)", () => {
+  it("debe renderizar el modal de Roles y Permisos con el editor real, sin marcas de pendiente (§10)", () => {
     const html = renderWithClient(
       <PersonalPage initialPermisosOpen={true} />
     );
 
     expect(html).toContain("Roles y Permisos del Personal");
-    expect(html).toContain("Gestión de Permisos Granulares");
-    expect(html).toContain("Pendiente");
-    expect(html).toContain("Gestión avanzada de permisos en desarrollo");
+    expect(html).toContain("retirar permisos de edición");
+    expect(html).not.toContain("Gestión avanzada de permisos en desarrollo");
   });
 
   it("debe transformar la vista en mobile (<640px) como tarjetas limpias apiladas (§8)", () => {

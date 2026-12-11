@@ -19,6 +19,7 @@ export interface BookingCalendarProps {
   hasAvailability?: (dateStr: string) => boolean;
   isDateDimmed?: (dateStr: string) => boolean;
   isDateDisabledBySchedule?: (dateStr: string) => boolean;
+  maxDias?: number;
 }
 
 export function BookingCalendar({
@@ -29,6 +30,7 @@ export function BookingCalendar({
   hasAvailability,
   isDateDimmed,
   isDateDisabledBySchedule,
+  maxDias = 90,
 }: BookingCalendarProps) {
   const calendarId = useId();
   const now = new Date();
@@ -37,7 +39,7 @@ export function BookingCalendar({
   const [todayYear, todayMonthNum, todayDay] = todayStr.split("-").map(Number);
   const todayMonth = todayMonthNum - 1;
 
-  const maxDate = new Date(Date.UTC(todayYear, todayMonth, todayDay + 90, 12, 0, 0));
+  const maxDate = new Date(Date.UTC(todayYear, todayMonth, todayDay + maxDias, 12, 0, 0));
   const maxYear = maxDate.getUTCFullYear();
   const maxMonth = maxDate.getUTCMonth();
   const maxDateStr = formatYMD(maxYear, maxMonth, maxDate.getUTCDate());

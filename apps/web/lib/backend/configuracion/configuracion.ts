@@ -4,10 +4,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { assertActiveSubscription } from "@/lib/payments/guards";
 import { apiError } from "@/lib/utils/api-error";
 import { isValidPortalAccent } from "@/lib/utils/portal-accents";
+import { toBookingWindow } from "@/lib/utils/booking-window";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 
 const CONFIG_SELECT =
-  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, portal_color_acento, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default";
+  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, portal_color_acento, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default, anticipacion_minima_minutos, anticipacion_maxima_dias";
 
 const CONFIG_SELECT_LEGACY =
   "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default";
@@ -31,6 +32,8 @@ function mapConfigResponse(negocio: Record<string, unknown>) {
       politicaCancelacion: negocio.politica_cancelacion,
       porcentajeAnticipo: pct,
       cobroAnticipoObligatorio: pct > 0,
+      anticipacionMinimaMinutos: toBookingWindow(negocio).minMinutos,
+      anticipacionMaximaDias: toBookingWindow(negocio).maxDias,
     },
   };
 }
@@ -42,7 +45,7 @@ export async function consultarConfiguracion(access: NegocioAccess) {
 
   if (negError && (negError as { code?: string }).code === "42703") {
     const legacy = await admin.from("negocios").select(CONFIG_SELECT_LEGACY).eq("id", access.negocioId).maybeSingle();
-    negocio = legacy.data ? { ...legacy.data, portal_color_acento: "grape" } : null;
+    negocio = legacy.data ? { ...legacy.data, portal_color_acento: "grape", anticipacion_minima_minutos: 0, anticipacion_maxima_dias: 90 } : null;
     negError = legacy.error;
   }
   if (negError || !negocio) {
@@ -131,6 +134,17 @@ export async function actualizarConfiguracion(
     }
     updatePayload.porcentaje_anticipo_default = p;
   }
+  for (const [key, column, min, max] of [
+    ["anticipacionMinimaMinutos", "anticipacion_minima_minutos", 0, 10080],
+    ["anticipacionMaximaDias", "anticipacion_maxima_dias", 1, 365],
+  ] as const) {
+    if (input[key] === undefined) continue;
+    const n = Number(input[key]);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      return apiError("Ventana de anticipación inválida.", undefined, { status: 400, code: "INVALID_BOOKING_WINDOW" });
+    }
+    updatePayload[column] = n;
+  }
   for (const [key, column] of [
     ["telefonoClienteRequerido", "telefono_cliente_requerido"],
     ["emailClienteRequerido", "email_cliente_requerido"],
@@ -161,9 +175,11 @@ export async function actualizarConfiguracion(
   if (updateError && (updateError as { code?: string }).code === "42703") {
     const legacyPayload = { ...updatePayload };
     delete legacyPayload.portal_color_acento;
+    delete legacyPayload.anticipacion_minima_minutos;
+    delete legacyPayload.anticipacion_maxima_dias;
     const retry = await admin
       .from("negocios").update(legacyPayload).eq("id", negocio.id).select(CONFIG_SELECT_LEGACY).single();
-    updated = retry.data ? { ...retry.data, portal_color_acento: "grape" } : null;
+    updated = retry.data ? { ...retry.data, portal_color_acento: "grape", anticipacion_minima_minutos: 0, anticipacion_maxima_dias: 90 } : null;
     updateError = retry.error;
   }
   if (updateError || !updated) throw updateError || new Error("Error al actualizar");
