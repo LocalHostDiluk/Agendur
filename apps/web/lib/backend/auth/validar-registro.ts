@@ -63,16 +63,16 @@ export function validarPayloadRegistro(
     );
   }
 
-  if (!nombreComercial || typeof nombreComercial !== "string" || nombreComercial.trim().length === 0) {
+  if (!nombreComercial || typeof nombreComercial !== "string" || nombreComercial.trim().length === 0 || nombreComercial.trim().length > 200) {
     return NextResponse.json(
-      { success: false, error: "El nombre comercial del negocio es obligatorio." },
+      { success: false, error: "El nombre comercial del negocio es obligatorio (máximo 200 caracteres)." },
       { status: 400 },
     );
   }
 
-  if (!giroComercial || typeof giroComercial !== "string" || giroComercial.trim().length === 0) {
+  if (!giroComercial || typeof giroComercial !== "string" || giroComercial.trim().length === 0 || giroComercial.trim().length > 200) {
     return NextResponse.json(
-      { success: false, error: "El giro comercial del negocio es obligatorio." },
+      { success: false, error: "El giro comercial del negocio es obligatorio (máximo 200 caracteres)." },
       { status: 400 },
     );
   }

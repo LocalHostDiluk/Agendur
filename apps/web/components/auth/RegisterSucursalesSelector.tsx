@@ -5,18 +5,15 @@ export const SUCURSALES_OPTIONS = ["1", "2–3", "4+"] as const;
 export type SucursalesOption = (typeof SUCURSALES_OPTIONS)[number];
 
 interface RegisterSucursalesSelectorProps {
-  value: "1" | "2–3" | "4+";
-  onChange: (value: "1" | "2–3" | "4+") => void;
+  value: SucursalesOption;
+  onChange: (value: SucursalesOption) => void;
 }
 
-export function RegisterSucursalesSelector({
-  value,
-  onChange,
-}: RegisterSucursalesSelectorProps) {
+export function RegisterSucursalesSelector({ value, onChange }: RegisterSucursalesSelectorProps) {
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0" aria-describedby="register-sucursales-hint">
       <legend className="block text-[12px] font-medium text-text-primary mb-1.5">
-        Número de sucursales
+        ¿Cuántas sucursales tiene tu negocio?
       </legend>
       <div className="grid grid-cols-3 gap-2">
         {SUCURSALES_OPTIONS.map((opt) => (
@@ -36,6 +33,11 @@ export function RegisterSucursalesSelector({
           </label>
         ))}
       </div>
+      <p id="register-sucursales-hint" className="mt-1.5 text-[11px] text-text-muted">
+        {value === "1"
+          ? "Tu prueba gratis de 14 días incluye 1 sucursal y hasta 3 profesionales."
+          : "Empiezas con 1 sucursal en la prueba gratis de 14 días; podrás ampliar tu plan desde el panel para abrir más."}
+      </p>
     </fieldset>
   );
 }

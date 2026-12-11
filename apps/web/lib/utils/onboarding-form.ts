@@ -44,3 +44,25 @@ export function buildOnboardingPayloads(values: OnboardingFormInputValues) {
     },
   };
 }
+
+/** Países soportados en el alta; la zona sugerida debe existir en ZONAS_HORARIAS. */
+export const PAISES_ONBOARDING = [
+  { iso: "MX", nombre: "México", zona: "America/Mexico_City" },
+  { iso: "US", nombre: "Estados Unidos", zona: null },
+  { iso: "CO", nombre: "Colombia", zona: "America/Bogota" },
+  { iso: "AR", nombre: "Argentina", zona: "America/Buenos_Aires" },
+  { iso: "CL", nombre: "Chile", zona: "America/Santiago" },
+  { iso: "ES", nombre: "España", zona: "Europe/Madrid" },
+  { iso: "PE", nombre: "Perú", zona: "America/Lima" },
+] as const;
+
+/** Patrones HTML alineados con el backend (E.164 tras quitar espacios, guiones, puntos y paréntesis). */
+export const ONBOARDING_PATTERNS = {
+  telefonoPerfil: "\\+[1-9][0-9 \\(\\)\\-.]{1,24}",
+  telefonoSucursal: "\\+[1-9][0-9 \\(\\)\\-.]{7,24}",
+  codigoPostal: "[A-Za-z0-9 \\-]{3,10}",
+} as const;
+
+export function zonaSugeridaPorPais(iso: string): string | null {
+  return PAISES_ONBOARDING.find((p) => p.iso === iso)?.zona ?? null;
+}

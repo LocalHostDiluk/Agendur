@@ -17,7 +17,7 @@ export default function RegisterPage() {
     showPassword, setShowPassword, aceptaTerminosYPrivacidad, setAceptaTerminosYPrivacidad,
     legalError, setLegalError, handleStep1Next,
     nombres, setNombres, nombresError, setNombresError, apellidos, setApellidos, apellidosError, setApellidosError,
-    codigoPais, setCodigoPais, telefono, setTelefono, phoneError, setPhoneError, rol, setRol,
+    codigoPais, setCodigoPais, telefono, setTelefono, phoneError, setPhoneError,
     handleStep2Next, handlePrevStep, nombreComercial, setNombreComercial, nombreComercialError, setNombreComercialError,
     giroComercial, setGiroComercial, otroGiro, setOtroGiro, otroGiroError, setOtroGiroError,
     sucursales, setSucursales, ciudad, setCiudad, ciudadError, setCiudadError,
@@ -38,7 +38,8 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="w-full">
+      {/* noValidate: la validación propia muestra mensajes en español y enfoca el primer error. */}
+      <form onSubmit={handleSubmit} noValidate aria-label="Crear cuenta" className="w-full">
         {step === 1 && (
           <RegisterStepAccount
             direction={direction}
@@ -64,7 +65,6 @@ export default function RegisterPage() {
             codigoPais={codigoPais} setCodigoPais={setCodigoPais}
             telefono={telefono} setTelefono={setTelefono}
             phoneError={phoneError} setPhoneError={setPhoneError}
-            rol={rol} setRol={setRol}
             onPrev={handlePrevStep} onNext={handleStep2Next}
           />
         )}

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowUpRight, Check, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui";
 
 interface DashboardOnboardingBannerProps {
   nombreUsuario: string;
@@ -13,7 +12,7 @@ export function DashboardOnboardingBanner({ nombreUsuario }: DashboardOnboarding
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-8 p-6 sm:p-8 space-y-4">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-grape-soft text-grape border border-grape/20 text-xs font-medium">
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Configuración inicial del negocio</span>
           </div>
           <h1 className="font-bricolage font-bold text-2xl sm:text-3xl text-text-primary tracking-tight">
@@ -26,18 +25,18 @@ export function DashboardOnboardingBanner({ nombreUsuario }: DashboardOnboarding
             reservas.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-success-soft text-success text-xs font-medium">
-              <Check className="w-3.5 h-3.5" />
+          <ol className="flex flex-wrap items-center gap-2 pt-1" aria-label="Pasos de configuración">
+            <li className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-success-soft text-success text-xs font-medium">
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
               1. Cuenta creada
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-grape-soft text-grape border border-grape/30 text-xs font-semibold">
+            </li>
+            <li aria-current="step" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-grape-soft text-grape border border-grape/30 text-xs font-semibold">
               2. Registrar primera sucursal
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-alt text-text-muted text-xs font-medium">
+            </li>
+            <li className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-alt text-text-muted text-xs font-medium">
               3. Servicios y equipo
-            </span>
-          </div>
+            </li>
+          </ol>
         </div>
 
         <div className="lg:col-span-4 relative border-t-2 lg:border-t-0 lg:border-l-2 border-dashed border-border bg-surface-alt/45 p-6 sm:p-8 flex flex-col justify-between gap-4">
@@ -63,11 +62,13 @@ export function DashboardOnboardingBanner({ nombreUsuario }: DashboardOnboarding
             </div>
           </div>
 
-          <Link href="/onboarding" className="w-full">
-            <Button variant="primary" size="md" className="w-full">
-              <span>Registrar primera sucursal</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Button>
+          {/* Enlace con estilo de botón: un <button> dentro de <a> es un control interactivo anidado inválido. */}
+          <Link
+            href="/onboarding"
+            className="inline-flex w-full h-10 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--action-bg)] px-4 text-sm font-medium text-[var(--action-fg)] transition-colors hover:bg-[var(--action-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
+          >
+            <span>Registrar primera sucursal</span>
+            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
       </div>

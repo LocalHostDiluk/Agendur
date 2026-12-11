@@ -11,7 +11,7 @@ export function RegisterPasswordStrength({
 
   return (
     <div className="space-y-1 pt-1">
-      <div className="flex items-center gap-1.5 h-1">
+      <div className="flex items-center gap-1.5 h-1" aria-hidden="true">
         <div
           className={`h-full flex-1 rounded-full transition-colors ${
             strength.score >= 1
@@ -38,6 +38,7 @@ export function RegisterPasswordStrength({
           }`}
         />
       </div>
+      <div aria-live="polite">
       {password.length > 0 && (
         <div className="flex justify-between text-[11px]">
           <span className="text-text-muted">Fortaleza:</span>
@@ -54,6 +55,7 @@ export function RegisterPasswordStrength({
           </span>
         </div>
       )}
+      </div>
     </div>
   );
 }

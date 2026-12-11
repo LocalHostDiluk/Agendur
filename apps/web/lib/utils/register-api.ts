@@ -11,7 +11,6 @@ export interface RegisterApiParams {
   password: string;
   codigoPais: string;
   telefono: string;
-  rol: string;
   sucursales: string;
   ciudad: string;
   turnstileToken: string | null;
@@ -27,30 +26,36 @@ export interface RegisterResult {
 
 export async function submitRegisterApi(params: RegisterApiParams): Promise<RegisterResult> {
   const giroFinal = params.giroComercial === "Otro" ? params.otroGiro.trim() : params.giroComercial;
-  const res = await fetch("/api/auth/register", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      nombreComercial: params.nombreComercial.trim(),
-      giroComercial: giroFinal,
-      nombres: params.nombres.trim(),
-      apellidos: params.apellidos.trim(),
-      email: params.email.trim(),
-      password: params.password,
-      confirmarPassword: params.password,
-      aceptaTerminos: true,
-      aceptaPrivacidad: true,
-      termsVersionAccepted: process.env.NEXT_PUBLIC_TERMS_VERSION || "v1",
-      privacyVersionAccepted: process.env.NEXT_PUBLIC_PRIVACY_VERSION || "v1",
-      turnstileToken: params.turnstileToken,
-      telefono: `${params.codigoPais} ${params.telefono}`.trim(),
-      rol: params.rol,
-      sucursales: params.sucursales,
-      ciudad: params.ciudad.trim(),
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nombreComercial: params.nombreComercial.trim(),
+        giroComercial: giroFinal,
+        nombres: params.nombres.trim(),
+        apellidos: params.apellidos.trim(),
+        email: params.email.trim(),
+        password: params.password,
+        confirmarPassword: params.password,
+        aceptaTerminos: true,
+        aceptaPrivacidad: true,
+        termsVersionAccepted: process.env.NEXT_PUBLIC_TERMS_VERSION || "v1",
+        privacyVersionAccepted: process.env.NEXT_PUBLIC_PRIVACY_VERSION || "v1",
+        turnstileToken: params.turnstileToken,
+        telefono: `${params.codigoPais} ${params.telefono}`.trim(),
+        // Quien se registra siempre queda como propietario (negocios.owner_id).
+        rol: "Dueño",
+        sucursales: params.sucursales,
+        ciudad: params.ciudad.trim(),
+      }),
+    });
+  } catch {
+    throw new Error("No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.");
+  }
 
-  const data = (await res.json()) as RegisterResult;
+  const data = (await res.json().catch(() => ({}))) as RegisterResult;
   if (!res.ok || (!data.success && !data.ok)) {
     throw new Error(data.error || "Error al crear la cuenta del negocio.");
   }
