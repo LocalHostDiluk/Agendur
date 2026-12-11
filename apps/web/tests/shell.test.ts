@@ -64,16 +64,13 @@ describe("Administrative Shell - Agendur Design System (Sections 5.1 & 5.2)", ()
       expect(html).toContain("Calendario");
       expect(html).toContain("Servicios y sucursales");
       expect(html).toContain("Personal");
-      expect(html).toContain("Pagos y facturación");
+      expect(html).toContain("Pagos y fidelidad");
       expect(html).toContain("Reportes");
       expect(html).toContain("Configuración");
 
-      // Badges "Pronto" y estado deshabilitado en /pagos; /reportes habilitado
-      expect(html).toContain("Pronto");
+      // /pagos (fidelidad) y /reportes habilitados
       expect(html).not.toContain("Nuevo");
-      expect(html).toContain('data-href="/pagos"');
-      expect(html).toContain('aria-disabled="true"');
-      expect(html).not.toMatch(/<a[^>]*\shref="\/pagos"/);
+      expect(html).toMatch(/<a[^>]*\shref="\/pagos"/);
       expect(html).toMatch(/<a[^>]*\shref="\/reportes"/);
 
       // Estado activo en /dashboard con barra izquierda sólida de 3px y fondo grape-soft

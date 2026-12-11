@@ -1,69 +1,39 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { useState } from "react";
 import { PagosHeaderBanner } from "@/components/negocio/pagos/PagosHeaderBanner";
-import { PagosKpiGrid } from "@/components/negocio/pagos/PagosKpiGrid";
-import { PagosFilterBar } from "@/components/negocio/pagos/PagosFilterBar";
-import { PagosDesktopTable } from "@/components/negocio/pagos/PagosDesktopTable";
-import { PagosMobileList } from "@/components/negocio/pagos/PagosMobileList";
-import { usePagosFilters } from "@/lib/hooks/use-pagos-filters";
+import { PagosTransaccionesTab } from "@/components/negocio/pagos/PagosTransaccionesTab";
+import { PagosFidelidadTab } from "@/components/negocio/pagos/PagosFidelidadTab";
 
-const PagosReceiptModal = dynamic(
-  () => import("@/components/negocio/pagos/PagosReceiptModal").then((mod) => mod.PagosReceiptModal),
-  { ssr: false },
-);
+type Tab = "transacciones" | "fidelidad";
 
 export function PagosView() {
-  const {
-    searchTerm,
-    setSearchTerm,
-    estadoFilter,
-    setEstadoFilter,
-    metodoFilter,
-    setMetodoFilter,
-    selectedTx,
-    setSelectedTx,
-    transaccionesFiltradas,
-    totalCount,
-    resetFilters,
-  } = usePagosFilters();
-
+  const [tab, setTab] = useState<Tab>("transacciones");
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       <PagosHeaderBanner />
-
-      <PagosKpiGrid />
-
-      <PagosFilterBar
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        estadoFilter={estadoFilter}
-        onEstadoChange={setEstadoFilter}
-        metodoFilter={metodoFilter}
-        onMetodoChange={setMetodoFilter}
-      />
-
-      {/* Tabla de Transacciones Desktop (§5.5) / Cards Mobile (§8) */}
-      <div className="rounded-2xl bg-surface border border-border overflow-hidden shadow-xs panel-section-deferred">
-        <PagosDesktopTable
-          transacciones={transaccionesFiltradas}
-          onSelectTx={setSelectedTx}
-          onResetFilters={resetFilters}
-        />
-
-        <PagosMobileList
-          transacciones={transaccionesFiltradas}
-          totalCount={totalCount}
-          onSelectTx={setSelectedTx}
-        />
+      <div className="flex gap-1 border-b border-border" role="tablist" aria-label="Pagos y fidelidad">
+        {([
+          { id: "fidelidad", label: "Fidelidad" },
+          { id: "transacciones", label: "Transacciones" },
+        ] as const).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+              tab === item.id
+                ? "border-grape text-grape"
+                : "border-transparent text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
-
-      {selectedTx ? (
-        <PagosReceiptModal
-          selectedTx={selectedTx}
-          onClose={() => setSelectedTx(null)}
-        />
-      ) : null}
+      {tab === "fidelidad" ? <PagosFidelidadTab /> : <PagosTransaccionesTab />}
     </div>
   );
 }

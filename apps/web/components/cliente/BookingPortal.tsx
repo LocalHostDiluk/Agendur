@@ -22,6 +22,7 @@ import { BookingStepFecha } from "./BookingStepFecha";
 import { BookingStepServicio } from "./BookingStepServicio";
 import { BookingStepHora } from "./BookingStepHora";
 import { BookingStepDatos } from "./BookingStepDatos";
+import { BookingFidelidadSection } from "./BookingFidelidadSection";
 
 const BusinessNotFound = dynamic(() => import("@/components/errors/BusinessNotFound").then((m) => m.BusinessNotFound), { ssr: false });
 const BookingConfirmation = dynamic(() => import("./BookingConfirmation").then((m) => m.BookingConfirmation), { ssr: false });
@@ -29,7 +30,7 @@ const BookingConfirmation = dynamic(() => import("./BookingConfirmation").then((
 const PORTAL_SHELL =
   "min-h-screen bg-[var(--paper,#F3EEDF)] text-[#211A26] [--surface:#FFFFFF] [--surface-alt:#F0ECE0] [--border:#E7E1D3] [--text-primary:#211A26] [--text-secondary:#6B6355] [--text-muted:#736A5A] [--grape:#6E49A6] [--grape-soft:rgba(110,73,166,0.12)] flex flex-col lg:flex-row";
 
-export function BookingPortal({ negocioSlug }: { negocioSlug: string }) {
+export function BookingPortal({ negocioSlug, fidelidadToken }: { negocioSlug: string; fidelidadToken?: string | null }) {
   const catalogo = useCatalogo(negocioSlug);
   const data = catalogo.data?.data;
   const { negocio, sucursales = [], servicios = [], profesionales: todosProfesionales = [] } = data ?? {};
@@ -134,6 +135,7 @@ export function BookingPortal({ negocioSlug }: { negocioSlug: string }) {
               </form>
             </>
           )}
+          <BookingFidelidadSection slug={negocioSlug} initialToken={fidelidadToken ?? null} />
         </div>
       </main>
       {!showUnavailable && (

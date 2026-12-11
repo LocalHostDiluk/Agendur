@@ -8,6 +8,7 @@ import type { Cita, EstadoCita } from "@/lib/types";
 import { cancelarYNotificarCita } from "../notificaciones/programar-notificaciones";
 import { crearReservaCita, markSubscriptionVerified, type CrearReservaInput } from "./crear-reserva";
 import { contarCitasPorCliente } from "./buscar-clientes";
+import { validarVisitaFidelidad } from "@/lib/backend/fidelidad/servicio";
 
 const ESTADOS_CITA: readonly EstadoCita[] = ["pendiente_pago", "confirmada", "completada", "cancelada", "no_asistio"] as const;
 const ESTADOS_PATCH_PERMITIDOS = ["confirmada", "cancelada", "completada", "no_asistio"] as const;
@@ -63,8 +64,7 @@ export async function consultarCitasNegocio(access: NegocioAccess, params: Consu
 
   const admin = createAdminClient();
   let query = admin.from("citas").select(CITA_SELECT).eq("negocio_id", access.negocioId);
-  const scopedBranch = access.profesionalIds ? sucursalId : access.sucursalId ?? sucursalId;
-  if (scopedBranch) query = query.eq("sucursal_id", scopedBranch);
+  if (sucursalId) query = query.eq("sucursal_id", sucursalId);
   if (access.profesionalIds) query = query.in("profesional_id", access.profesionalIds);
   else if (access.profesionalId) query = query.eq("profesional_id", access.profesionalId);
   if (fechaInicio) query = query.gte("fecha", fechaInicio);
@@ -172,6 +172,26 @@ export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: u
       Sentry.captureException(notifErr, { extra: { context: "actualizarEstadoCitaNegocio.notificaciones", citaId } });
     });
   }
+
+  // Fidelidad automática: al completar una cita, validar visita si el cliente tiene tarjeta activa.
+  // El índice único en fidelidad_movimientos (tarjeta_id, cita_id) evita duplicados.
+  if (nuevoEstado === "completada") {
+    try {
+      const { data: tarjeta } = await admin
+        .from("fidelidad_tarjetas")
+        .select("codigo")
+        .eq("negocio_id", access.negocioId)
+        .eq("cliente_id", (updatedCita as CitaApiRow).cliente_id)
+        .maybeSingle();
+
+      if (tarjeta?.codigo) {
+        await validarVisitaFidelidad(access, { codigo: tarjeta.codigo as string, citaId });
+      }
+    } catch {
+      // No bloquear la respuesta de la cita si la fidelidad falla o ya existe movimiento para esta cita.
+    }
+  }
+
   return { cita: citaConContratoLegacy(updatedCita as CitaApiRow) };
 }
 
