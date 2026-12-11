@@ -513,9 +513,9 @@ describe("Dashboard Views & Onboarding Brand Polish (Fase 3 — Design System §
       // Marcas numéricas mono
       expect(html).toContain("font-mono tabular-nums");
 
-      // PendingBadge en teléfono opcional
-      expect(html).toContain("Opcional");
-      expect(html).toContain('title="Dato opcional para contacto del administrador"');
+      // Teléfono opcional sin marca de pendiente
+      expect(html).toContain("Teléfono personal (opcional)");
+      expect(html).not.toContain("border-amber-500/30");
     });
 
     it("renderiza encabezado con tipografía Bricolage Grotesque", () => {

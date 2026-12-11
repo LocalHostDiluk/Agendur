@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Clock, DollarSign, Users } from "lucide-react";
-import { Badge, PendingBadge } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import type { getDashboardIncomeMetrics } from "@/lib/utils/dashboard-metrics";
 import { DashboardCitasTodayKpi } from "./DashboardCitasTodayKpi";
 import { DashboardKpiCard } from "./DashboardKpiCard";
@@ -58,13 +59,9 @@ export function DashboardKpis({
         footer={
           <div className="flex items-center justify-between gap-2 text-[11px] text-text-secondary">
             <span>vs. mes anterior</span>
-            <span className="inline-flex items-center gap-1.5 text-text-muted shrink-0">
-              <span>Detalle</span>
-              <PendingBadge
-                label="Pronto"
-                tooltip="Detalle de pagos e ingresos en desarrollo"
-              />
-            </span>
+            <Link href="/reportes" className="text-grape hover:underline shrink-0">
+              Ver reportes
+            </Link>
           </div>
         }
       />

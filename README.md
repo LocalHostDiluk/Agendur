@@ -28,7 +28,7 @@ El esquema vigente, los contratos de horarios/reservas, la matriz de roles y el 
 
 | Área | Implementación presente |
 | --- | --- |
-| Landing y legales | Portada pública (`/`) con capacidades verificables, página `/beneficios` y documentos legales en `/legal/terminos` y `/legal/privacidad`. |
+| Landing y legales | Portada pública (`/`) con capacidades verificables, sección `/#beneficios` y documentos legales en `/legal/terminos` y `/legal/privacidad`. |
 | Registro e identidad | Registro con datos del administrador y del negocio, contraseña mínima de 12 caracteres confirmada, consentimientos versionados y verificación Cloudflare Turnstile. Crea perfil, negocio y prueba de suscripción de 14 días. |
 | Sesión y multinegocio | Login, logout, consulta del usuario (`/api/auth/me`), cambio de negocio activo (`/api/auth/business`), intercambio PKCE (`/api/auth/callback`) y baja de cuenta de propietario (`/api/auth/account`). |
 | Onboarding | Flujo guiado para actualizar perfil, configurar país/zona horaria del negocio y registrar la primera sucursal con horario base. |
@@ -117,7 +117,6 @@ flowchart TD
 | Ruta | Contenido |
 | --- | --- |
 | `apps/web/app/(landing)/` | Landing pública (`/`) y páginas legales (`/legal/terminos`, `/legal/privacidad`). |
-| `apps/web/app/(beneficios)/` | Página pública `/beneficios` con su layout dedicado. |
 | `apps/web/app/(auth)/` | Páginas `/login` y `/register`. |
 | `apps/web/app/(negocio)/` | Panel privado: `/dashboard`, `/onboarding`, `/agendas`, `/sucursales`, `/personal`, `/configuracion`, `/pagos` («Pronto») y `/reportes` («Pronto»), con `loading.tsx` por vista. |
 | `apps/web/app/(cliente)/` | Portal público de reservas `/reserva/[negocioSlug]`, con `loading.tsx` y `not-found.tsx`. |
@@ -194,7 +193,7 @@ Las citas manejan los estados `pendiente_pago`, `confirmada`, `completada`, `can
 
 ### Rutas de páginas
 
-- **Públicas:** `/`, `/beneficios`, `/login`, `/register`, `/reserva/[negocioSlug]`, `/legal/terminos`, `/legal/privacidad`, `/403`.
+- **Públicas:** `/` (con secciones `#beneficios`, etc.), `/login`, `/register`, `/reserva/[negocioSlug]`, `/legal/terminos`, `/legal/privacidad`, `/403`.
 - **Protegidas en `apps/web/proxy.ts` (8 rutas del panel):** `/onboarding`, `/dashboard`, `/agendas`, `/sucursales`, `/personal`, `/configuracion`, `/pagos` (vista previa «Pronto») y `/reportes` (vista previa «Pronto»).
 
 ### Endpoints HTTP (`apps/web/app/api/`)

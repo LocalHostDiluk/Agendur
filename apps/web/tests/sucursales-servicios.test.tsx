@@ -203,12 +203,11 @@ describe("Página de Sucursales y Servicios (apps/web/app/(negocio)/sucursales/p
     expect(html).toContain("aria-label=\"Eliminar sucursal Sucursal Central Polanco\"");
   });
 
-  it("muestra marcas de funcionalidad pendiente con PendingBadge", () => {
+  it("no muestra la sincronización con Google Business ni marcas de pendiente", () => {
     const html = renderComponent(<SucursalesPage />);
 
-    // PendingBadge visible
-    expect(html).toContain("Pendiente");
-    expect(html).toContain("Sincronización automática de sucursales con Google Business");
+    expect(html).not.toContain("Google Business");
+    expect(html).not.toContain("border-amber-500/30");
   });
 
   it("oculta controles de escritura de sucursales cuando el rol carece de branches:write (URG-30.2)", () => {

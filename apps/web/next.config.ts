@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
       "@/lib/hooks",
     ],
   },
+  async redirects() {
+    // La página independiente /beneficios se retiró; los enlaces viejos van a la sección de la landing.
+    return [{ source: "/beneficios", destination: "/#beneficios", permanent: true }];
+  },
   async headers() {
     return [
       {

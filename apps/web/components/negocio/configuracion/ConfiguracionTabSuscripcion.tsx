@@ -42,7 +42,7 @@ function resolveStatusBadge(estadoSuscripcion?: string, estaVencida?: boolean): 
 
 const PLAN_HIGHLIGHTS = [
   { title: "Citas y reservas ilimitadas", description: "Sin comisiones ocultas por cita agendada." },
-  { title: "Recordatorios automáticos", description: "Plantillas preconfiguradas en tu panel (envío automático próximamente)." },
+  { title: "Recordatorios automáticos", description: "Confirmaciones y recordatorios por correo enviados automáticamente a tus clientes." },
   { title: "Vistas de agenda avanzadas", description: "Cronograma diario por horas y cuadrícula de personal." },
   { title: "Facturación de suscripción", description: "Gestión de plan mensual o anual y método de cobro con Stripe." },
 ];
