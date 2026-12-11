@@ -35,6 +35,7 @@ export function SucursalesView() {
 
   const sucursales: SucursalWithPersonal[] = sucursalesData?.sucursales ?? [];
   const servicios: Servicio[] = serviciosData?.servicios ?? [];
+  const limiteSucursales = auth?.suscripcion?.limite_sucursales;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -42,6 +43,7 @@ export function SucursalesView() {
         activeTab={activeTab}
         canWriteBranches={canWriteBranches}
         canWriteServices={canWriteServices}
+        limiteSucursales={typeof limiteSucursales === "number" && sucursales.length >= limiteSucursales ? limiteSucursales : undefined}
         onOpenModalSucursal={() => { setSucursalToEdit(null); setModalSucursalOpen(true); }}
         onOpenModalServicio={() => { setServicioToEdit(null); setModalServicioOpen(true); }}
       />

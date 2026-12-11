@@ -48,13 +48,12 @@ export async function createSucursal(
 ): Promise<Sucursal> {
   // Sin try/catch local: `apiError` es la única frontera de observabilidad.
   const usage = await getSubscriptionUsage(negocioId);
+  const limitError = () => Object.assign(new Error(
+    `Límite de sucursales alcanzado para su plan (${usage.sucursales_limite}). Actualice su suscripción para crear más sucursales.`,
+  ), { status: 403 });
   // El límite del plan cuenta todas las sucursales creadas, activas o no.
   if (usage.sucursales_creadas >= usage.sucursales_limite) {
-    const err = new Error(
-      `Límite de sucursales alcanzado para su plan (${usage.sucursales_limite}). Actualice su suscripción para crear más sucursales.`,
-    );
-    (err as unknown as { status: number }).status = 403;
-    throw err;
+    throw limitError();
   }
 
   let esMatriz = false;
@@ -83,6 +82,9 @@ export async function createSucursal(
     })
     .select(SUCURSAL_SELECT).single();
 
+  if (insertError?.message?.includes("LIMIT_EXCEEDED")) {
+    throw limitError();
+  }
   if (insertError || !nuevaSucursal) {
     throw new Error(`Error al registrar sucursal en Supabase: ${insertError?.message || "Sin datos"}`);
   }
