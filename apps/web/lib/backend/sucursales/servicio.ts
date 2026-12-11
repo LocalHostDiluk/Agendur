@@ -48,7 +48,8 @@ export async function createSucursal(
 ): Promise<Sucursal> {
   // Sin try/catch local: `apiError` es la única frontera de observabilidad.
   const usage = await getSubscriptionUsage(negocioId);
-  if (data.activa !== false && usage.sucursales_disponibles <= 0) {
+  // El límite del plan cuenta todas las sucursales creadas, activas o no.
+  if (usage.sucursales_creadas >= usage.sucursales_limite) {
     const err = new Error(
       `Límite de sucursales alcanzado para su plan (${usage.sucursales_limite}). Actualice su suscripción para crear más sucursales.`,
     );
