@@ -189,7 +189,7 @@ export async function regenerarCodigoFidelidad(access: NegocioAccess, tarjetaId:
     if (error || !updated) {
       if (error && /codigo|column/i.test(`${error.message ?? ""} ${error.code ?? ""}`)) {
         return apiError(
-          "La columna de código no existe aún. Aplica la migración 20261206130000_fidelity_card_code.sql.",
+          "La columna de código no existe aún. Aplica la migración 20261206120000_fidelity_loyalty_card.sql.",
           undefined,
           { status: 503, code: "FIDELITY_CODE_NOT_MIGRATED", capture: false },
         );
