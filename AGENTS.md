@@ -17,7 +17,7 @@ Repositorio monorepo de **Agendur** (SaaS multiempresa de gestión de citas, suc
 ## 2. Arquitectura del workspace
 
 - **Gestor y orquestación:** Bun `1.4.2` + Turborepo `^2.11.11` (`package.json`, `turbo.json`, `bun.lock`).
-- **Aplicación principal (`apps/web/`):** monolito modular full-stack en **Next.js `16.3.4`** (App Router), **React `19.2.8`**, **TypeScript `^5`**, **Tailwind CSS `^4`**, **TanStack React Query `^5.102.8`**, **Supabase** (`@supabase/supabase-js` + `@supabase/ssr`), **Stripe `^22.6.1`** y **Sentry `^10.73.0`**.
+- **Aplicación principal (`apps/web/`):** monolito modular full-stack en **Next.js `16.4.6`** (App Router), **React `19.2.8`**, **TypeScript `^5`**, **Tailwind CSS `^4`**, **TanStack React Query `^5.102.8`**, **Supabase** (`@supabase/supabase-js` + `@supabase/ssr`), **Stripe `^22.6.1`** y **Sentry `^10.78.0`**.
   - `apps/web/app/` — App Router (`(landing)`, `(beneficios)`, `(auth)`, `(negocio)`, `(cliente)`, `403/`, `api/`).
   - `apps/web/components/` — Componentes organizados por dominio (`auth`, `beneficios`, `cliente`, `errors`, `landing`, `negocio/<subdominio>`, `providers`, `security`, `theme`, `ui`).
   - `apps/web/lib/hooks/` y `apps/web/lib/query/` — Hooks de consulta/mutación y cliente HTTP (`apiFetch`).
