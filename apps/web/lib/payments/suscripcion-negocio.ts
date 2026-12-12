@@ -11,6 +11,7 @@ import {
   getPlanStripePriceId,
   isValidPlan,
 } from "@/lib/payments";
+import { calcularTrialEnd } from "./trial";
 import type { PlanNombre, IntervaloPlan, PasarelaPago } from "@/lib/types";
 
 const PASARELAS_VALIDAS: PasarelaPago[] = [
@@ -127,7 +128,13 @@ async function iniciarCheckoutStripe(
 
   const origin = resolveRequestOrigin(req);
   const adapter = getPaymentAdapter("stripe");
+  const { data: actual } = await createAdminClient()
+    .from("suscripciones")
+    .select("estado, trial_ends_at")
+    .eq("negocio_id", params.negocio.id)
+    .maybeSingle();
   const result = await adapter.createCheckoutSession({
+    trialEnd: calcularTrialEnd(actual),
     negocioId: params.negocio.id,
     userEmail: params.userEmail,
     userName: params.negocio.nombre_comercial,

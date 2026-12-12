@@ -60,6 +60,7 @@ export class StripeGatewayAdapter implements PaymentGatewayAdapter {
         cancel_url: params.cancelUrl,
         client_reference_id: params.negocioId,
         subscription_data: {
+          ...(params.trialEnd && { trial_end: params.trialEnd }),
           metadata: {
             negocio_id: params.negocioId,
             plan_nombre: params.planNombre,

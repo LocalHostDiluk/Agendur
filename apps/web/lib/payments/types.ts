@@ -27,6 +27,8 @@ export interface CreateCheckoutSessionParams {
   successUrl: string;
   cancelUrl: string;
   metadata?: Record<string, string>;
+  /** Fin de la prueba (segundos Unix): el primer cobro ocurre en esa fecha. */
+  trialEnd?: number;
 }
 
 export interface CreatePortalSessionParams {

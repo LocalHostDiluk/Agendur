@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getPlanConfig } from "@/lib/payments/plans";
 import { generateSlug } from "@/lib/utils/slug";
 import type { DatosRegistroValidados } from "./validar-registro";
 import { MENSAJE_CORREO_NO_DISPONIBLE, traducirErrorRegistroAuth } from "./errores-registro";
@@ -163,22 +164,23 @@ export async function registrarCuenta(
     );
   }
 
-  // Crear la suscripción inicial (Trial 14 días)
+  // Prueba de 14 días sin tarjeta con todo lo del plan Pro
+  const planPrueba = getPlanConfig("pro");
   const trialEnd = new Date(
     Date.now() + 14 * 24 * 60 * 60 * 1000,
   ).toISOString();
   const { error: subError } = await admin.from("suscripciones").insert({
     negocio_id: negocio.id,
-    plan_nombre: "starter",
+    plan_nombre: planPrueba.nombre,
     intervalo: "mensual",
-    limite_sucursales: 1,
-    limite_profesionales: 3,
+    limite_sucursales: planPrueba.limite_sucursales,
+    limite_profesionales: planPrueba.limite_profesionales,
     estado: "trialing",
     pasarela: "manual",
     trial_ends_at: trialEnd,
     current_period_end: trialEnd,
     cancel_at_period_end: false,
-    notas_admin: "Periodo de prueba inicial de 14 días",
+    notas_admin: "Prueba gratis de 14 días con todo lo del plan Pro",
   });
 
   if (subError) {

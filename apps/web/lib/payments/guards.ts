@@ -1,5 +1,8 @@
 import { adminClient } from "@/lib/supabase/admin";
 import type { Suscripcion } from "@/lib/types";
+import { DIAS_GRACIA_PAGO, graciaPagoHasta } from "@/lib/utils/gracia-pago";
+
+export { DIAS_GRACIA_PAGO };
 
 export class SubscriptionExpiredError extends Error {
   readonly status = 402;
@@ -18,12 +21,15 @@ export class SubscriptionExpiredError extends Error {
  * Soporta planes de pago y periodos de prueba.
  */
 export function isSubscriptionActive(suscripcion: Suscripcion): boolean {
-  // 1. Estados explícitamente cancelados o vencidos
-  if (suscripcion.estado === "canceled" || suscripcion.estado === "past_due") {
-    return false;
+  const ahora = new Date();
+
+  // 1. Pago fallido: conserva acceso durante la gracia posterior al fin del periodo
+  if (suscripcion.estado === "past_due") {
+    return graciaPagoHasta(suscripcion.current_period_end) >= ahora;
   }
 
-  const ahora = new Date();
+  // 2. Cancelada
+  if (suscripcion.estado === "canceled") return false;
 
   // 2. Validación de periodo de prueba (trialing)
   if (suscripcion.estado === "trialing") {

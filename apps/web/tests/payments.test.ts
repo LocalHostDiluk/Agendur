@@ -307,7 +307,7 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
       expect(isSubscriptionActive(sub)).toBe(false);
     });
 
-    it("debería considerar vencidas suscripciones en estado canceled o past_due", () => {
+    it("debería considerar vencidas canceled y past_due fuera de la gracia", () => {
       const subCanceled = {
         id: "sub-1",
         negocio_id: "neg-1",
@@ -329,7 +329,14 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
       };
 
       expect(isSubscriptionActive(subCanceled)).toBe(false);
-      expect(isSubscriptionActive(subPastDue)).toBe(false);
+      // past_due conserva acceso 7 días tras current_period_end (gracia): aquí el periodo termina mañana.
+      expect(isSubscriptionActive(subPastDue)).toBe(true);
+      expect(
+        isSubscriptionActive({
+          ...subPastDue,
+          current_period_end: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+        }),
+      ).toBe(false);
     });
 
     it("debería rechazar una suscripción vencida incluso si plan_nombre es free (sin bypass freemium)", () => {

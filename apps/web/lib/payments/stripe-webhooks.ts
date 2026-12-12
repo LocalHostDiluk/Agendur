@@ -11,6 +11,7 @@ import {
   extractInvoiceSubscriptionId,
   mapStripeStatus,
 } from "./stripe-client";
+import { handleInvoiceStatusEvent, updateSubscriptionByExternalId } from "./stripe-webhooks-suscripcion";
 import type { WebhookProcessResult } from "./types";
 import type { EstadoSuscripcion } from "@/lib/types";
 
@@ -40,23 +41,6 @@ async function releaseWebhookClaim(eventId: string, eventType: string): Promise<
     Sentry.captureException(new Error(`No se pudo liberar el reclamo del evento Stripe ${eventId}: ${error.message}`), {
       extra: { context: "stripe.idempotencia.release", eventType },
     });
-  }
-}
-
-async function updateSubscriptionByExternalId(
-  subscriptionId: string,
-  payload: Record<string, unknown>,
-  eventType: string,
-): Promise<void> {
-  const { data, error } = await adminClient
-    .from("suscripciones")
-    .update(payload)
-    .eq("subscription_external_id", subscriptionId)
-    .select("id")
-    .maybeSingle();
-
-  if (error || !data) {
-    throw new Error(`Error actualizando suscripción en ${eventType}: ${error?.message ?? "suscripción no encontrada"}`);
   }
 }
 
@@ -118,21 +102,6 @@ async function handleCheckoutCompleted(
   }
 
   return { received: true, event: event.type, handled: true, negocioId, subscriptionId, customerId, estado };
-}
-
-async function handleInvoiceStatusEvent(
-  event: Stripe.Event,
-  resolveInvoiceSubId: (invoice: Stripe.Invoice) => string | null,
-  targetEstado: "active" | "past_due",
-): Promise<WebhookProcessResult> {
-  const invoice = event.data.object as Stripe.Invoice;
-  const subId = resolveInvoiceSubId(invoice);
-  if (!subId) {
-    return { received: true, event: event.type, handled: false, message: "Factura sin suscripción asociada." };
-  }
-
-  await updateSubscriptionByExternalId(subId, { estado: targetEstado }, event.type);
-  return { received: true, event: event.type, handled: true, subscriptionId: subId, estado: targetEstado };
 }
 
 /**
