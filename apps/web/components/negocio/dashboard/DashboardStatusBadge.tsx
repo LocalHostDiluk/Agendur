@@ -30,6 +30,12 @@ export function DashboardStatusBadge({ estado }: DashboardStatusBadgeProps) {
           Cancelada
         </Badge>
       );
+    case "no_asistio":
+      return (
+        <Badge variant="neutral" size="sm" dot={true}>
+          No asistió
+        </Badge>
+      );
     default:
       return (
         <Badge variant="neutral" size="sm" dot={true}>

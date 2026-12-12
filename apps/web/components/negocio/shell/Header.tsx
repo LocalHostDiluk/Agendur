@@ -12,15 +12,17 @@ export interface HeaderProps {
   onMenuToggle?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  role?: string;
 }
 
 export function Header({
   onMenuToggle,
   isSidebarCollapsed = false,
   onToggleCollapse,
+  role,
 }: HeaderProps) {
   const pathname = usePathname();
-  const pageTitle = getPageTitle(pathname);
+  const pageTitle = getPageTitle(pathname, role);
 
   const {
     shortcutBadge,

@@ -48,3 +48,4 @@ export * from "./use-modal-colaborador-escape";
 export * from "./use-modal-servicio-form";
 export * from "./use-modal-sucursal-form";
 export * from "./use-list-filters";
+export * from "./use-mi-dia";
