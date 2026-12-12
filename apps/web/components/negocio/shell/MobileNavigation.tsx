@@ -10,15 +10,18 @@ import {
   Menu,
   Plus,
 } from "lucide-react";
+import { forRole } from "@/lib/utils/shell-navigation";
 
 export interface MobileNavigationProps {
   onMenuToggle?: () => void;
   onNewAppointment?: () => void;
+  role?: string;
 }
 
 export function MobileNavigation({
   onMenuToggle,
   onNewAppointment,
+  role,
 }: MobileNavigationProps) {
   const pathname = usePathname() ?? "";
 
@@ -32,12 +35,16 @@ export function MobileNavigation({
     }
   };
 
-  const navItems = [
+  const allItems = [
     { name: "Inicio", href: "/dashboard", icon: LayoutDashboard, isActive: pathname === "/dashboard", disabled: false },
     { name: "Calendario", href: "/agendas", icon: Calendar, isActive: pathname.startsWith("/agendas"), disabled: false },
     { name: "Pagos", href: "/pagos", icon: CreditCard, isActive: false, disabled: true, badge: "Pronto" },
     { name: "Reportes", href: "/reportes", icon: BarChart3, isActive: pathname.startsWith("/reportes"), disabled: false },
   ];
+  // El profesional no ve "Pagos" (aún no disponible y no lo administra) y lee "Mi día" / "Mi agenda".
+  const navItems = role === "professional"
+    ? allItems.filter((item) => item.href !== "/pagos").map((item) => ({ ...item, name: forRole(item.name, role) }))
+    : allItems;
 
   return (
     <div className="block sm:hidden">

@@ -35,6 +35,7 @@ export function NegocioShell({
   const { data: authData, error: authError } = useAuthMe();
   const isOnboarding =
     pathname === "/onboarding" || pathname.startsWith("/onboarding/");
+  const role = authData?.access?.role;
   const canLoadCatalog = Boolean(authData?.user) && !isOnboarding;
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
@@ -77,6 +78,7 @@ export function NegocioShell({
           onMenuToggle={toggleSidebar}
           isSidebarCollapsed={isCollapsed}
           onToggleCollapse={toggleCollapse}
+          role={role}
         />
         <SuscripcionPagoBanner enabled={canLoadCatalog} />
         <main className="p-4 sm:p-6 lg:p-8 flex-1 pb-24 sm:pb-6">{children}</main>
@@ -84,6 +86,7 @@ export function NegocioShell({
       <MobileNavigation
         onMenuToggle={toggleSidebar}
         onNewAppointment={openAppointmentModal}
+        role={role}
       />
       {canLoadCatalog && isAppointmentModalOpen && (
         <LazyNegocioAppointmentModal

@@ -55,30 +55,39 @@ export function filterShellSearch(query: string): ShellSearchItem[] {
   return q ? items.filter((item) => normalizeSearchText(`${item.label} ${item.keywords ?? ""}`).includes(q)) : items;
 }
 
-export function filterNavModules(
-  modules: NavModuleItem[],
-  capabilities?: string[],
-): NavModuleItem[] {
-  if (!Array.isArray(capabilities)) return modules;
-  return modules.filter(
-    (item) => !item.requiredCapability || capabilities.includes(item.requiredCapability),
-  );
+/** El profesional ve su propio día: otros nombres y sin el catálogo de sedes, que no administra. */
+const PROFESSIONAL_NAMES: Record<string, string> = { Inicio: "Mi día", Calendario: "Mi agenda" };
+const PROFESSIONAL_HIDDEN = new Set(["/sucursales"]);
+
+export function forRole(name: string, role?: string): string {
+  return role === "professional" ? (PROFESSIONAL_NAMES[name] ?? name) : name;
+}
+
+export function filterNavModules(modules: NavModuleItem[], capabilities?: string[], role?: string): NavModuleItem[] {
+  const allowed = Array.isArray(capabilities)
+    ? modules.filter((item) => !item.requiredCapability || capabilities.includes(item.requiredCapability))
+    : modules;
+  if (role !== "professional") return allowed;
+  return allowed
+    .filter((item) => !PROFESSIONAL_HIDDEN.has(item.href))
+    .map((item) => ({ ...item, name: forRole(item.name, role) }));
 }
 
 export const emptySubscribe = () => () => {};
 
 export function getIsMacSnapshot(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent)
-  );
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent);
 }
 
 export function getServerIsMacSnapshot(): boolean {
   return false;
 }
 
-export function getPageTitle(pathname: string): string {
+export function getPageTitle(pathname: string, role?: string): string {
+  return forRole(getBaseTitle(pathname), role);
+}
+
+function getBaseTitle(pathname: string): string {
   if (pathname === "/dashboard" || pathname === "/dashboard/") return "Inicio";
   if (pathname.startsWith("/agendas")) return "Calendario";
   if (pathname.startsWith("/sucursales")) return "Servicios y sucursales";

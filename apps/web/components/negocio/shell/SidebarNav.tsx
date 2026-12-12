@@ -11,10 +11,11 @@ export interface SidebarNavProps {
   isCollapsed: boolean;
   onClose?: () => void;
   capabilities?: string[];
+  role?: string;
 }
 
-function SidebarNavList({ pathname, isCollapsed, onClose, capabilities }: SidebarNavProps) {
-  const modules = filterNavModules(navModules, capabilities);
+function SidebarNavList({ pathname, isCollapsed, onClose, capabilities, role }: SidebarNavProps) {
+  const modules = filterNavModules(navModules, capabilities, role);
 
   return (
     <nav className="space-y-1" aria-label="Módulos de navegación">
@@ -111,9 +112,9 @@ function SidebarNavList({ pathname, isCollapsed, onClose, capabilities }: Sideba
   );
 }
 
-function SidebarNavWithAuth(props: Omit<SidebarNavProps, "capabilities">) {
+function SidebarNavWithAuth(props: Omit<SidebarNavProps, "capabilities" | "role">) {
   const { data: auth } = useAuthMe();
-  return <SidebarNavList {...props} capabilities={auth?.access?.capabilities} />;
+  return <SidebarNavList {...props} capabilities={auth?.access?.capabilities} role={auth?.access?.role} />;
 }
 
 export function SidebarNav({ capabilities, ...rest }: SidebarNavProps) {

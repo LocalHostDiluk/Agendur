@@ -7,6 +7,7 @@ import { DashboardAtajos } from "@/components/negocio/dashboard/DashboardAtajos"
 import { DashboardKpis } from "@/components/negocio/dashboard/DashboardKpis";
 import { DashboardGraficas } from "@/components/negocio/dashboard/DashboardGraficas";
 import { DashboardCitas } from "@/components/negocio/dashboard/DashboardCitas";
+import { DashboardMiDia } from "@/components/negocio/dashboard/DashboardMiDia";
 import { useAuthMe } from "@/lib/hooks/use-auth-me";
 import { useProfesionales, useSucursales, useServicios } from "@/lib/hooks/use-negocio-queries";
 import { useCitasNegocio, type CitasFiltros } from "@/lib/hooks/use-negocio-citas";
@@ -82,6 +83,7 @@ export function DashboardView({ initialCitasFiltros }: DashboardViewProps) {
   });
 
   if (authLoading) return <DashboardLoading />;
+  if (auth?.access?.role === "professional") return <DashboardMiDia initialCitasFiltros={initialCitasFiltros} />;
   const isSyncError = Boolean(authError || !auth);
   const isOnboardingRequired = !isSyncError && auth?.onboardingStatus === "required";
   const portalSetup = getDashboardPortalSetup({
