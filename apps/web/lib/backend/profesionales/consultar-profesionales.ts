@@ -4,7 +4,7 @@ import type { NegocioAccess } from "@/lib/auth/negocio-access";
 import { filtrarSucursalesPorAlcance } from "@/lib/backend/personal/alcance";
 
 const PROFESIONAL_SELECT =
-  "id, sucursal_id, usuario_id, nombre, apellido, cargo, email, telefono, avatar_url, activo, created_at, updated_at";
+  "id, sucursal_id, usuario_id, nombre, apellido, cargo, email, telefono, avatar_url, activo, pausado_por_plan, created_at, updated_at";
 
 export async function getNegocioSucursalesIds(negocioId: string): Promise<string[]> {
   const { data: sucursales, error } = await adminClient

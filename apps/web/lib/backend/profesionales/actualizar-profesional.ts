@@ -57,6 +57,7 @@ function buildProfesionalUpdates(input: Record<string, unknown>, sucursalIds: st
       return apiError("activo debe ser un booleano.", undefined, { status: 400 });
     }
     updates.activo = activo;
+    if (activo) updates.pausado_por_plan = false; // activar manualmente limpia la marca
   }
   return updates;
 }

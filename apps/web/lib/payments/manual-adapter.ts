@@ -1,5 +1,6 @@
 import { adminClient } from "@/lib/supabase/admin";
 import { isSubscriptionActive } from "./guards";
+import { aplicarLimitesPlan } from "./aplicar-limites-plan";
 import { getPlanConfig } from "./plans";
 import type {
   PaymentGatewayAdapter,
@@ -191,6 +192,8 @@ export class ManualGatewayAdapter implements PaymentGatewayAdapter {
         `Error al activar plan manual en Supabase: ${error?.message ?? "Sin datos"}`
       );
     }
+
+    await aplicarLimitesPlan(params.negocioId);
 
     return data as Suscripcion;
   }

@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { extractPlanMetadata, resolvePlanByPriceId } from "./plans";
+import { aplicarLimitesPlan } from "./aplicar-limites-plan";
 import { sincronizarCuentaConnect } from "./stripe-connect";
 import { esSesionAnticipo, manejarAnticipoExpirado, manejarAnticipoPagado, manejarReembolsoCobro } from "./stripe-webhooks-anticipos";
 import {
@@ -102,6 +103,7 @@ async function handleCheckoutCompleted(
     throw new Error(`Error actualizando suscripción en checkout.session.completed: ${dbError?.message ?? "cero filas afectadas"}`);
   }
 
+  await aplicarLimitesPlan(negocioId);
   return { received: true, event: event.type, handled: true, negocioId, subscriptionId, customerId, estado };
 }
 

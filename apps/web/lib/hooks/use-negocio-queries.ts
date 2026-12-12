@@ -61,6 +61,7 @@ export interface PersonalMiembro {
   rol: "manager" | "receptionist" | "professional";
   sucursalId: string | null;
   activo: boolean;
+  pausadoPorPlan?: boolean;
   servicioIds: string[];
 }
 

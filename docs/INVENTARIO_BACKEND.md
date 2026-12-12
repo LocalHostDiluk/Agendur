@@ -590,6 +590,14 @@ Consultas metadata: list_migrations, get_advisors security/performance, get_proj
 
 No replay matriz SQL, HTTP remoto, E2E fixtures, Storage upload ni eventos Stripe reales; los permisos leídos no acreditan aislamiento/compensaciones E2E repetidas hoy. Confirmar entrega/cancelación/renovación Stripe real, SMTP Auth, Redis, Sentry remoto, Presence y refresh cookie navegador siguen fuera de evidencia A.
 
+### Límites de plan (`20261213100000_aplicar_limites_plan`)
+
+Agrega `sucursales.pausada_por_plan`, `profesionales.pausado_por_plan` y `public.aplicar_limites_plan(uuid)`
+(RPC solo `service_role`). Consumidores: `lib/payments/aplicar-limites-plan.ts` desde `stripe-webhooks.ts`,
+`stripe-webhooks-cotizacion.ts`, `stripe-webhooks-suscripcion.ts` y `manual-adapter.ts`. Los PATCH de
+sucursales/profesionales/personal limpian la marca al activar. Pruebas: `tests/aplicar-limites-plan.test.ts`,
+`tests/plan-pausados-aviso.test.tsx` y `supabase/tests/aplicar_limites_plan_rollback.sql`. Pendiente aplicar en remoto.
+
 ## Backlog separado: problemas confirmados
 
 | ID/prioridad | Evidencia/riesgo | Reproducción/prueba faltante | Propuesta mínima posterior |

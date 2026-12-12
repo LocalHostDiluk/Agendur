@@ -359,6 +359,19 @@ misma sede/negocio, asignación de servicio y pertenencia del slot a disponibili
 - APIs privadas: `401 AUTH_REQUIRED` o `403 BUSINESS_ACCESS_DENIED` genéricos;
   errores internos `5xx` no deben tratarse como validación del cliente.
 
+## Límites de plan: pausa y reactivación automática
+
+Migración `20261213100000_aplicar_limites_plan.sql`: columnas `sucursales.pausada_por_plan` y
+`profesionales.pausado_por_plan` y la función `public.aplicar_limites_plan(p_negocio_id)`
+(`security definer`, solo `service_role`). Al bajar de plan pausa (`activa/activo=false` + marca) el exceso:
+sucursales = matriz y luego las más antiguas; profesionales = los de sucursales activas y luego los más
+antiguos. Al subir reactiva primero sucursales y luego profesionales (más antiguos primero) y limpia la marca.
+Es idempotente, no borra ni cancela citas, y no hace nada si la suscripción no está vigente (`canceled`, vencida).
+La invoca `lib/payments/aplicar-limites-plan.ts` (nunca lanza; reporta a Sentry) desde los webhooks de Stripe
+(checkout, `subscription.created/updated`, `invoice.paid`) y `ManualGatewayAdapter.activarPlanManual`.
+Activar manualmente (`activa/activo=true`) limpia la marca; el dueño puede intercambiar cuáles quedan activas
+porque las guardas de límite cuentan solo lo activo. Prueba SQL: `supabase/tests/aplicar_limites_plan_rollback.sql`.
+
 ## Operación y verificación
 
 ### Cambios remotos

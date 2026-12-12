@@ -8,7 +8,7 @@ import { apiError, isValidResourceId } from "@/lib/utils/api-error";
 
 const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5, 6] as const;
 const SUCURSAL_SELECT =
-  "id, negocio_id, nombre, es_matriz, direccion, ciudad, estado_provincia, codigo_postal, telefono, zona_horaria, activa, created_at, updated_at";
+  "id, negocio_id, nombre, es_matriz, direccion, ciudad, estado_provincia, codigo_postal, telefono, zona_horaria, activa, pausada_por_plan, created_at, updated_at";
 
 async function rollbackCreatedSucursal(sucursalId: string, negocioId: string, cause: unknown): Promise<never> {
   const { error: rollbackError } = await adminClient
@@ -229,6 +229,7 @@ export async function actualizarSucursal(access: NegocioAccess, body: unknown) {
   if (has("codigo_postal")) updates.codigo_postal = codigoPostal || "00000";
   if (has("zona_horaria")) updates.zona_horaria = zonaHoraria || "America/Mexico_City";
   if (has("activa")) updates.activa = input.activa;
+  if (updates.activa === true) updates.pausada_por_plan = false; // activar manualmente limpia la marca
   if (Object.keys(updates).length === 0) return apiError("No se enviaron campos válidos para actualizar.", undefined, { status: 400 });
 
   if (existing.es_matriz && updates.activa === false)

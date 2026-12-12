@@ -93,6 +93,7 @@ async function updateProfessionalStaff(
       return apiError("activo debe ser booleano.", undefined, { status: 400 });
     }
     updates.activo = input.activo;
+    if (input.activo) updates.pausado_por_plan = false; // activar manualmente limpia la marca
     if (input.activo && !existing.activo) {
       const subscription = await assertActiveSubscription(access.negocioId);
       const allBranchIds = await allowedBranchIds(admin, { ...access, sucursalId: null });

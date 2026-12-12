@@ -25,6 +25,8 @@ async function withEnv(run: () => Promise<void>) {
 function mockSuscripciones() {
   const client = supabaseAdminModule.getAdminClient() as unknown as Record<string, unknown>;
   const originalFrom = client.from;
+  const originalRpc = client.rpc;
+  client.rpc = async () => ({ data: {}, error: null });
   const writes: Record<string, unknown>[] = [];
   const done = { data: { id: "row-1" }, error: null };
   client.from = () => ({
@@ -37,7 +39,7 @@ function mockSuscripciones() {
       return { select: () => ({ single: async () => done }) };
     },
   });
-  return { writes, restore: () => { client.from = originalFrom; } };
+  return { writes, restore: () => { client.from = originalFrom; client.rpc = originalRpc; } };
 }
 
 const evento = (type: string, object: unknown) => ({ id: `evt_${type}`, type, data: { object } }) as unknown as Stripe.Event;

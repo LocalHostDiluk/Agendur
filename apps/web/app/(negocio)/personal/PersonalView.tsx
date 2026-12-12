@@ -19,6 +19,7 @@ import { PersonalHeader } from "@/components/negocio/personal/PersonalHeader";
 import { PersonalControls } from "@/components/negocio/personal/PersonalControls";
 import { PersonalHorarios } from "@/components/negocio/personal/PersonalHorarios";
 import { PersonalModals } from "@/components/negocio/personal/PersonalModals";
+import { PlanPausadosAviso } from "@/components/negocio/PlanPausadosAviso";
 import { ListNoResults } from "@/components/ui/ListNoResults";
 import type { Profesional, UnifiedColaborador } from "@/lib/types";
 import { mergePersonalColaboradores, filterPersonalColaboradores } from "@/lib/utils/personal-colaboradores";
@@ -70,7 +71,7 @@ export default function PersonalView({
     (personalData?.personal ?? []).map((p) => ({
       id: p.id, kind: p.kind, nombre: p.nombre, apellido: p.apellido,
       sucursal_id: p.sucursalId ?? undefined, email: p.email, telefono: p.telefono,
-      rol: p.rol, serviciosIds: p.servicioIds, activo: p.activo, usuario_id: p.usuarioId,
+      rol: p.rol, serviciosIds: p.servicioIds, activo: p.activo, pausado_por_plan: p.pausadoPorPlan, usuario_id: p.usuarioId,
     })),
     [personalData?.personal],
   );
@@ -121,6 +122,7 @@ export default function PersonalView({
       ) : (
         <div className="max-w-7xl mx-auto space-y-6 pb-12">
           <PersonalHeader canWriteStaff={canWriteStaff} setIsPermisosModalOpen={setIsPermisosModalOpen} setIsModalOpen={setIsModalOpen} staffLimitReached={staffLimitReached} esOwner={auth?.access?.role === "owner"} />
+          <PlanPausadosAviso suscripcion={auth?.suscripcion} pausados={todosLosColaboradores.filter((c) => c.pausado_por_plan && c.activo === false).length} />
           <PersonalControls activeTab={activeTab} setActiveTab={setActiveTab} totalColaboradores={todosLosColaboradores.length} sucursales={sucursales} selectedSucursalId={selectedSucursalId} setSelectedSucursalId={setSelectedSucursalId} searchQuery={searchQuery} setSearchQuery={setSearchQuery} estado={estadoFiltro} setEstado={setEstadoFiltro} counts={estadoCounts} visibleCount={colaboradoresFiltrados.length} />
           {isLoading && <PersonalLoading />}
           {!isLoading && isError && <PersonalError handleRetryAll={handleRetryAll} />}

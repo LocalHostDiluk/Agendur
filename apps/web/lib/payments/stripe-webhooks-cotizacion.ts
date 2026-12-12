@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { adminClient } from "@/lib/supabase/admin";
+import { aplicarLimitesPlan } from "./aplicar-limites-plan";
 import { extractPlanMetadata, resolvePlanByPriceId } from "./plans";
 import { extractSubscriptionPeriodDates } from "./stripe-client";
 import type { WebhookProcessResult } from "./types";
@@ -77,5 +78,6 @@ export async function manejarSuscripcionVinculada(
   if (error || !data) {
     throw new Error(`Error vinculando suscripción en ${event.type}: ${error?.message ?? "cero filas afectadas"}`);
   }
+  await aplicarLimitesPlan(negocioId);
   return { received: true, event: event.type, handled: true, negocioId, subscriptionId: sub.id, customerId, estado };
 }

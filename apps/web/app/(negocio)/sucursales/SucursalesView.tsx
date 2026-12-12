@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAuthMe } from "@/lib/hooks/use-auth-me";
 import { useSucursales, useServicios } from "@/lib/hooks/use-negocio-queries";
 import { useSucursalesMutations } from "@/lib/hooks/use-sucursales-mutations";
+import { PlanPausadosAviso } from "@/components/negocio/PlanPausadosAviso";
 import { SucursalesHeader, type SucursalesTab } from "@/components/negocio/sucursales/SucursalesHeader";
 import { SucursalesTabs } from "@/components/negocio/sucursales/SucursalesTabs";
 import { SucursalesBranchList } from "@/components/negocio/sucursales/SucursalesBranchList";
@@ -47,6 +48,7 @@ export function SucursalesView() {
         onOpenModalSucursal={() => { setSucursalToEdit(null); setModalSucursalOpen(true); }}
         onOpenModalServicio={() => { setServicioToEdit(null); setModalServicioOpen(true); }}
       />
+      <PlanPausadosAviso suscripcion={auth?.suscripcion} pausados={sucursales.filter((s) => s.pausada_por_plan && !s.activa).length} />
       <SucursalesTabs
         activeTab={activeTab} onTabChange={setActiveTab}
         sucursalesCount={sucursales.length} servicios={servicios} canWriteServices={canWriteServices}

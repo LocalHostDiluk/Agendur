@@ -59,6 +59,7 @@ export interface Sucursal {
   telefono: string;
   zona_horaria?: string;
   activa: boolean;
+  pausada_por_plan?: boolean;
   personalCount?: number;
   created_at?: string;
   updated_at?: string;
@@ -91,6 +92,7 @@ export interface Profesional {
   avatar_url?: string | null;
   avatarUrl?: string;
   activo?: boolean;
+  pausado_por_plan?: boolean;
   serviciosIds?: string[];
   horarios?: Array<{
     dia_semana: number;

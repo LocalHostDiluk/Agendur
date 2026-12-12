@@ -24,7 +24,7 @@ export function PersonalColaboradorCard({ colab, sucursal, serviciosDelColab, ci
           <PersonalRolBadge rol={colab.rol} />
         </div>
         <StatusCell
-          isActivo={esActivo} activeText="Activo" inactiveText="Inactivo" canWrite={canWriteStaff}
+          isActivo={esActivo} activeText="Activo" inactiveText="Inactivo" canWrite={canWriteStaff} pausadoPorPlan={colab.pausado_por_plan}
           onToggle={() => onToggleActivo(colab)} switchLabel={`Cuenta activa: ${nombreCompleto}`}
           hint={esActivo ? "Desactivar colaborador" : "Activar colaborador"}
         />
