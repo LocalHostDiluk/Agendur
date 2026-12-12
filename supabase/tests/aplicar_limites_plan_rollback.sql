@@ -21,25 +21,26 @@ begin
     (v_s1, v_neg, 'S1', false, 'x', 'MTY', 'NL', '64000', '+528100000001', now() - interval '3 days'),
     (v_s2, v_neg, 'S2 matriz', true, 'x', 'MTY', 'NL', '64000', '+528100000002', now() - interval '1 day'),
     (v_s3, v_neg, 'S3', false, 'x', 'MTY', 'NL', '64000', '+528100000003', now() - interval '2 days');
-  -- p1..p3 en S1 (más antiguos); p4..p5 en la matriz S2.
+  -- p1..p3 en S1 (más antiguos); p4..p7 en la matriz S2.
   insert into public.profesionales (sucursal_id, nombre, apellido, created_at) values
     (v_s1, 'p1', 'x', now() - interval '10 days'), (v_s1, 'p2', 'x', now() - interval '9 days'),
-    (v_s1, 'p3', 'x', now() - interval '8 days'), (v_s2, 'p4', 'x', now() - interval '2 days'),
-    (v_s2, 'p5', 'x', now() - interval '1 day');
+    (v_s1, 'p3', 'x', now() - interval '8 days'), (v_s2, 'p4', 'x', now() - interval '4 days'),
+    (v_s2, 'p5', 'x', now() - interval '3 days'), (v_s2, 'p6', 'x', now() - interval '2 days'),
+    (v_s2, 'p7', 'x', now() - interval '1 day');
   insert into public.suscripciones (negocio_id, plan_nombre, limite_sucursales, limite_profesionales, estado, current_period_end)
   values (v_neg, 'pro', 3, 10, 'active', now() + interval '30 days');
 
   -- Sin cambio de límites no hace nada (idempotente).
   v_r := public.aplicar_limites_plan(v_neg);
   if (v_r->>'sucursales_pausadas')::int <> 0 or (v_r->>'profesionales_pausados')::int <> 0 then
-    raise exception 'Pro con 3/5 no debía pausar: %', v_r;
+    raise exception 'Pro con 3/7 no debía pausar: %', v_r;
   end if;
 
   -- Baja a Starter: 1 sucursal, 3 profesionales.
   update public.suscripciones set plan_nombre = 'starter', limite_sucursales = 1, limite_profesionales = 3 where negocio_id = v_neg;
   v_r := public.aplicar_limites_plan(v_neg);
-  if (v_r->>'sucursales_pausadas')::int <> 2 or (v_r->>'profesionales_pausados')::int <> 2 then
-    raise exception 'Starter debía pausar 2 sucursales y 2 profesionales: %', v_r;
+  if (v_r->>'sucursales_pausadas')::int <> 2 or (v_r->>'profesionales_pausados')::int <> 4 then
+    raise exception 'Starter debía pausar 2 sucursales y 4 profesionales: %', v_r;
   end if;
   select count(*) into v_n from public.sucursales where negocio_id = v_neg and activa and es_matriz;
   if v_n <> 1 or (select count(*) from public.sucursales where negocio_id = v_neg and activa) <> 1 then
@@ -48,37 +49,37 @@ begin
   if (select count(*) from public.sucursales where negocio_id = v_neg and not activa and pausada_por_plan) <> 2 then
     raise exception 'Las sucursales pausadas debían quedar marcadas';
   end if;
-  -- Quedan p4, p5 (matriz) y el más antiguo p1.
-  if (select string_agg(nombre, ',' order by nombre) from public.profesionales where sucursal_id in (v_s1, v_s2) and activo) <> 'p1,p4,p5' then
-    raise exception 'Debían quedar activos p1, p4 y p5';
+  -- Los de la sucursal pausada se pausan; en la matriz quedan los 3 más antiguos.
+  if (select string_agg(nombre, ',' order by nombre) from public.profesionales where sucursal_id in (v_s1, v_s2) and activo) <> 'p4,p5,p6' then
+    raise exception 'Debían quedar activos p4, p5 y p6';
   end if;
-  if (select count(*) from public.profesionales where not activo and pausado_por_plan and sucursal_id = v_s1) <> 2 then
-    raise exception 'p2 y p3 debían quedar pausados por plan';
+  if (select count(*) from public.profesionales where not activo and pausado_por_plan and sucursal_id in (v_s1, v_s2)) <> 4 then
+    raise exception 'p1, p2, p3 y p7 debían quedar pausados por plan';
   end if;
 
-  -- Intercambio manual: el dueño activa p2 (limpia marca) y pausa p1; re-aplicar no lo revierte.
-  update public.profesionales set activo = false where nombre = 'p1' and sucursal_id = v_s1;
-  update public.profesionales set activo = true, pausado_por_plan = false where nombre = 'p2' and sucursal_id = v_s1;
+  -- Intercambio manual: el dueño pausa p4 y activa p7 (limpia marca); re-aplicar no lo revierte.
+  update public.profesionales set activo = false where nombre = 'p4' and sucursal_id = v_s2;
+  update public.profesionales set activo = true, pausado_por_plan = false where nombre = 'p7' and sucursal_id = v_s2;
   perform public.aplicar_limites_plan(v_neg);
-  if (select string_agg(nombre, ',' order by nombre) from public.profesionales where sucursal_id in (v_s1, v_s2) and activo) <> 'p2,p4,p5' then
+  if (select string_agg(nombre, ',' order by nombre) from public.profesionales where sucursal_id in (v_s1, v_s2) and activo) <> 'p5,p6,p7' then
     raise exception 'El intercambio manual no debía revertirse';
   end if;
 
   -- Sube a Pro: se reactivan sucursales y profesionales pausados por plan.
   update public.suscripciones set plan_nombre = 'pro', limite_sucursales = 3, limite_profesionales = 10 where negocio_id = v_neg;
   v_r := public.aplicar_limites_plan(v_neg);
-  if (v_r->>'sucursales_reactivadas')::int <> 2 or (v_r->>'profesionales_reactivados')::int <> 1 then
-    raise exception 'Pro debía reactivar 2 sucursales y 1 profesional (p3): %', v_r;
+  if (v_r->>'sucursales_reactivadas')::int <> 2 or (v_r->>'profesionales_reactivados')::int <> 3 then
+    raise exception 'Pro debía reactivar 2 sucursales y 3 profesionales (p1-p3): %', v_r;
   end if;
   if exists (select 1 from public.sucursales where negocio_id = v_neg and (not activa or pausada_por_plan)) then
     raise exception 'Todas las sucursales debían quedar activas y sin marca';
   end if;
-  if exists (select 1 from public.profesionales where pausado_por_plan) then
+  if exists (select 1 from public.profesionales where pausado_por_plan and sucursal_id in (v_s1, v_s2)) then
     raise exception 'No debían quedar marcas de pausa en profesionales';
   end if;
-  -- p1 se pausó manualmente (sin marca): sigue inactivo.
-  if (select activo from public.profesionales where nombre = 'p1' and sucursal_id = v_s1) then
-    raise exception 'p1 pausado manualmente no debía reactivarse';
+  -- p4 se pausó manualmente (sin marca): sigue inactivo.
+  if (select activo from public.profesionales where nombre = 'p4' and sucursal_id = v_s2) then
+    raise exception 'p4 pausado manualmente no debía reactivarse';
   end if;
 
   -- Plan cancelado: no pausa nada.

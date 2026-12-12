@@ -364,8 +364,8 @@ misma sede/negocio, asignación de servicio y pertenencia del slot a disponibili
 Migración `20261213100000_aplicar_limites_plan.sql`: columnas `sucursales.pausada_por_plan` y
 `profesionales.pausado_por_plan` y la función `public.aplicar_limites_plan(p_negocio_id)`
 (`security definer`, solo `service_role`). Al bajar de plan pausa (`activa/activo=false` + marca) el exceso:
-sucursales = matriz y luego las más antiguas; profesionales = los de sucursales activas y luego los más
-antiguos. Al subir reactiva primero sucursales y luego profesionales (más antiguos primero) y limpia la marca.
+sucursales = matriz y luego las más antiguas; profesionales = se pausan todos los de sucursales pausadas y,
+de las activas, quedan los más antiguos. Al subir reactiva primero sucursales y luego profesionales (más antiguos primero) y limpia la marca.
 Es idempotente, no borra ni cancela citas, y no hace nada si la suscripción no está vigente (`canceled`, vencida).
 La invoca `lib/payments/aplicar-limites-plan.ts` (nunca lanza; reporta a Sentry) desde los webhooks de Stripe
 (checkout, `subscription.created/updated`, `invoice.paid`) y `ManualGatewayAdapter.activarPlanManual`.

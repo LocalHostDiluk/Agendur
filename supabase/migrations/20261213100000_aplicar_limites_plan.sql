@@ -1,5 +1,5 @@
 -- Bajar de plan pausa (no borra) lo que exceda el nuevo límite; subir de plan lo reactiva.
--- Sucursales: la matriz y luego las más antiguas. Profesionales: los de sucursales activas y luego los más antiguos.
+-- Sucursales: la matriz y luego las más antiguas. Profesionales: solo de sucursales activas, los más antiguos.
 begin;
 
 alter table public.sucursales
@@ -59,14 +59,14 @@ begin
   )
   select count(*) into v_suc_reactivadas from upd;
 
-  -- Profesionales: pausar exceso (primero los de sucursales activas, luego más antiguos).
+  -- Profesionales: pausar los de sucursales pausadas (no reciben reservas) y el exceso (más antiguos se quedan).
   with ranked as (
-    select p.id, row_number() over (order by su.activa desc, p.created_at, p.id) as rn
+    select p.id, su.activa as suc_activa, row_number() over (order by su.activa desc, p.created_at, p.id) as rn
     from public.profesionales p join public.sucursales su on su.id = p.sucursal_id
     where su.negocio_id = p_negocio_id and p.activo
   ), upd as (
     update public.profesionales p set activo = false, pausado_por_plan = true
-    from ranked r where p.id = r.id and r.rn > coalesce(v_sub.limite_profesionales, 0)
+    from ranked r where p.id = r.id and (not r.suc_activa or r.rn > coalesce(v_sub.limite_profesionales, 0))
     returning p.id
   )
   select count(*) into v_prof_pausados from upd;
@@ -77,8 +77,8 @@ begin
   where su.negocio_id = p_negocio_id and p.activo;
   with cand as (
     select p.id from public.profesionales p join public.sucursales su on su.id = p.sucursal_id
-    where su.negocio_id = p_negocio_id and not p.activo and p.pausado_por_plan
-    order by su.activa desc, p.created_at, p.id limit v_n
+    where su.negocio_id = p_negocio_id and su.activa and not p.activo and p.pausado_por_plan
+    order by p.created_at, p.id limit v_n
   ), upd as (
     update public.profesionales p set activo = true, pausado_por_plan = false
     from cand where p.id = cand.id returning p.id
