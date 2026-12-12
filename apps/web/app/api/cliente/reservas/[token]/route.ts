@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { urlPagoPorToken } from "@/lib/backend/reservas/gestion-pago";
 import {
   cancelarReservaPorToken,
   consultarReservaPorToken,
@@ -54,7 +55,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 /**
  * PATCH /api/cliente/reservas/[token]
- * Cancela la cita autorizada por el token opaco respetando estado y horario futuro.
+ * Cancela la cita autorizada por el token opaco respetando estado y horario futuro,
+ * o con `{ accion: "pagar" }` devuelve la URL del Checkout abierto para completar el anticipo.
  */
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
@@ -79,13 +81,16 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       ? (body as Record<string, unknown>)
       : {};
 
-    if (payload.accion !== undefined && payload.accion !== "cancelar") {
+    if (payload.accion !== undefined && payload.accion !== "cancelar" && payload.accion !== "pagar") {
       return apiError("Acción no soportada en este enlace.", undefined, {
         status: 400,
         code: "UNSUPPORTED_MANAGE_ACTION",
         capture: false,
       });
     }
+
+    // Solo lee el enlace de pago de la cita autorizada por el token: no exige Turnstile.
+    if (payload.accion === "pagar") return apiSuccess({ data: { checkoutUrl: await urlPagoPorToken(token) } });
 
     if (shouldEnforceTurnstile()) {
       const rawTurnstile = payload.turnstileToken;

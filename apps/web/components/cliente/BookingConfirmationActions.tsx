@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Calendar as CalendarIcon, Check, Copy, ExternalLink, MapPin, Printer } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useCancelarReservaPublica } from "@/lib/hooks/use-reserva";
+import { notify } from "@/lib/utils/toast";
+import { describirReembolsoCancelacion } from "@/lib/utils/anticipo";
 import { downloadIcsFile, getGoogleCalendarUrl, type CalendarEventData } from "@/lib/utils/calendar-event";
 import type { Cita, Negocio, Sucursal } from "@/lib/types";
 
@@ -33,6 +35,7 @@ export function BookingConfirmationActions({
   const hasAddress = Boolean(sucursalActiva?.direccion?.trim() || sucursalActiva?.ciudad?.trim());
   const cleanPhone = sucursalActiva?.telefono?.trim();
   const politicaCancelacion = negocio.politica_cancelacion?.trim();
+  const avisoReembolso = describirReembolsoCancelacion(cita, negocio.politica_reembolso, sucursalActiva?.zona_horaria || negocio.zona_horaria);
 
   const handleCopyPermalink = async () => {
     if (!gestionToken || typeof window === "undefined" || !navigator?.clipboard?.writeText) return;
@@ -47,6 +50,7 @@ export function BookingConfirmationActions({
     try {
       const res = await cancelMutation.mutateAsync(turnstileToken || undefined);
       setConfirmOpen(false); onCanceled?.(res.data.cita);
+      if (res.data.aviso) notify.warning("Reembolso pendiente", res.data.aviso);
     } catch (err: unknown) {
       setConfirmOpen(false);
       setTurnstileToken("");
@@ -105,7 +109,7 @@ export function BookingConfirmationActions({
           <ConfirmDialog
             isOpen={confirmOpen} type="cancelar_cita" title="¿Cancelar esta cita?"
             description="Tu horario quedará libre de inmediato para otras personas."
-            consequences={politicaCancelacion ? [`Política del negocio: ${politicaCancelacion}`] : undefined}
+            consequences={[avisoReembolso, politicaCancelacion && `Política del negocio: ${politicaCancelacion}`].filter((x): x is string => Boolean(x))}
             confirmText="Sí, cancelar cita" cancelText="Mantener mi cita" isLoading={cancelMutation.isPending}
             onConfirm={handleConfirmCancel} onCancel={() => setConfirmOpen(false)}
           />

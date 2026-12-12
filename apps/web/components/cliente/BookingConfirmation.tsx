@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { BookingConfirmationTicket } from "./BookingConfirmationTicket";
 import { BookingConfirmationActions } from "./BookingConfirmationActions";
+import { BookingCompletarPago } from "./BookingCompletarPago";
 import { describirEstadoPago } from "@/lib/utils/anticipo";
 import { getPortalAccentStyle } from "@/lib/utils/portal-accents";
 import type { Cita, Negocio, Profesional, Servicio, Sucursal } from "@/lib/types";
@@ -90,6 +91,8 @@ export function BookingConfirmation({
         </p>
         {estadoPago && <p role="status" className="mt-2 inline-block rounded-full border border-[#F3EEDF]/25 px-3 py-1 text-xs font-semibold">{estadoPago}</p>}
       </div>
+
+      <BookingCompletarPago cita={currentCita} gestionToken={gestionToken} />
 
       <BookingConfirmationTicket
         negocio={negocio} sucursalActiva={sucursalActiva} servicioActivo={servicioActivo}

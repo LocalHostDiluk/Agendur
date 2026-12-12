@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { extractPlanMetadata, resolvePlanByPriceId } from "./plans";
 import { sincronizarCuentaConnect } from "./stripe-connect";
-import { esSesionAnticipo, manejarAnticipoExpirado, manejarAnticipoPagado } from "./stripe-webhooks-anticipos";
+import { esSesionAnticipo, manejarAnticipoExpirado, manejarAnticipoPagado, manejarReembolsoCobro } from "./stripe-webhooks-anticipos";
 import {
   getStripeClient,
   construirEventoStripe,
@@ -199,8 +199,9 @@ export async function aplicarEventoVerificado(
         return await handleCheckoutCompleted(event, stripe, resolveStatus);
 
       case "checkout.session.expired":
-        if (!esSesionAnticipo(event)) return { received: true, event: event.type, handled: false, message: "Sesión de suscripción expirada; sin acción." };
-        return await manejarAnticipoExpirado(event);
+        return esSesionAnticipo(event) ? await manejarAnticipoExpirado(event) : { received: true, event: event.type, handled: false, message: "Sesión de suscripción expirada; sin acción." };
+      case "charge.refunded":
+        return await manejarReembolsoCobro(event);
 
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;

@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { programarNotificacionesCitaCreada } from "@/lib/backend/notificaciones/programar-notificaciones";
 import { decryptManageToken } from "@/lib/backend/notificaciones/token-crypto";
+import { reembolsarYMarcar } from "./anticipo-reembolso";
 import type { WebhookProcessResult } from "./types";
 
 type Resultado = WebhookProcessResult;
@@ -75,11 +76,10 @@ async function notificarAnticipoConfirmado(cita: CitaAnticipo, negocioId: string
 async function reembolsarPagoTardio(stripe: Stripe, session: Stripe.Checkout.Session, cita: CitaAnticipo, negocioId: string, cuenta: string) {
   const paymentIntent = refId(session.payment_intent);
   if (!paymentIntent) throw new Error("Pago tardío sin payment_intent: no se puede reembolsar.");
-  await stripe.refunds.create({ payment_intent: paymentIntent }, { stripeAccount: cuenta, idempotencyKey: `reembolso-tardio-${session.id}` });
-  const { error } = await adminClient.from("citas")
-    .update({ estado_pago: "reembolsado", stripe_payment_intent_id: paymentIntent, stripe_checkout_session_id: session.id })
-    .eq("id", cita.id).eq("negocio_id", negocioId);
-  if (error) throw new Error(`Reembolso emitido pero no se pudo registrar: ${error.message}`);
+  await reembolsarYMarcar({
+    stripe, citaId: cita.id, negocioId, paymentIntent, stripeAccountId: cuenta, idempotencyKey: `reembolso-tardio-${session.id}`,
+    extra: { stripe_payment_intent_id: paymentIntent, stripe_checkout_session_id: session.id },
+  });
 }
 
 export async function manejarAnticipoPagado(event: Stripe.Event, stripe: Stripe): Promise<Resultado> {
@@ -119,4 +119,22 @@ export async function manejarAnticipoExpirado(event: Stripe.Event): Promise<Resu
     .eq("id", ctx.cita.id).eq("negocio_id", ctx.negocioId).eq("estado", "pendiente_pago").eq("estado_pago", "pendiente");
   if (error) throw new Error(`No se pudo expirar el anticipo: ${error.message}`);
   return { received: true, event: event.type, handled: true, negocioId: ctx.negocioId };
+}
+
+/** `charge.refunded` de Connect: cubre reembolsos hechos desde el panel de Stripe. Solo marca reembolsos totales. */
+export async function manejarReembolsoCobro(event: Stripe.Event): Promise<Resultado> {
+  const charge = event.data.object as Stripe.Charge;
+  const paymentIntent = refId(charge.payment_intent);
+  if (!event.account || !paymentIntent) return sinAccion(event, "Reembolso sin cuenta conectada o payment_intent.");
+  if (!charge.refunded) return sinAccion(event, "Reembolso parcial: la cita conserva su estado de pago.");
+
+  const { data: negocio, error: negocioErr } = await adminClient.from("negocios").select("id").eq("stripe_account_id", event.account).maybeSingle();
+  if (negocioErr) throw new Error(`No se pudo leer el negocio del reembolso: ${negocioErr.message}`);
+  if (!negocio) return sinAccion(event, "Cuenta conectada sin negocio asociado.");
+  const { data: cita, error } = await adminClient.from("citas")
+    .update({ estado_pago: "reembolsado" })
+    .eq("negocio_id", negocio.id as string).eq("stripe_payment_intent_id", paymentIntent)
+    .select("id").maybeSingle();
+  if (error) throw new Error(`No se pudo registrar el reembolso: ${error.message}`);
+  return { received: true, event: event.type, handled: Boolean(cita), negocioId: negocio.id as string };
 }

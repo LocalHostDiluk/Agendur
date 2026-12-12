@@ -66,3 +66,19 @@ export function useCancelarReservaPublica(token?: string | null) {
     },
   });
 }
+
+/** Reanudar pago: obtiene la URL del Checkout abierto de una cita con anticipo pendiente. */
+export function useReanudarPagoReserva(token?: string | null) {
+  return useMutation({
+    mutationFn: () => {
+      if (!token) throw new Error("Falta el enlace autorizado de la cita.");
+      return apiFetch<{ data: { checkoutUrl: string } }>(`/api/cliente/reservas/${encodeURIComponent(token)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "pagar" }),
+      });
+    },
+    meta: { skipGlobalErrorToast: true },
+    retry: false,
+  });
+}

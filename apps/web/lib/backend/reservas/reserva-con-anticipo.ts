@@ -3,7 +3,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { crearCheckoutAnticipo } from "@/lib/payments/anticipo-checkout";
 import { getStripeClient } from "@/lib/payments/stripe-client";
 import { encryptManageToken } from "../notificaciones/token-crypto";
-import { calcularMontoAnticipo } from "@/lib/utils/anticipo";
+import { calcularMontoAnticipo, MONTO_MINIMO_ANTICIPO } from "@/lib/utils/anticipo";
 
 export interface NegocioAnticipo {
   id: string;
@@ -19,7 +19,7 @@ export interface NegocioAnticipo {
 
 export function aplicaAnticipo(negocio: NegocioAnticipo, precio: number): boolean {
   return Boolean(
-    negocio.anticipo_habilitado && negocio.stripe_charges_enabled && negocio.stripe_account_id && Number(precio) > 0,
+    negocio.anticipo_habilitado && negocio.stripe_charges_enabled && negocio.stripe_account_id && Number(precio) >= MONTO_MINIMO_ANTICIPO,
   );
 }
 

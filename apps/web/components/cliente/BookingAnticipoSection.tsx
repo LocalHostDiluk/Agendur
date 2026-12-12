@@ -1,5 +1,5 @@
 import { CreditCard } from "lucide-react";
-import { calcularMontoAnticipo, POLITICA_REEMBOLSO_TEXTO } from "@/lib/utils/anticipo";
+import { calcularMontoAnticipo, MONTO_MINIMO_ANTICIPO, POLITICA_REEMBOLSO_TEXTO } from "@/lib/utils/anticipo";
 import type { Negocio, Servicio } from "@/lib/types";
 
 export interface BookingAnticipoSectionProps {
@@ -13,7 +13,7 @@ const dinero = (monto: number, moneda: string) => `$${monto.toLocaleString("es-M
 
 export function BookingAnticipoSection({ negocio, servicio, pagarTotal, setPagarTotal }: BookingAnticipoSectionProps) {
   const precio = Number(servicio?.precio ?? 0);
-  if (!negocio.anticipo_habilitado || !servicio || precio <= 0) return null;
+  if (!negocio.anticipo_habilitado || !servicio || precio < MONTO_MINIMO_ANTICIPO) return null;
 
   const moneda = negocio.moneda_principal || "MXN";
   const anticipo = calcularMontoAnticipo(precio, negocio.porcentaje_anticipo_default, false);

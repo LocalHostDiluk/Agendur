@@ -72,9 +72,10 @@ export function useCitaDrawerState({ isOpen, onClose, cita, onCitaUpdated }: Use
     }
     setPendingEstado(nuevoEstado);
     try {
-      const { cita: updated } = await updateCitaMutation.mutateAsync({ citaId: currentCita.id, nuevoEstado });
+      const { cita: updated, aviso } = await updateCitaMutation.mutateAsync({ citaId: currentCita.id, nuevoEstado });
       setActiveCita(updated);
       notify.success("Cita actualizada", `La cita ha sido ${ESTADO_LABELS[nuevoEstado] ?? nuevoEstado} exitosamente.`);
+      if (aviso) notify.warning("Reembolso pendiente", aviso);
       onCitaUpdated?.(updated);
     } catch (err: unknown) {
       notify.error(err, "No se pudo actualizar el estado de la cita.");

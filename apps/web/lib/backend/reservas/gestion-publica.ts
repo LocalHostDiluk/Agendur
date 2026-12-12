@@ -3,6 +3,8 @@ import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { getBusinessToday } from "@/lib/utils/business-date";
 import type { Cita, ComprobantePublicoCita, Negocio, Servicio, Sucursal } from "@/lib/types";
+import { reembolsarCitaCancelada } from "@/lib/payments/anticipo-reembolso";
+import { minutosHastaCita } from "@/lib/utils/anticipo";
 import { cancelarYNotificarCita } from "../notificaciones/programar-notificaciones";
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{24,128}$/;
@@ -90,7 +92,7 @@ export async function consultarReservaPorToken(
     adminClient
       .from("negocios")
       .select(
-        "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, created_at, updated_at",
+        "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, politica_reembolso, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, created_at, updated_at",
       )
       .eq("id", citaRow.negocio_id)
       .is("desactivado_at", null)
@@ -231,8 +233,13 @@ export async function cancelarReservaPorToken(token: string): Promise<Comprobant
     });
   }
 
+  const reembolso = await reembolsarCitaCancelada({
+    citaId: actual.cita.id, negocioId: actual.cita.negocio_id as string, motivo: "cliente",
+    politica: actual.negocio.politica_reembolso, minutosRestantes: minutosHastaCita(actual.cita.fecha, horaCita, timeZone),
+  });
   return {
     ...actual,
-    cita: { ...actual.cita, estado: "cancelada" },
+    cita: { ...actual.cita, estado: "cancelada", ...(reembolso === "reembolsado" ? { estado_pago: "reembolsado" as const } : {}) },
+    ...(reembolso === "fallido" ? { aviso: "Tu cita se canceló, pero no pudimos procesar el reembolso automáticamente. El negocio lo revisará; si no lo ves reflejado, contáctalo." } : {}),
   };
 }

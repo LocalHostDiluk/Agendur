@@ -361,6 +361,8 @@ export interface ComprobantePublicoCita {
   sucursal: Sucursal;
   servicio: Servicio;
   profesionalNombre: string;
+  /** Aviso no bloqueante (p. ej. la cancelación procedió pero el reembolso falló). */
+  aviso?: string;
 }
 
 export type RangoReporte = "7d" | "30d" | "mes" | "personalizado";

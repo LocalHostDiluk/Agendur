@@ -6,7 +6,9 @@ import { apiError, isValidResourceId } from "@/lib/utils/api-error";
 import { isCalendarDate } from "@/lib/utils/business-date";
 import type { Cita, EstadoCita } from "@/lib/types";
 import { cancelarYNotificarCita } from "../notificaciones/programar-notificaciones";
-import { crearReservaCita, markSubscriptionVerified, type CrearReservaInput } from "./crear-reserva";
+import { crearReservaCita, markSubscriptionVerified } from "./crear-reserva";
+import { MAX_NOTAS_LENGTH, parseCreateCitaInput } from "./citas-negocio-input";
+import { reembolsarAlCancelarNegocio, validarCobroLocal } from "./citas-negocio-pagos";
 import { contarCitasPorCliente } from "./buscar-clientes";
 import { validarVisitaFidelidad } from "@/lib/backend/fidelidad/servicio";
 
@@ -18,11 +20,10 @@ const TRANSICIONES_PERMITIDAS: Record<EstadoCita, readonly EstadoPatch[]> = {
   completada: [], cancelada: [], no_asistio: [],
 };
 
-const MAX_NOTAS_LENGTH = 2000;
 const CITA_SELECT =
-  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, hora_fin_buffer, estado, duracion_minutos_snapshot, precio_servicio_snapshot, buffer_minutos_snapshot, notas_cliente, notas_internas, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido, telefono, email)";
+  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, hora_fin_buffer, estado, duracion_minutos_snapshot, precio_servicio_snapshot, buffer_minutos_snapshot, notas_cliente, notas_internas, estado_pago, monto_anticipo_pagado, pago_en_linea_total, saldo_cobrado_local_at, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido, telefono, email)";
 
-interface PatchCitaInput { citaId: string; nuevoEstado?: EstadoPatch; notasInternas?: string | null; }
+interface PatchCitaInput { citaId: string; nuevoEstado?: EstadoPatch; notasInternas?: string | null; saldoCobradoLocal?: boolean; }
 type ClienteRel = { nombre: string; apellido: string | null; telefono: string | null; email: string | null };
 type CitaApiRow = Record<string, unknown> & { cliente?: ClienteRel | ClienteRel[] | null };
 export interface ConsultarCitasParams { sucursalId: string | null; fechaInicio: string | null; fechaFin: string | null; estado: string | null; }
@@ -104,6 +105,7 @@ function parseNotasInternas(payload: Record<string, unknown>): string | null | u
 function parsePatchCitaInput(body: unknown): PatchCitaInput | NextResponse {
   const payload = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
   const { citaId, nuevoEstado } = payload;
+  const saldoCobradoLocal = payload.saldoCobradoLocal === true;
 
   if (!citaId || typeof citaId !== "string" || !citaId.trim()) {
     return apiError("El parámetro citaId es requerido.", undefined, { status: 400, code: "MISSING_CITA_ID" });
@@ -122,10 +124,13 @@ function parsePatchCitaInput(body: unknown): PatchCitaInput | NextResponse {
 
   const notasInternas = parseNotasInternas(payload);
   if (notasInternas instanceof NextResponse) return notasInternas;
-  if (!estadoValidado && notasInternas === undefined) {
-    return apiError("Debes enviar nuevoEstado o notas para actualizar la cita.", undefined, { status: 400, code: "MISSING_UPDATE_FIELDS" });
+  if (!estadoValidado && notasInternas === undefined && !saldoCobradoLocal) {
+    return apiError("Debes enviar nuevoEstado, notas o saldoCobradoLocal para actualizar la cita.", undefined, { status: 400, code: "MISSING_UPDATE_FIELDS" });
   }
-  return { citaId: citaId.trim(), nuevoEstado: estadoValidado, notasInternas };
+  if (saldoCobradoLocal && estadoValidado) {
+    return apiError("Marca el saldo cobrado en una solicitud aparte del cambio de estado.", undefined, { status: 400, code: "INVALID_UPDATE_COMBINATION" });
+  }
+  return { citaId: citaId.trim(), nuevoEstado: estadoValidado, notasInternas, saldoCobradoLocal };
 }
 
 function validateEstadoTransition(estadoActual: EstadoCita, nuevoEstado: EstadoPatch): NextResponse | null {
@@ -137,13 +142,13 @@ function validateEstadoTransition(estadoActual: EstadoCita, nuevoEstado: EstadoP
   return apiError(msg, undefined, { status: 409, code: "INVALID_STATE_TRANSITION" });
 }
 
-export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: unknown): Promise<{ cita: ReturnType<typeof citaConContratoLegacy> } | NextResponse> {
+export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: unknown): Promise<{ cita: ReturnType<typeof citaConContratoLegacy>; aviso?: string } | NextResponse> {
   const parsed = parsePatchCitaInput(body);
   if (parsed instanceof NextResponse) return parsed;
-  const { citaId, nuevoEstado, notasInternas } = parsed;
+  const { citaId, nuevoEstado, notasInternas, saldoCobradoLocal } = parsed;
 
   const admin = createAdminClient();
-  let existingQuery = admin.from("citas").select("id, estado").eq("id", citaId).eq("negocio_id", access.negocioId);
+  let existingQuery = admin.from("citas").select("id, estado, pago_en_linea_total, saldo_cobrado_local_at").eq("id", citaId).eq("negocio_id", access.negocioId);
   if (access.sucursalIds) existingQuery = existingQuery.in("sucursal_id", access.sucursalIds);
   else if (access.sucursalId) existingQuery = existingQuery.eq("sucursal_id", access.sucursalId);
   const { data: foundCita, error: citaError } = await existingQuery.maybeSingle();
@@ -154,14 +159,21 @@ export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: u
     if (transitionError) return transitionError;
   }
 
+  if (saldoCobradoLocal) {
+    const cobroError = validarCobroLocal(foundCita);
+    if (cobroError) return cobroError;
+  }
+
   const updateFields: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
+    ...(saldoCobradoLocal ? { saldo_cobrado_local_at: new Date().toISOString() } : {}),
     ...(nuevoEstado ? { estado: nuevoEstado } : {}),
     ...(notasInternas !== undefined ? { notas_internas: notasInternas } : {}),
   };
   let updateQuery = admin.from("citas").update(updateFields).eq("id", citaId).eq("negocio_id", access.negocioId);
   if (access.sucursalIds) updateQuery = updateQuery.in("sucursal_id", access.sucursalIds);
   else if (access.sucursalId) updateQuery = updateQuery.eq("sucursal_id", access.sucursalId);
+  if (saldoCobradoLocal) updateQuery = updateQuery.is("saldo_cobrado_local_at", null);
   const { data: updatedCita, error: updateError } = await updateQuery.select(CITA_SELECT).single();
   if (updateError || !updatedCita) {
     if (updateError?.code === "23P01") {
@@ -169,7 +181,9 @@ export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: u
     }
     return apiError(updateError, "Error al actualizar el estado de la cita.", { extra: { route: "PATCH /api/negocio/citas", citaId } });
   }
+  let reembolso: Awaited<ReturnType<typeof reembolsarAlCancelarNegocio>> = {};
   if (nuevoEstado === "cancelada") {
+    reembolso = await reembolsarAlCancelarNegocio(access.negocioId, citaId);
     cancelarYNotificarCita(access.negocioId, citaId, admin).catch((notifErr) => {
       Sentry.captureException(notifErr, { extra: { context: "actualizarEstadoCitaNegocio.notificaciones", citaId } });
     });
@@ -194,45 +208,8 @@ export async function actualizarEstadoCitaNegocio(access: NegocioAccess, body: u
     }
   }
 
-  return { cita: citaConContratoLegacy(updatedCita as CitaApiRow) };
-}
-
-const badInput = (msg: string, code = "INVALID_BOOKING_DATA") => apiError(msg, undefined, { status: 400, code });
-
-function parseCreateCitaInput(body: unknown): CrearReservaInput | NextResponse {
-  const p = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
-  if (!p) return badInput("Datos de reserva inválidos.");
-  const reqKeys = ["sucursalId", "servicioId", "profesionalId", "fecha", "hora", "clienteNombre", "clienteApellido"] as const;
-  if (reqKeys.some((k) => typeof p[k] !== "string" || !(p[k] as string).trim())) {
-    return badInput("Campos requeridos faltantes: sucursalId, servicioId, profesionalId, clienteNombre, clienteApellido, fecha, hora.", "MISSING_REQUIRED_FIELDS");
-  }
-  if ([p.sucursalId, p.servicioId, p.profesionalId].some((id) => !isValidResourceId(id))) {
-    return badInput("Identificadores de reserva inválidos.", "INVALID_UUID");
-  }
-  const clienteNombre = (p.clienteNombre as string).trim();
-  const clienteApellido = (p.clienteApellido as string).trim();
-  const hora = (p.hora as string).trim();
-  if (!isCalendarDate(p.fecha)) return badInput("La fecha debe ser válida y usar YYYY-MM-DD.", "INVALID_DATE_FORMAT");
-  if (!/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(hora)) return badInput("La hora debe ser válida y usar HH:MM.", "INVALID_TIME_FORMAT");
-  if (clienteNombre.length > 100 || clienteApellido.length > 100 ||
-      [p.clientePhone, p.clienteEmail, p.notasCliente].some((v) => v != null && typeof v !== "string")) {
-    return badInput("Datos de reserva inválidos.");
-  }
-  const rawPhone = typeof p.clientePhone === "string" ? p.clientePhone.trim() : "";
-  const digits = rawPhone.replace(/\D/g, "");
-  if (rawPhone && (!/^[+]?[0-9\s().-]+$/.test(rawPhone) || !/^[1-9]\d{7,14}$/.test(digits))) {
-    return badInput("Teléfono de cliente inválido.");
-  }
-  const rawEmail = typeof p.clienteEmail === "string" ? p.clienteEmail.trim() : "";
-  if (rawEmail && (rawEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail))) return badInput("Correo electrónico inválido.");
-  const rawNotas = typeof p.notasCliente === "string" ? p.notasCliente.trim() : "";
-  if (rawNotas.length > MAX_NOTAS_LENGTH) return badInput(`Las notas del cliente no pueden exceder ${MAX_NOTAS_LENGTH} caracteres.`);
-  return {
-    sucursalId: (p.sucursalId as string).trim(), servicioId: (p.servicioId as string).trim(), profesionalId: (p.profesionalId as string).trim(),
-    fecha: p.fecha, hora, clienteNombre, clienteApellido,
-    clientePhone: rawPhone ? `+${digits}` : null, clienteEmail: rawEmail || null, notasCliente: rawNotas || null,
-    aceptaPrivacidad: true, aceptaPoliticaCancelacion: true,
-  };
+  const { aviso, ...estadoPago } = reembolso;
+  return { cita: citaConContratoLegacy({ ...(updatedCita as CitaApiRow), ...estadoPago }), ...(aviso ? { aviso } : {}) };
 }
 
 export async function crearCitaManualNegocio(access: NegocioAccess, body: unknown): Promise<{ cita: Cita } | NextResponse> {
