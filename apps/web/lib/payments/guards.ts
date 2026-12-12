@@ -25,7 +25,7 @@ export function isSubscriptionActive(suscripcion: Suscripcion): boolean {
 
   // 1. Pago fallido: conserva acceso durante la gracia posterior al fin del periodo
   if (suscripcion.estado === "past_due") {
-    return graciaPagoHasta(suscripcion.current_period_end) >= ahora;
+    return graciaPagoHasta(suscripcion) >= ahora;
   }
 
   // 2. Cancelada

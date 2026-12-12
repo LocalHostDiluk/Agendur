@@ -41,7 +41,7 @@ export function SuscripcionPagoBanner({ enabled }: { enabled: boolean }) {
   if (sub?.estado !== "past_due") return null;
   return (
     <SuscripcionPagoAviso
-      fechaLimite={graciaPagoHasta(sub.current_period_end)}
+      fechaLimite={graciaPagoHasta(sub)}
       onOpenPortal={handleOpenStripePortal}
       loading={portalLoading}
     />

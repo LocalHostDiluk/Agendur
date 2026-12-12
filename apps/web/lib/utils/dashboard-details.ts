@@ -27,7 +27,7 @@ function isSuscripcionExpiredFallback(suscripcion: Suscripcion | null | undefine
     return true;
   }
   const now = Date.now();
-  if (suscripcion.estado === "past_due") return graciaPagoHasta(suscripcion.current_period_end).getTime() < now;
+  if (suscripcion.estado === "past_due") return graciaPagoHasta(suscripcion).getTime() < now;
   if (suscripcion.estado === "trialing" && suscripcion.trial_ends_at && new Date(suscripcion.trial_ends_at).getTime() < now) {
     return true;
   }

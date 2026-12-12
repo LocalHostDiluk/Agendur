@@ -4,7 +4,8 @@ Auditoría del **2 de octubre de 2026 (Monterrey)**, baseline de código
 `ae591563521cc06145deec2b7cc9fd197a5f15d7`, rama
 `codex/backend-inventario-reglas`, creada desde `main`/`origin/main` actualizados
 y checkout limpio. Complementa el [documento canónico](BACKEND_SUPABASE.md) y
-las [reglas backend](reglas/REGLAS_BACKEND.md).
+las [reglas backend](reglas/REGLAS_BACKEND.md). La configuración manual de Stripe
+(Connect, webhooks, portal, Business y correo) está en la [guía de Stripe](STRIPE_SETUP.md).
 
 A entrega inventario, reglas, evidencia y backlog. No mueve módulos, corrige
 comportamiento, reorganiza frontend, cambia SQL ni instala dependencias.

@@ -6,7 +6,8 @@ export async function updateSubscriptionByExternalId(
   subscriptionId: string,
   payload: Record<string, unknown>,
   eventType: string,
-): Promise<void> {
+  required = true,
+): Promise<boolean> {
   const { data, error } = await adminClient
     .from("suscripciones")
     .update(payload)
@@ -14,9 +15,10 @@ export async function updateSubscriptionByExternalId(
     .select("id")
     .maybeSingle();
 
-  if (error || !data) {
+  if (error || (!data && required)) {
     throw new Error(`Error actualizando suscripción en ${eventType}: ${error?.message ?? "suscripción no encontrada"}`);
   }
+  return Boolean(data);
 }
 
 export async function handleInvoiceStatusEvent(

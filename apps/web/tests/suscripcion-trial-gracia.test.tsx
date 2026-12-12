@@ -42,9 +42,11 @@ describe("T7 - trial_end en Checkout", () => {
 });
 
 describe("T8 - gracia por pago fallido", () => {
-  const sub = (estado: Suscripcion["estado"], periodEnd: string) => ({ estado, current_period_end: periodEnd, trial_ends_at: null }) as Suscripcion;
+  // Tras un cobro fallido Stripe ya avanzó el periodo: la gracia cuenta desde current_period_start.
+  const sub = (estado: Suscripcion["estado"], inicio: string) =>
+    ({ estado, current_period_start: inicio, current_period_end: enMs(25 * DIA), trial_ends_at: null }) as Suscripcion;
 
-  it("past_due conserva acceso hasta current_period_end + 7 días", () => {
+  it("past_due conserva acceso hasta current_period_start + 7 días (no current_period_end)", () => {
     expect(DIAS_GRACIA_PAGO).toBe(7);
     expect(isSubscriptionActive(sub("past_due", enMs(-3 * DIA)))).toBe(true);
     expect(isSubscriptionActive(sub("past_due", enMs(-6.9 * DIA)))).toBe(true);

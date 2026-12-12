@@ -329,12 +329,12 @@ describe("Endpoints de Suscripción y Webhook - Seguridad y Validaciones", () =>
       };
 
       expect(isSubscriptionActive(subCanceled)).toBe(false);
-      // past_due conserva acceso 7 días tras current_period_end (gracia): aquí el periodo termina mañana.
+      // past_due conserva acceso 7 días desde current_period_start (gracia): aquí el periodo empezó ahora.
       expect(isSubscriptionActive(subPastDue)).toBe(true);
       expect(
         isSubscriptionActive({
           ...subPastDue,
-          current_period_end: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+          current_period_start: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
         }),
       ).toBe(false);
     });

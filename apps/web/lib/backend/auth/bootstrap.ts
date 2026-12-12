@@ -15,7 +15,7 @@ import { apiError } from "@/lib/utils/api-error";
 const NEGOCIO_ME_SELECT =
   "id, nombre_comercial, slug, giro_comercial, ciudad, sucursales_estimadas, logo_url, moneda_principal, pais, zona_horaria";
 const SUSCRIPCION_ME_SELECT =
-  "plan_nombre, estado, intervalo, trial_ends_at, current_period_end, limite_sucursales, limite_profesionales, pasarela";
+  "plan_nombre, estado, intervalo, trial_ends_at, current_period_start, current_period_end, limite_sucursales, limite_profesionales, pasarela";
 
 function countBranches(sucursalesRes: {
   data?: Array<{ id: string; activa?: boolean }> | null;

@@ -11,6 +11,7 @@ import {
   extractInvoiceSubscriptionId,
   mapStripeStatus,
 } from "./stripe-client";
+import { manejarSuscripcionVinculada } from "./stripe-webhooks-cotizacion";
 import { handleInvoiceStatusEvent, updateSubscriptionByExternalId } from "./stripe-webhooks-suscripcion";
 import type { WebhookProcessResult } from "./types";
 import type { EstadoSuscripcion } from "@/lib/types";
@@ -172,11 +173,14 @@ export async function aplicarEventoVerificado(
       case "charge.refunded":
         return await manejarReembolsoCobro(event);
 
+      case "customer.subscription.created":
+        return await manejarSuscripcionVinculada(event, stripe, resolveStatus);
+
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
         const estado = resolveStatus(sub.status);
         const { periodStart: formattedStart, periodEnd: formattedEnd } = extractSubscriptionPeriodDates(sub);
-        await updateSubscriptionByExternalId(
+        const actualizada = await updateSubscriptionByExternalId(
           sub.id,
           {
             estado,
@@ -186,7 +190,10 @@ export async function aplicarEventoVerificado(
             ...extractPlanMetadata(resolvePlanByPriceId(sub.items?.data?.[0]?.price?.id) ?? sub.metadata),
           },
           event.type,
+          false,
         );
+        // Sin fila ligada a esta suscripción (p. ej. cotización Business): se liga por customer/metadata.
+        if (!actualizada) return await manejarSuscripcionVinculada(event, stripe, resolveStatus);
         return { received: true, event: event.type, handled: true, subscriptionId: sub.id, estado };
       }
 
