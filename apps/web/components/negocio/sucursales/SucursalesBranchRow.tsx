@@ -52,7 +52,7 @@ export function SucursalesBranchRow({
       </td>
       <td className="py-3.5 px-4 whitespace-nowrap">
         <StatusCell
-          isActivo={suc.activa} activeText="ACTIVA" inactiveText="INACTIVA" canWrite={canWrite}
+          isActivo={suc.activa} activeText="ACTIVA" inactiveText="INACTIVA" canWrite={canWrite} pausadoPorPlan={suc.pausada_por_plan}
           onToggle={() => onToggleActiva?.(suc)} switchLabel={`Disponible para reservas: ${suc.nombre}`}
           hint={suc.es_matriz ? "La sucursal matriz no puede pausarse" : suc.activa ? "Pausar sucursal" : "Activar sucursal"}
           disabled={Boolean(suc.es_matriz)} isBusy={isUpdating}

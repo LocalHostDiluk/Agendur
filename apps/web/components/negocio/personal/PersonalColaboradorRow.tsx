@@ -43,7 +43,7 @@ export function PersonalColaboradorRow({ colab, sucursal, serviciosDelColab, cit
       </td>
       <td className="p-3.5 whitespace-nowrap">
         <StatusCell
-          isActivo={esActivo} activeText="Activo" inactiveText="Inactivo" canWrite={canWriteStaff}
+          isActivo={esActivo} activeText="Activo" inactiveText="Inactivo" canWrite={canWriteStaff} pausadoPorPlan={colab.pausado_por_plan}
           onToggle={() => onToggleActivo(colab)} switchLabel={`Cuenta activa: ${nombreCompleto}`}
           hint={esActivo ? "Desactivar colaborador" : "Activar colaborador"}
         />

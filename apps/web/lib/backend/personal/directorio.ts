@@ -144,7 +144,7 @@ export async function consultarPersonal(access: NegocioAccess) {
     branchIds.length
       ? admin
           .from("profesionales")
-          .select("id, usuario_id, sucursal_id, nombre, apellido, cargo, email, telefono, activo")
+          .select("id, usuario_id, sucursal_id, nombre, apellido, cargo, email, telefono, activo, pausado_por_plan")
           .in("sucursal_id", branchIds)
           .order("created_at", { ascending: true })
       : Promise.resolve({ data: [], error: null }),
@@ -209,7 +209,7 @@ export async function consultarPersonal(access: NegocioAccess) {
       id: item.id, kind: "professional" as const, usuarioId: item.usuario_id,
       nombre: item.nombre, apellido: item.apellido, email: item.email ?? "",
       telefono: item.telefono, rol: (item.cargo ?? "professional"), sucursalId: item.sucursal_id,
-      activo: item.activo, servicioIds: serviceIdsByProfessional.get(item.id) ?? [],
+      activo: item.activo, pausadoPorPlan: item.pausado_por_plan, servicioIds: serviceIdsByProfessional.get(item.id) ?? [],
       horarios: schedulesByProfessional.get(item.id) ?? [],
     })),
   ];

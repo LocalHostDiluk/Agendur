@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { adminClient } from "@/lib/supabase/admin";
+import { aplicarLimitesPlan } from "./aplicar-limites-plan";
 import type { WebhookProcessResult } from "./types";
 
 export async function updateSubscriptionByExternalId(
@@ -12,12 +13,14 @@ export async function updateSubscriptionByExternalId(
     .from("suscripciones")
     .update(payload)
     .eq("subscription_external_id", subscriptionId)
-    .select("id")
+    .select("id, negocio_id")
     .maybeSingle();
 
   if (error || (!data && required)) {
     throw new Error(`Error actualizando suscripción en ${eventType}: ${error?.message ?? "suscripción no encontrada"}`);
   }
+  // Cambió el plan (límites) o la suscripción volvió a estar activa: ajusta lo activo a los límites vigentes.
+  if (data && ("limite_profesionales" in payload || payload.estado === "active")) await aplicarLimitesPlan(data.negocio_id);
   return Boolean(data);
 }
 

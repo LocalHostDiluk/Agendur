@@ -97,7 +97,7 @@ export function ConfiguracionTabSuscripcion({
 
         {estadoSuscripcion === "trialing" && !estaVencida && (
           <p role="status" className="text-xs text-text-secondary bg-surface-alt border border-border rounded-xl px-3.5 py-2.5">
-            Prueba gratis de 14 días con todo lo del plan Pro. Si pagas ahora, tu primer cobro será hasta que termine la prueba. Si eliges Starter con más de 1 sucursal o 3 profesionales activos, no podrás agregar más hasta ajustar tu equipo.
+            Prueba gratis de 14 días con todo lo del plan Pro. Si pagas ahora, tu primer cobro será hasta que termine la prueba. Si eliges Starter con más de 1 sucursal o 3 profesionales activos, pausaremos automáticamente el excedente (queda la matriz y los más antiguos) sin borrar nada; podrás elegir cuáles quedan activos y se reactivan al subir de plan.
           </p>
         )}
 
