@@ -27,6 +27,8 @@ export interface CreateCheckoutSessionParams {
   successUrl: string;
   cancelUrl: string;
   metadata?: Record<string, string>;
+  /** Fin de la prueba (segundos Unix): el primer cobro ocurre en esa fecha. */
+  trialEnd?: number;
 }
 
 export interface CreatePortalSessionParams {
@@ -86,3 +88,10 @@ export interface SubscriptionUsageStats {
   dias_restantes: number;
 }
 
+/** Estado de la cuenta de Stripe Connect del negocio (anticipos). */
+export type EstadoConnect = {
+  conectado: boolean;
+  cobrosHabilitados: boolean;
+  pagosHabilitados: boolean;
+  datosCompletos: boolean;
+};

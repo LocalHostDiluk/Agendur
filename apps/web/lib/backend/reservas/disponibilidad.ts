@@ -2,6 +2,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import {
   calcularFranjasDisponibles, getDiaSemana, intersectarVentanas, resolverExcepciones, timeToMinutes, type Ventana,
 } from "./calculo-disponibilidad";
+import { anticipoVencido } from "@/lib/utils/anticipo";
 import { addDaysIso as sumarDias, businessNow, primerMinutoReservable, toBookingWindow } from "@/lib/utils/booking-window";
 
 export interface DisponibilidadParams {
@@ -22,7 +23,7 @@ const EMPTY_DISPONIBILIDAD: DisponibilidadDetallada = { horarios: [], disponible
 
 type HorarioProfRow = { profesional_id?: string; hora_inicio: string; hora_fin: string; es_laborable: boolean };
 type ExcepcionProfRow = { profesional_id?: string; cerrado: boolean; hora_inicio: string | null; hora_fin: string | null };
-type CitaOcupadaRow = { profesional_id?: string; hora_inicio: string; hora_fin_buffer: string };
+type CitaOcupadaRow = { profesional_id?: string; hora_inicio: string; hora_fin_buffer: string; estado_pago?: string | null; anticipo_expira_at?: string | null };
 
 function extractNegocioId(sucursal: {
   negocio_id?: string | null;
@@ -107,9 +108,9 @@ async function obtenerDatosBatchProfesionales(elegiblesIds: string[], fecha: str
       : adminClient.from("excepciones_horario_profesional").select("profesional_id, cerrado, hora_inicio, hora_fin")
           .in("profesional_id", elegiblesIds).eq("fecha", fecha),
     isSingle
-      ? adminClient.from("citas").select("profesional_id, hora_inicio, hora_fin_buffer")
+      ? adminClient.from("citas").select("profesional_id, hora_inicio, hora_fin_buffer, estado_pago, anticipo_expira_at")
           .eq("profesional_id", singleId).eq("fecha", fecha).in("estado", ["pendiente_pago", "confirmada"])
-      : adminClient.from("citas").select("profesional_id, hora_inicio, hora_fin_buffer")
+      : adminClient.from("citas").select("profesional_id, hora_inicio, hora_fin_buffer, estado_pago, anticipo_expira_at")
           .in("profesional_id", elegiblesIds).eq("fecha", fecha).in("estado", ["pendiente_pago", "confirmada"]),
   ]);
   if (horariosRes.error || excepcionesRes.error || citasRes.error) {
@@ -145,7 +146,7 @@ async function obtenerDatosBatchProfesionales(elegiblesIds: string[], fecha: str
     horariosMap,
     conSemanaDefinida: new Set(((semana.data ?? []) as Array<{ profesional_id: string }>).map((h) => h.profesional_id)),
     excepcionesMap: groupByProfId((excepcionesRes.data ?? []) as ExcepcionProfRow[], isSingle ? singleId : undefined),
-    citasMap: groupByProfId((citasRes.data ?? []) as CitaOcupadaRow[], isSingle ? singleId : undefined),
+    citasMap: groupByProfId(((citasRes.data ?? []) as CitaOcupadaRow[]).filter((c) => !anticipoVencido(c)), isSingle ? singleId : undefined),
   };
 }
 

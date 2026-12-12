@@ -3,6 +3,8 @@ import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
 import { getBusinessToday } from "@/lib/utils/business-date";
 import type { Cita, ComprobantePublicoCita, Negocio, Servicio, Sucursal } from "@/lib/types";
+import { reembolsarCitaCancelada } from "@/lib/payments/anticipo-reembolso";
+import { minutosHastaCita } from "@/lib/utils/anticipo";
 import { cancelarYNotificarCita } from "../notificaciones/programar-notificaciones";
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{24,128}$/;
@@ -65,7 +67,7 @@ export async function adjuntarTokenGestionCita(
 }
 
 const COMPROBANTE_SELECT =
-  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, estado, duracion_minutos_snapshot, precio_servicio_snapshot, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido)";
+  "id, negocio_id, sucursal_id, servicio_id, profesional_id, cliente_id, fecha, hora_inicio, hora_fin_servicio, estado, estado_pago, anticipo_expira_at, monto_anticipo_pagado, duracion_minutos_snapshot, precio_servicio_snapshot, created_at, updated_at, cliente:clientes!citas_cliente_negocio_fkey(nombre, apellido)";
 
 export async function consultarReservaPorToken(
   token: string,
@@ -90,7 +92,7 @@ export async function consultarReservaPorToken(
     adminClient
       .from("negocios")
       .select(
-        "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, created_at, updated_at",
+        "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, politica_reembolso, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, created_at, updated_at",
       )
       .eq("id", citaRow.negocio_id)
       .is("desactivado_at", null)
@@ -164,6 +166,9 @@ export async function consultarReservaPorToken(
     hora_fin: citaRow.hora_fin_servicio,
     hora_fin_servicio: citaRow.hora_fin_servicio,
     estado: citaRow.estado,
+    estado_pago: citaRow.estado_pago,
+    anticipo_expira_at: citaRow.anticipo_expira_at,
+    monto_anticipo_pagado: Number(citaRow.monto_anticipo_pagado ?? 0),
     duracion_minutos_snapshot: citaRow.duracion_minutos_snapshot,
     precio_servicio_snapshot: Number(citaRow.precio_servicio_snapshot ?? servicioSnapshot.precio),
     precio_total: Number(citaRow.precio_servicio_snapshot ?? servicioSnapshot.precio),
@@ -228,8 +233,13 @@ export async function cancelarReservaPorToken(token: string): Promise<Comprobant
     });
   }
 
+  const reembolso = await reembolsarCitaCancelada({
+    citaId: actual.cita.id, negocioId: actual.cita.negocio_id as string, motivo: "cliente",
+    politica: actual.negocio.politica_reembolso, minutosRestantes: minutosHastaCita(actual.cita.fecha, horaCita, timeZone),
+  });
   return {
     ...actual,
-    cita: { ...actual.cita, estado: "cancelada" },
+    cita: { ...actual.cita, estado: "cancelada", ...(reembolso === "reembolsado" ? { estado_pago: "reembolsado" as const } : {}) },
+    ...(reembolso === "fallido" ? { aviso: "Tu cita se canceló, pero no pudimos procesar el reembolso automáticamente. El negocio lo revisará; si no lo ves reflejado, contáctalo." } : {}),
   };
 }

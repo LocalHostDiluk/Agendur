@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { Check, CreditCard } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
+import { ConfiguracionBusinessCotizacion } from "./ConfiguracionBusinessCotizacion";
 import type { IntervaloPlan, PasarelaPago, PlanNombre } from "@/lib/types";
 
 export interface ConfiguracionPlanesSelectorProps {
@@ -39,7 +41,7 @@ const PLAN_CARDS = [
     precioAnual: "Cotización empresarial",
     descripcion: "Para franquicias, cadenas y clínicas con múltiples ubicaciones activas.",
     beneficios: ["Sucursales ilimitadas", "Profesionales ilimitados", "Atención empresarial directa"],
-    cta: "Solicitar Business",
+    cta: "Solicitar cotización",
   },
 ];
 
@@ -51,6 +53,7 @@ export function ConfiguracionPlanesSelector({
   onSelectPlan,
 }: ConfiguracionPlanesSelectorProps) {
   const normalizedPlan = currentPlanNombre?.toLowerCase() ?? "";
+  const [cotizando, setCotizando] = useState(false);
 
   return (
     <div className="bg-surface border border-border rounded-2xl p-6 space-y-5">
@@ -122,7 +125,7 @@ export function ConfiguracionPlanesSelector({
                 size="sm"
                 isLoading={upgradingPlan === card.id}
                 disabled={Boolean(upgradingPlan)}
-                onClick={() => (card.id === "business" ? onSelectPlan?.("business", "manual") : onSelectPlan?.(card.id))}
+                onClick={() => (card.id === "business" ? setCotizando(true) : onSelectPlan?.(card.id))}
                 className="w-full"
               >
                 {card.cta}
@@ -131,6 +134,7 @@ export function ConfiguracionPlanesSelector({
           );
         })}
       </div>
+      {cotizando && <ConfiguracionBusinessCotizacion onCancel={() => setCotizando(false)} />}
     </div>
   );
 }

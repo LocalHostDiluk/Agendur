@@ -1,15 +1,20 @@
 import Stripe from "stripe";
 import * as Sentry from "@sentry/nextjs";
 import { adminClient } from "@/lib/supabase/admin";
-import { getPlanConfig, isValidPlan, resolvePlanByPriceId } from "./plans";
+import { extractPlanMetadata, resolvePlanByPriceId } from "./plans";
+import { sincronizarCuentaConnect } from "./stripe-connect";
+import { esSesionAnticipo, manejarAnticipoExpirado, manejarAnticipoPagado, manejarReembolsoCobro } from "./stripe-webhooks-anticipos";
 import {
   getStripeClient,
+  construirEventoStripe,
   extractSubscriptionPeriodDates,
   extractInvoiceSubscriptionId,
   mapStripeStatus,
 } from "./stripe-client";
+import { manejarSuscripcionVinculada } from "./stripe-webhooks-cotizacion";
+import { handleInvoiceStatusEvent, updateSubscriptionByExternalId } from "./stripe-webhooks-suscripcion";
 import type { WebhookProcessResult } from "./types";
-import type { EstadoSuscripcion, PlanNombre, IntervaloPlan } from "@/lib/types";
+import type { EstadoSuscripcion } from "@/lib/types";
 
 export interface StripeWebhookHandlers {
   mapStatus?: (status: string) => EstadoSuscripcion;
@@ -18,21 +23,6 @@ export interface StripeWebhookHandlers {
 
 const extractRefId = (ref: string | { id: string } | null | undefined) =>
   typeof ref === "string" ? ref : ref?.id;
-
-function extractPlanMetadata(metadata?: Stripe.Metadata | null) {
-  const rawPlan = metadata?.plan_nombre;
-  const planNombre = rawPlan && isValidPlan(rawPlan) ? (rawPlan as PlanNombre) : undefined;
-  const intervalo = metadata?.intervalo as IntervaloPlan | undefined;
-  const planConfig = planNombre ? getPlanConfig(planNombre) : null;
-  return {
-    ...(planNombre && { plan_nombre: planNombre }),
-    ...(intervalo && { intervalo }),
-    ...(planConfig && {
-      limite_sucursales: planConfig.limite_sucursales,
-      limite_profesionales: planConfig.limite_profesionales,
-    }),
-  };
-}
 
 async function claimWebhookEvent(event: Stripe.Event): Promise<WebhookProcessResult | null> {
   const { error } = await adminClient
@@ -52,23 +42,6 @@ async function releaseWebhookClaim(eventId: string, eventType: string): Promise<
     Sentry.captureException(new Error(`No se pudo liberar el reclamo del evento Stripe ${eventId}: ${error.message}`), {
       extra: { context: "stripe.idempotencia.release", eventType },
     });
-  }
-}
-
-async function updateSubscriptionByExternalId(
-  subscriptionId: string,
-  payload: Record<string, unknown>,
-  eventType: string,
-): Promise<void> {
-  const { data, error } = await adminClient
-    .from("suscripciones")
-    .update(payload)
-    .eq("subscription_external_id", subscriptionId)
-    .select("id")
-    .maybeSingle();
-
-  if (error || !data) {
-    throw new Error(`Error actualizando suscripción en ${eventType}: ${error?.message ?? "suscripción no encontrada"}`);
   }
 }
 
@@ -132,21 +105,6 @@ async function handleCheckoutCompleted(
   return { received: true, event: event.type, handled: true, negocioId, subscriptionId, customerId, estado };
 }
 
-async function handleInvoiceStatusEvent(
-  event: Stripe.Event,
-  resolveInvoiceSubId: (invoice: Stripe.Invoice) => string | null,
-  targetEstado: "active" | "past_due",
-): Promise<WebhookProcessResult> {
-  const invoice = event.data.object as Stripe.Invoice;
-  const subId = resolveInvoiceSubId(invoice);
-  if (!subId) {
-    return { received: true, event: event.type, handled: false, message: "Factura sin suscripción asociada." };
-  }
-
-  await updateSubscriptionByExternalId(subId, { estado: targetEstado }, event.type);
-  return { received: true, event: event.type, handled: true, subscriptionId: subId, estado: targetEstado };
-}
-
 /**
  * Procesa eventos de webhooks de Stripe validando la firma criptográfica
  * y aplicando control de idempotencia atómico en `stripe_webhook_events`.
@@ -175,7 +133,7 @@ export async function processStripeWebhookEvent(
   const stripe = getStripeClient();
   let event: Stripe.Event;
   try {
-    event = await stripe.webhooks.constructEventAsync(payload, signature, webhookSecret);
+    event = await construirEventoStripe(stripe, payload, signature, webhookSecret);
   } catch (err: unknown) {
     const errorMsg = `Firma de webhook de Stripe inválida: ${err instanceof Error ? err.message : String(err)}`;
     Sentry.captureException(err, { extra: { context: "constructEvent" } });
@@ -207,13 +165,22 @@ export async function aplicarEventoVerificado(
   try {
     switch (event.type) {
       case "checkout.session.completed":
+        if (esSesionAnticipo(event)) return await manejarAnticipoPagado(event, stripe);
         return await handleCheckoutCompleted(event, stripe, resolveStatus);
+
+      case "checkout.session.expired":
+        return esSesionAnticipo(event) ? await manejarAnticipoExpirado(event) : { received: true, event: event.type, handled: false, message: "Sesión de suscripción expirada; sin acción." };
+      case "charge.refunded":
+        return await manejarReembolsoCobro(event);
+
+      case "customer.subscription.created":
+        return await manejarSuscripcionVinculada(event, stripe, resolveStatus);
 
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
         const estado = resolveStatus(sub.status);
         const { periodStart: formattedStart, periodEnd: formattedEnd } = extractSubscriptionPeriodDates(sub);
-        await updateSubscriptionByExternalId(
+        const actualizada = await updateSubscriptionByExternalId(
           sub.id,
           {
             estado,
@@ -223,7 +190,10 @@ export async function aplicarEventoVerificado(
             ...extractPlanMetadata(resolvePlanByPriceId(sub.items?.data?.[0]?.price?.id) ?? sub.metadata),
           },
           event.type,
+          false,
         );
+        // Sin fila ligada a esta suscripción (p. ej. cotización Business): se liga por customer/metadata.
+        if (!actualizada) return await manejarSuscripcionVinculada(event, stripe, resolveStatus);
         return { received: true, event: event.type, handled: true, subscriptionId: sub.id, estado };
       }
 
@@ -231,6 +201,12 @@ export async function aplicarEventoVerificado(
         const sub = event.data.object as Stripe.Subscription;
         await updateSubscriptionByExternalId(sub.id, { estado: "canceled", cancel_at_period_end: false }, event.type);
         return { received: true, event: event.type, handled: true, subscriptionId: sub.id, estado: "canceled" };
+      }
+
+      case "account.updated": {
+        const account = event.data.object as Stripe.Account;
+        await sincronizarCuentaConnect(account);
+        return { received: true, event: event.type, handled: Boolean(account.metadata?.negocio_id) };
       }
 
       case "invoice.payment_failed":

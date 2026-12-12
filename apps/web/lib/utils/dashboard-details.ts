@@ -1,3 +1,4 @@
+import { graciaPagoHasta } from "@/lib/utils/gracia-pago";
 import type { AuthMeResponse, Cita, Profesional, Servicio, Sucursal, Suscripcion } from "@/lib/types";
 
 interface DashboardBannerDetailsOptions {
@@ -22,10 +23,11 @@ export interface DashboardPortalSetup {
 
 function isSuscripcionExpiredFallback(suscripcion: Suscripcion | null | undefined): boolean {
   if (!suscripcion) return false;
-  if (suscripcion.estado === "canceled" || suscripcion.estado === "past_due" || suscripcion.estado === "paused") {
+  if (suscripcion.estado === "canceled" || suscripcion.estado === "paused") {
     return true;
   }
   const now = Date.now();
+  if (suscripcion.estado === "past_due") return graciaPagoHasta(suscripcion).getTime() < now;
   if (suscripcion.estado === "trialing" && suscripcion.trial_ends_at && new Date(suscripcion.trial_ends_at).getTime() < now) {
     return true;
   }

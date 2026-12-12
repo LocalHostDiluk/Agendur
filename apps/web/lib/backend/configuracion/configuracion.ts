@@ -8,10 +8,13 @@ import { toBookingWindow } from "@/lib/utils/booking-window";
 import type { NegocioAccess } from "@/lib/auth/negocio-access";
 
 const CONFIG_SELECT =
-  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, portal_color_acento, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default, anticipacion_minima_minutos, anticipacion_maxima_dias";
+  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, portal_color_acento, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default, anticipo_habilitado, minutos_pago_anticipo, politica_reembolso, anticipacion_minima_minutos, anticipacion_maxima_dias";
 
 const CONFIG_SELECT_LEGACY =
   "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, pais, zona_horaria, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, porcentaje_anticipo_default";
+
+const MINUTOS_PAGO_ANTICIPO: readonly number[] = [30, 60, 120];
+const POLITICAS_REEMBOLSO: readonly string[] = ["sin_reembolso", "24h", "48h", "72h"];
 
 function mapConfigResponse(negocio: Record<string, unknown>) {
   const pct = Number(negocio.porcentaje_anticipo_default ?? 0);
@@ -32,6 +35,9 @@ function mapConfigResponse(negocio: Record<string, unknown>) {
       politicaCancelacion: negocio.politica_cancelacion,
       porcentajeAnticipo: pct,
       cobroAnticipoObligatorio: pct > 0,
+      anticipoHabilitado: Boolean(negocio.anticipo_habilitado),
+      minutosPagoAnticipo: Number(negocio.minutos_pago_anticipo ?? 30),
+      politicaReembolso: (negocio.politica_reembolso as string | null) ?? "24h",
       anticipacionMinimaMinutos: toBookingWindow(negocio).minMinutos,
       anticipacionMaximaDias: toBookingWindow(negocio).maxDias,
     },
@@ -45,7 +51,7 @@ export async function consultarConfiguracion(access: NegocioAccess) {
 
   if (negError && (negError as { code?: string }).code === "42703") {
     const legacy = await admin.from("negocios").select(CONFIG_SELECT_LEGACY).eq("id", access.negocioId).maybeSingle();
-    negocio = legacy.data ? { ...legacy.data, portal_color_acento: "grape", anticipacion_minima_minutos: 0, anticipacion_maxima_dias: 90 } : null;
+    negocio = legacy.data ? { ...legacy.data, portal_color_acento: "grape", anticipo_habilitado: false, minutos_pago_anticipo: 30, politica_reembolso: "24h", anticipacion_minima_minutos: 0, anticipacion_maxima_dias: 90 } : null;
     negError = legacy.error;
   }
   if (negError || !negocio) {
@@ -67,6 +73,35 @@ export async function prepararActualizacionConfiguracion(access: NegocioAccess) 
   if (negError || !negocio) return apiError("No se encontró un negocio para esta cuenta.", undefined, { status: 404 });
   if (subResult.status === "rejected") throw subResult.reason;
   return { admin, negocio };
+}
+
+/** Valida los campos de anticipos; activarlos exige una cuenta de Stripe con cobros habilitados. */
+async function validarAnticipos(
+  admin: ReturnType<typeof createAdminClient>,
+  negocioId: string,
+  input: Record<string, unknown>,
+  payload: Record<string, unknown>,
+) {
+  const invalido = (msg: string) => apiError(msg, undefined, { status: 400, code: "INVALID_DEPOSIT_SETTINGS" });
+  if (input.minutosPagoAnticipo !== undefined) {
+    if (!MINUTOS_PAGO_ANTICIPO.includes(input.minutosPagoAnticipo as number)) return invalido("Tiempo para pagar el anticipo inválido (30, 60 o 120 minutos).");
+    payload.minutos_pago_anticipo = input.minutosPagoAnticipo;
+  }
+  if (input.politicaReembolso !== undefined) {
+    if (!POLITICAS_REEMBOLSO.includes(input.politicaReembolso as string)) return invalido("Política de reembolso inválida.");
+    payload.politica_reembolso = input.politicaReembolso;
+  }
+  if (input.anticipoHabilitado === undefined) return null;
+  if (typeof input.anticipoHabilitado !== "boolean") return invalido("anticipoHabilitado debe ser booleano.");
+  if (input.anticipoHabilitado) {
+    if (!(Number(payload.porcentaje_anticipo_default ?? input.porcentajeAnticipo) >= 1)) return invalido("El porcentaje de anticipo debe ser entre 1 y 100.");
+    const { data } = await admin.from("negocios").select("stripe_charges_enabled").eq("id", negocioId).maybeSingle();
+    if (!data?.stripe_charges_enabled) {
+      return apiError("Conecta y completa tu cuenta de Stripe antes de activar anticipos.", undefined, { status: 400, code: "STRIPE_NOT_READY" });
+    }
+  }
+  payload.anticipo_habilitado = input.anticipoHabilitado;
+  return null;
 }
 
 export async function actualizarConfiguracion(
@@ -134,6 +169,8 @@ export async function actualizarConfiguracion(
     }
     updatePayload.porcentaje_anticipo_default = p;
   }
+  const errorAnticipo = await validarAnticipos(admin, negocio.id, input, updatePayload);
+  if (errorAnticipo) return errorAnticipo;
   for (const [key, column, min, max] of [
     ["anticipacionMinimaMinutos", "anticipacion_minima_minutos", 0, 10080],
     ["anticipacionMaximaDias", "anticipacion_maxima_dias", 1, 365],
@@ -176,10 +213,13 @@ export async function actualizarConfiguracion(
     const legacyPayload = { ...updatePayload };
     delete legacyPayload.portal_color_acento;
     delete legacyPayload.anticipacion_minima_minutos;
+    delete legacyPayload.anticipo_habilitado;
+    delete legacyPayload.minutos_pago_anticipo;
+    delete legacyPayload.politica_reembolso;
     delete legacyPayload.anticipacion_maxima_dias;
     const retry = await admin
       .from("negocios").update(legacyPayload).eq("id", negocio.id).select(CONFIG_SELECT_LEGACY).single();
-    updated = retry.data ? { ...retry.data, portal_color_acento: "grape", anticipacion_minima_minutos: 0, anticipacion_maxima_dias: 90 } : null;
+    updated = retry.data ? { ...retry.data, portal_color_acento: "grape", anticipo_habilitado: false, minutos_pago_anticipo: 30, politica_reembolso: "24h", anticipacion_minima_minutos: 0, anticipacion_maxima_dias: 90 } : null;
     updateError = retry.error;
   }
   if (updateError || !updated) throw updateError || new Error("Error al actualizar");

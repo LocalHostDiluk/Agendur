@@ -69,18 +69,21 @@ export function useUpdateCitaEstado() {
       citaId,
       nuevoEstado,
       notas,
+      saldoCobradoLocal,
     }: {
       citaId: string;
       nuevoEstado?: EstadoCita;
       notas?: string;
+      saldoCobradoLocal?: boolean;
     }) =>
-      apiFetch<{ cita: Cita }>("/api/negocio/citas", {
+      apiFetch<{ cita: Cita; aviso?: string }>("/api/negocio/citas", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           citaId,
           ...(nuevoEstado ? { nuevoEstado } : {}),
           ...(notas !== undefined ? { notas } : {}),
+          ...(saldoCobradoLocal ? { saldoCobradoLocal } : {}),
         }),
       }),
     onSuccess: () => {

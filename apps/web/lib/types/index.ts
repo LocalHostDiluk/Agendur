@@ -17,6 +17,9 @@ export interface PerfilUsuario {
 /** Rango del gráfico de citas del dashboard: preset o fechas ISO personalizadas. */
 export type RangoCitas = "30d" | "mes" | { desde: string; hasta: string };
 
+export type EstadoPagoCita = "no_requerido" | "pendiente" | "pagado" | "reembolsado" | "expirado";
+export type PoliticaReembolso = "sin_reembolso" | "24h" | "48h" | "72h";
+
 export interface Negocio {
   id: string;
   owner_id: string | null;
@@ -30,6 +33,9 @@ export interface Negocio {
   pais?: string | null;
   zona_horaria?: string | null;
   porcentaje_anticipo_default: number;
+  anticipo_habilitado?: boolean;
+  minutos_pago_anticipo?: 30 | 60 | 120;
+  politica_reembolso?: PoliticaReembolso;
   telefono_cliente_requerido: boolean;
   email_cliente_requerido: boolean;
   notas_cliente_habilitadas: boolean;
@@ -196,6 +202,12 @@ export interface Cita {
   monto_anticipo_pagado?: number;
   montoAnticipo?: number;
   metodo_pago_anticipo?: string | null;
+  estado_pago?: EstadoPagoCita;
+  anticipo_expira_at?: string | null;
+  /** Solo en la respuesta de crear reserva: Checkout de Stripe donde el cliente paga el anticipo. */
+  checkout_url?: string;
+  pago_en_linea_total?: boolean;
+  saldo_cobrado_local_at?: string | null;
   notas_cliente?: string | null;
   notas_internas?: string | null;
   privacidad_aceptada_en?: string | null;
@@ -248,6 +260,9 @@ export interface NegocioConfig {
   whatsappNotificaciones: boolean;
   cobroAnticipoObligatorio: boolean;
   porcentajeAnticipo: number;
+  anticipoHabilitado?: boolean;
+  minutosPagoAnticipo?: number;
+  politicaReembolso?: PoliticaReembolso;
   pais?: string | null;
   zonaHoraria?: string | null;
   telefonoClienteRequerido?: boolean;
@@ -346,6 +361,8 @@ export interface ComprobantePublicoCita {
   sucursal: Sucursal;
   servicio: Servicio;
   profesionalNombre: string;
+  /** Aviso no bloqueante (p. ej. la cancelación procedió pero el reembolso falló). */
+  aviso?: string;
 }
 
 export type RangoReporte = "7d" | "30d" | "mes" | "personalizado";

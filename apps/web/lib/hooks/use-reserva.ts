@@ -19,6 +19,8 @@ export interface CrearReservaInput {
   aceptaPoliticaCancelacion?: boolean;
   turnstileToken?: string;
   idempotencyKey?: string;
+  /** Con anticipo habilitado: pagar el total en línea en lugar del anticipo. */
+  pagarTotal?: boolean;
 }
 
 export function useCrearReserva() {
@@ -26,7 +28,7 @@ export function useCrearReserva() {
 
   return useMutation({
     mutationFn: (reserva: CrearReservaInput) =>
-      apiFetch<{ cita: Cita }>("/api/cliente/reservas", {
+      apiFetch<{ cita: Cita; checkoutUrl?: string | null }>("/api/cliente/reservas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(reserva),
@@ -62,5 +64,21 @@ export function useCancelarReservaPublica(token?: string | null) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cliente", "disponibilidad"] });
     },
+  });
+}
+
+/** Reanudar pago: obtiene la URL del Checkout abierto de una cita con anticipo pendiente. */
+export function useReanudarPagoReserva(token?: string | null) {
+  return useMutation({
+    mutationFn: () => {
+      if (!token) throw new Error("Falta el enlace autorizado de la cita.");
+      return apiFetch<{ data: { checkoutUrl: string } }>(`/api/cliente/reservas/${encodeURIComponent(token)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "pagar" }),
+      });
+    },
+    meta: { skipGlobalErrorToast: true },
+    retry: false,
   });
 }

@@ -62,10 +62,10 @@ export function LegalTermsServiceAndPlans() {
       <section id="planes" className={termsSectionClass}>
         <h2 className={termsHeadingClass}>4. Planes, Prueba Gratuita de 14 Días y Facturación</h2>
         <div className={termsSummaryBoxClass}>
-          <strong>En simple:</strong> Tienes 14 días gratis en el plan Starter sin cargo inicial. Después eliges tu plan en pesos mexicanos (MXN) con pago mensual o anual vía Stripe, y puedes cancelar cuando quieras conservando el acceso hasta el final de tu periodo pagado.
+          <strong>En simple:</strong> Tienes 14 días gratis con todo lo del plan Pro, sin tarjeta y sin cargo inicial. Después eliges tu plan en pesos mexicanos (MXN) con pago mensual o anual vía Stripe, y puedes cancelar cuando quieras conservando el acceso hasta el final de tu periodo pagado.
         </div>
         <p>
-          Al crear una cuenta nueva, el Negocio accede a un periodo de <strong>prueba gratuita de 14 días naturales</strong> en el plan <strong>Starter</strong> sin cargo inicial. Al concluir el periodo de prueba, la continuidad del servicio requiere mantener una suscripción activa en alguno de nuestros planes expresados en pesos mexicanos (<code>MXN</code>):
+          Al crear una cuenta nueva, el Negocio accede a un periodo de <strong>prueba gratuita de 14 días naturales</strong> con todo lo del plan <strong>Pro</strong>, sin tarjeta y sin cargo inicial. Al concluir el periodo de prueba, la continuidad del servicio requiere mantener una suscripción activa en alguno de nuestros planes expresados en pesos mexicanos (<code>MXN</code>):
         </p>
         <ul className="list-disc space-y-2 pl-6">
           <li>

@@ -95,6 +95,12 @@ export function ConfiguracionTabSuscripcion({
           </p>
         )}
 
+        {estadoSuscripcion === "trialing" && !estaVencida && (
+          <p role="status" className="text-xs text-text-secondary bg-surface-alt border border-border rounded-xl px-3.5 py-2.5">
+            Prueba gratis de 14 días con todo lo del plan Pro. Si pagas ahora, tu primer cobro será hasta que termine la prueba. Si eliges Starter con más de 1 sucursal o 3 profesionales activos, no podrás agregar más hasta ajustar tu equipo.
+          </p>
+        )}
+
         <div className="p-4 bg-surface-alt border border-border rounded-xl space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="text-text-secondary font-medium">Capacidad de sucursales:</span>

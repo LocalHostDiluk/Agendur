@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Header } from "./Header";
 import { MobileNavigation } from "./MobileNavigation";
 import { Sidebar } from "./Sidebar";
+import { SuscripcionPagoBanner } from "./SuscripcionPagoBanner";
 import { useAuthMe } from "@/lib/hooks/use-auth-me";
 import { useSidebarCollapsed } from "@/lib/hooks/use-sidebar-collapse";
 import { ApiClientError } from "@/lib/query/api-client";
@@ -77,6 +78,7 @@ export function NegocioShell({
           isSidebarCollapsed={isCollapsed}
           onToggleCollapse={toggleCollapse}
         />
+        <SuscripcionPagoBanner enabled={canLoadCatalog} />
         <main className="p-4 sm:p-6 lg:p-8 flex-1 pb-24 sm:pb-6">{children}</main>
       </div>
       <MobileNavigation

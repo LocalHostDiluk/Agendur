@@ -5,7 +5,7 @@ import { getBusinessToday } from "@/lib/utils/business-date";
 import type { Suscripcion } from "@/lib/types";
 
 const NEGOCIO_SELECT_V6 =
-  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, anticipacion_maxima_dias";
+  "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, portal_color_acento, porcentaje_anticipo_default, anticipo_habilitado, minutos_pago_anticipo, politica_reembolso, stripe_account_id, stripe_charges_enabled, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, anticipacion_maxima_dias";
 
 const NEGOCIO_SELECT_LEGACY =
   "id, nombre_comercial, slug, logo_url, giro_comercial, moneda_principal, zona_horaria, porcentaje_anticipo_default, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion";
@@ -134,6 +134,9 @@ export async function consultarCatalogoNegocio(slug: string) {
 
   if (negError) throw negError;
   if (!negocio) return null;
+  // anticipo_habilitado efectivo: requiere cobros habilitados; el id de la cuenta Stripe nunca sale al público.
+  const { stripe_account_id, stripe_charges_enabled, ...negocioPublico } = negocio;
+  negocio = { ...negocioPublico, anticipo_habilitado: Boolean(negocio.anticipo_habilitado && stripe_charges_enabled && stripe_account_id) };
 
   const negocioId = String(negocio.id);
   const [{ data: sucursales, error: sucErr }, { data: servicios, error: servErr }, reservasHabilitadas] =

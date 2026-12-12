@@ -10,6 +10,7 @@ import { resolveCitaDetailView } from "@/lib/utils/cita-drawer-helpers";
 import { useCitaDrawerState } from "@/lib/hooks/use-cita-drawer-state";
 import { CitaDetailClienteSection } from "./CitaDetailClienteSection";
 import { CitaDetailTicketSection } from "./CitaDetailTicketSection";
+import { CitaDetailSaldoLocal } from "./CitaDetailSaldoLocal";
 
 export interface CitaDetailDrawerProps {
   isOpen: boolean;
@@ -92,6 +93,7 @@ export function CitaDetailDrawer({
             isSavingNotas={isSavingNotas}
             isMutating={isMutating}
           />
+          <CitaDetailSaldoLocal cita={currentCita} onCitaUpdated={onCitaUpdated} />
         </div>
 
         {canCancel && (

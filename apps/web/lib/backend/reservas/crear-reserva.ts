@@ -8,6 +8,8 @@ import type { Cita } from "@/lib/types";
 import { minutesToTime, timeToMinutes } from "./calculo-disponibilidad";
 import { obtenerDisponibilidad } from "./disponibilidad";
 import { adjuntarTokenGestionCita, buscarCitaIdempotente } from "./gestion-publica";
+import { mapCitaResponse } from "./crear-reserva-respuesta";
+import { aplicaAnticipo, checkoutAnticipoAbierto, iniciarAnticipoCita, liberarAnticiposVencidos } from "./reserva-con-anticipo";
 
 export interface CrearReservaInput {
   sucursalId: string;
@@ -39,23 +41,6 @@ function isSelectionNotFoundError(error: { code?: string } | null): boolean {
   return Boolean(error && (error.code === "PGRST116" || error.code === "22P02"));
 }
 
-function mapCitaResponse(
-  citaRow: Record<string, unknown>,
-  input: Pick<CrearReservaInput, "clienteNombre" | "clienteApellido" | "clientePhone" | "clienteEmail">,
-  gestionToken?: string,
-): Cita {
-  return {
-    ...citaRow,
-    cliente_nombre: input.clienteNombre,
-    cliente_apellido: input.clienteApellido,
-    cliente_telefono: input.clientePhone,
-    cliente_email: input.clienteEmail,
-    hora_fin: citaRow.hora_fin_servicio,
-    precio_total: citaRow.precio_servicio_snapshot,
-    ...(gestionToken ? { gestion_token: gestionToken } : {}),
-  } as Cita;
-}
-
 async function cargarContextoYValidar(input: CrearReservaInput, skipSubscriptionCheck: boolean, aplicarVentana: boolean) {
   const { data: sucursal, error: sucErr } = await adminClient
     .from("sucursales")
@@ -77,7 +62,7 @@ async function cargarContextoYValidar(input: CrearReservaInput, skipSubscription
 
   const [negocioRes, servRes, profRes, asignacionRes] = await Promise.all([
     adminClient.from("negocios")
-      .select("telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria, anticipacion_minima_minutos, anticipacion_maxima_dias")
+      .select("slug, nombre_comercial, moneda_principal, anticipo_habilitado, minutos_pago_anticipo, porcentaje_anticipo_default, stripe_account_id, stripe_charges_enabled, telefono_cliente_requerido, email_cliente_requerido, notas_cliente_habilitadas, politica_cancelacion, zona_horaria, anticipacion_minima_minutos, anticipacion_maxima_dias")
       .eq("id", sucursal.negocio_id).is("desactivado_at", null).single(),
     adminClient.from("servicios")
       .select("id, negocio_id, duracion_minutos, buffer_minutos, precio, activo, nombre")
@@ -164,7 +149,7 @@ async function cargarContextoYValidar(input: CrearReservaInput, skipSubscription
 
 export async function crearReservaCita(
   input: CrearReservaInput,
-  options?: { skipSubscriptionCheck?: boolean; aplicarVentanaReserva?: boolean },
+  options?: { skipSubscriptionCheck?: boolean; aplicarVentanaReserva?: boolean; cobrarAnticipo?: { pagarTotal: boolean } },
 ): Promise<Cita> {
   const {
     sucursalId, servicioId, profesionalId, clienteNombre, clienteApellido,
@@ -185,9 +170,12 @@ export async function crearReservaCita(
   const { sucursal, negocio, servicio } = await cargarContextoYValidar(input, skipSubscriptionCheck, Boolean(options?.aplicarVentanaReserva));
 
   const existente = await buscarCitaIdempotente(sucursal.negocio_id, input.idempotencyKey);
+  const negocioAnticipo = { ...negocio, id: sucursal.negocio_id };
+  const conAnticipo = Boolean(options?.cobrarAnticipo) && aplicaAnticipo(negocioAnticipo, Number(servicio.precio));
   if (existente) {
+    const checkoutUrl = await checkoutAnticipoAbierto(existente, negocio.stripe_account_id);
     const tokenExistente = await adjuntarTokenGestionCita(existente.id);
-    return mapCitaResponse(existente as unknown as Record<string, unknown>, input, tokenExistente);
+    return mapCitaResponse({ ...existente, ...(checkoutUrl ? { checkout_url: checkoutUrl } : {}) } as unknown as Record<string, unknown>, input, tokenExistente);
   }
 
   const horaInicioMin = timeToMinutes(hora);
@@ -202,6 +190,7 @@ export async function crearReservaCita(
     throw bookingError("El horario seleccionado ya no está disponible.", 409, "SLOT_UNAVAILABLE");
   }
 
+  if (conAnticipo) await liberarAnticiposVencidos(profesionalId, fecha);
   const aceptadaEn = new Date().toISOString();
   const { data: nuevaCita, error: insertError } = await adminClient.rpc("create_booking_transactional", {
     p_negocio_id: sucursal.negocio_id,
@@ -226,6 +215,17 @@ export async function crearReservaCita(
   }
 
   const gestionToken = await adjuntarTokenGestionCita(nuevaCita.id, input.idempotencyKey);
+  if (conAnticipo) {
+    // Con anticipo las notificaciones se programan cuando el webhook confirma el pago.
+    const pago = await iniciarAnticipoCita({
+      citaId: nuevaCita.id, negocio: negocioAnticipo, servicio: servicio as { nombre: string; precio: number },
+      pagarTotal: options?.cobrarAnticipo?.pagarTotal === true, gestionToken, clienteEmail,
+    });
+    return mapCitaResponse(
+      { ...nuevaCita, estado_pago: "pendiente", anticipo_expira_at: pago.anticipoExpiraAt, checkout_url: pago.checkoutUrl },
+      input, gestionToken,
+    );
+  }
   const timeZone = sucursal.zona_horaria || negocio.zona_horaria || "America/Mexico_City";
   programarNotificacionesCitaCreada({
     citaId: nuevaCita.id,

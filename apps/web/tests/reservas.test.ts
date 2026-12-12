@@ -243,6 +243,26 @@ describe("Endpoints de Reservas y Negocio - Seguridad y Validaciones", () => {
         },
       );
     });
+
+    it("ignora apartados con anticipo vencido pero respeta los vigentes", async () => {
+      const pasado = new Date(Date.now() - 60_000).toISOString();
+      const futuro = new Date(Date.now() + 600_000).toISOString();
+      await withAvailabilityScenario(
+        {
+          excepcionesSucursal: [{ cerrado: false, hora_apertura: "09:00", hora_cierre: "11:00" }],
+          excepcionesProfesional: [{ cerrado: false, hora_inicio: "09:00", hora_fin: "11:00" }],
+          citas: [
+            { hora_inicio: "09:00", hora_fin_buffer: "09:30", estado_pago: "pendiente", anticipo_expira_at: pasado },
+            { hora_inicio: "10:00", hora_fin_buffer: "10:30", estado_pago: "pendiente", anticipo_expira_at: futuro },
+          ],
+        },
+        async () => {
+          expect(
+            await obtenerDisponibilidad({ sucursalId: "suc-1", servicioId: "serv-1", profesionalId: "prof-1", fecha: "2098-01-01" }),
+          ).toEqual(["09:00", "09:30", "10:30"]);
+        },
+      );
+    });
   });
 
   describe("POST /api/cliente/reservas", () => {

@@ -30,7 +30,9 @@ export function BookingManageView({
         { signal },
       ).then((res) => res.data),
     initialData: initialData ?? undefined,
-    enabled: !initialData && Boolean(token),
+    enabled: Boolean(token),
+    // Mientras el pago está pendiente se consulta de nuevo: el webhook de Stripe confirma la cita en segundos.
+    refetchInterval: (q) => (q.state.data?.cita.estado_pago === "pendiente" ? 10_000 : false),
     staleTime: 60 * 1000,
   });
 

@@ -175,6 +175,13 @@ describe("Auth Route Handlers - Validaciones y Manejo de Errores", () => {
           ciudad: "Ciudad de México",
           sucursales_estimadas: "2–3",
         });
+        expect(inserts[3].rows).toMatchObject({
+          plan_nombre: "pro",
+          estado: "trialing",
+          limite_sucursales: 3,
+          limite_profesionales: 10,
+          pasarela: "manual",
+        });
         expect(callbackUrl).toBe("http://localhost:3000/api/auth/callback");
         expect(signUpCalls).toBe(3);
 
