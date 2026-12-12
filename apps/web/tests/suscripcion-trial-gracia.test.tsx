@@ -21,6 +21,9 @@ describe("T7 - trial_end en Checkout", () => {
     expect(calcularTrialEnd({ estado: "active", trial_ends_at: fin })).toBeUndefined();
     expect(calcularTrialEnd({ estado: "trialing", trial_ends_at: null })).toBeUndefined();
     expect(calcularTrialEnd(null)).toBeUndefined();
+    const ahora = Date.now();
+    expect(calcularTrialEnd({ estado: "trialing", trial_ends_at: new Date(ahora + 71 * 24 * HORA).toISOString() }, ahora))
+      .toBe(Math.floor((ahora + 14 * 24 * HORA) / 1000));
   });
 
   it("el adaptador manda subscription_data.trial_end solo cuando recibe trialEnd", async () => {
